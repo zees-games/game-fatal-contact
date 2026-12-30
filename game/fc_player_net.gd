@@ -72,7 +72,7 @@ static var group_skips := 0
 ## player with no entry.
 var last_move: GSFpsCommand = GSFpsCommand.new()
 var last_fire: GSWeaponCommand = GSWeaponCommand.new()
-## This player's row of the server's command table, refilled every tick by [method FcNetBridge._commands].
+## This player's row of the server's command table, refilled every tick by gs-sim's bridge tick.
 var command_row: Array = [null, null, -1.0, -1]  # perf-lint: allow untyped_array one mixed row, refilled in place
 
 ## The newest command's view lag in ticks, or -1; see [member FcNetCommand.view_lag_q].
@@ -355,4 +355,3 @@ func describe() -> Dictionary:
 		"flashlight": net_flashlight,
 		"state_tick": last_state_tick,
 	}
-

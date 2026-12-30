@@ -2,7 +2,6 @@ extends GSGameCheckSuite
 
 const FcEvents := preload("../game/fc_events.gd")
 const FcKnifeTrail := preload("../game/fc_knife_trail.gd")
-const FcScoreWire := preload("../game/fc_score_wire.gd")
 const FcHurtVoices := preload("../game/fc_hurt_voices.gd")
 
 ## gs-sim's SCORE and TEAM messages are the bytes the records say. A thrown knife shows its glint and trails
@@ -46,8 +45,10 @@ func _test_scores() -> void:
 	board.add_team_score(2, 4)
 	board.add_team_score(1, -3)
 
-	var wire := FcScoreWire.new()
-	var open := wire.open(board, ids)
+	var wire := board.score_table()
+	var open := wire != null
+	if open:
+		wire.seat(PackedInt64Array(ids))
 	_check(open, "gs-sim keeps the scoreboard's table")
 	_check(open and wire.score_body() == _script_body(board, ids), "the SCORE body is the script's")
 	_check(open and wire.sides_text() == _script_sides(board, ids), "the TEAM text is the script's")

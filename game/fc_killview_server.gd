@@ -21,11 +21,7 @@ static var stagger := true
 ## The FC game whose players are the eyes. A Node, so holding it makes no reference cycle.
 var game: Node = null
 
-## Ticks between two rows of one player, and this tick's turn among them. 1 and 0 outside a staggered [method record_tick]: everybody.
-var _turns := 1
-var _turn := 0
-
-var _native := FcKillViewNative.new()
+var _native: Object = GSNativeHooks.make(&"GSSimFcKillviewTick", "no kill views are recorded")
 
 
 func _init(p_rules: GSKillViewRules = null, p_game: Node = null) -> void:
@@ -72,32 +68,15 @@ func _hold(victim: Variant, until: int) -> void:
 ## One tick's [method record]; call every tick. Each player keeps a row every 1/record_hz on its own tick, so 64 eyes
 ## are never built at once. [param time] is in seconds on the kills' clock (FcGame.sim_sec): tick / rate jumps at a
 ## rate change, and a clip cut then found no sample.
+# native-twin: GSSimFcKillviewTick.record_tick
 func record_tick(tick: int, rate: int, time: float) -> void:
-	# The same rounding as GSKillViewRing.is_due, so a player's turn is never refused as too soon.
-	var turns := maxi(ceili(float(rate) * (1.0 / rules.record_hz - 0.0001)), 1)
-	if stagger:
-		_turns = turns
-		_turn = posmod(tick, turns)
-	elif posmod(tick, turns) != 0:
-		return
-	record(time)
-	_turns = 1
-	_turn = 0
+	_native.record_tick(self, tick, rate, time)
 
 
+## Every living player's row now.
+# native-twin: GSSimFcKillviewTick.record
 func record(time: float) -> void:
-	if not rules.enabled or game == null or not is_instance_valid(game) or GSKillViewRing.AUX != KillPov.SIZE:
-		super.record(time)
-		return
-	# gs-sim keeps only the ring's aux: the killcam bodies read theirs when they ask (KillPov.aux_of_tick).
-	var cursor := Vector2(0.5, 0.5)
-	var left: Variant = null
-	if ask_due_only and FcKillViewNative.available():
-		left = _native.take(game, _turns, _turn, time, ring, cursor)
-	var rows := KillPov.rows()
-	if rows != null:
-		# The players gs-sim's batch cannot read.
-		rows.record(self, KillPov, game.call(&"players") if left == null else left, _turns, _turn, ask_due_only, ring, time, cursor)
+	_native.record(self, time)
 
 
 func forget(id: Variant) -> void:

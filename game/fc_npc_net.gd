@@ -64,11 +64,3 @@ static func pull_now(behaviour: GSNetBehaviour) -> void:
 
 	if native != null:
 		native.call(&"pull", behaviour)  # perf-lint: allow dynamic_call once per spawn
-
-
-## Every body in [param nets] (values are behaviours), in one call.
-static func pull_all(nets: Dictionary) -> void:
-	var native := mirror()
-
-	if native != null:
-		native.call(&"pull_all", nets)  # perf-lint: allow dynamic_call one call a tick

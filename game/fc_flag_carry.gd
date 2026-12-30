@@ -110,15 +110,6 @@ static func try_drop(game, id: int, player) -> bool:
 static var flown := 0
 
 
-## The server's carry rule and which flags fly, into the ctf wire.
-static func write_wire(objectives, wire: Dictionary) -> void:
-	var moving := []
-	for team: int in objectives.flag_motion:
-		if objectives.flag_motion[team] != Vector3.INF:
-			moving.append(team)
-	wire["fc"] = {"oh": 1 if one_hand else 0, "mv": moving}
-
-
 ## A client takes the carry rule and the flying flags from the wire.
 static func read_wire(objectives, wire: Dictionary) -> void:
 	var fc: Dictionary = wire.get("fc", {})

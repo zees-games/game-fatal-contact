@@ -733,7 +733,7 @@ func _on_request(message: GSNetMessage) -> void:
 
 	match request.kind:
 		# READY and RESPAWN can spawn a player, and a spawn's sight test traces the map (the physics space on an imported map):
-		# answered at the top of the next server tick ([method _answer_tick_asks]), never here in the idle frame.
+		# answered at the top of the next server tick, never here in the idle frame.
 		FcEvents.Ask.READY, FcEvents.Ask.RESPAWN:
 			_tick_asks.append([peer_id, request.kind])
 		FcEvents.Ask.FOV:
@@ -794,5 +794,3 @@ func _drop_session(session_id: int) -> void:
 			_players_by_peer.erase(peer_id)
 
 	game.remove_player(session_id)
-
-

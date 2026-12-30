@@ -13,7 +13,6 @@ const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcKillViewServer := preload("fc_killview_server.gd")
 const FcRosterBots := preload("fc_roster_bots.gd")
 const FcWalkTold := preload("fc_walk_told.gd")
-const FcScoreWire := preload("fc_score_wire.gd")
 const FcBotSpacing := preload("fc_bot_spacing.gd")
 
 
@@ -24,6 +23,8 @@ signal player_announced(payload: PackedByteArray)
 signal bots_due(tick: int)
 
 static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
+## The bridge's own tick.
+var _bridge_native: Object = GSNativeHooks.make(&"GSSimFcBridge", "the server does not tick and sends no flags, sides or scores")
 
 ## Tools only (tools/motion_course/driver.gd), never set by the game: no bot thinks, [signal bots_due] writes their commands.
 var bots_scripted := false
@@ -31,7 +32,7 @@ var bots_scripted := false
 
 ## The most an avatar document may take in a JOIN. Fatal Contact's three slots are about two hundred bytes; the rest is room, and a cap a hostile document cannot talk past.
 const AVATAR_BYTES := 1024
-## What [method _follow_layers] looks at, each owner before what it owns.
+## What gs-sim looks at once a tick ([method on_layers_changed]), each owner before what it owns.
 const FOLLOWED: PackedStringArray = [
 	"net", "net.is_server", "game", "game.horde", "game.horde.spawner", "game.projectiles", "game.drops",
 	"game.weapon_drops", "game.knives", "game.vehicles_on", "game.vehicles", "game.vehicles.pads",
@@ -53,7 +54,7 @@ var _own_id := -1
 var unsent := FcNetUnsent.new()
 ## Tells when the game's layers are others, null without gs-sim's class.
 var _layer_watch := _make_layer_watch()
-## The tick's command table and the bots driven in it, refilled by [method _commands] rather than made anew.
+## The tick's command table and the bots driven in it, refilled by gs-sim rather than made anew.
 var _command_table: Dictionary = {}
 var _driven: Array[FcPlayerNet] = []
 var _roster_bots := FcRosterBots.new()
@@ -82,12 +83,10 @@ var _ready_unseated: Dictionary = {}
 ## gs-net's own sends (snapshots, its schema) held back from a peer that has not said READY. Server side.
 var unready_held: int = 0
 
-## READY and RESPAWN requests heard between ticks, as [peer_id, kind]; answered by [method _answer_tick_asks] at the top of
+## READY and RESPAWN requests heard between ticks, as [peer_id, kind]; answered at the top of
 ## [method server_tick]. A request handler runs in the idle frame, and what these start (a spawn and its sight trace) must not query
 ## the physics space outside the physics step. Server side.
 var _tick_asks: Array = []
-## The hits', the asks' walk (GSSimFcTickNet).
-var _tick_walks: Object = FcSideLoops.make_native(&"GSSimFcTickNet", &"flush_hits")
 
 
 ## Server: records every view and cuts the victims' clips (null until the first tick).
@@ -95,7 +94,7 @@ var killview: FcKillViewServer = null
 
 
 ## This tick's confirmed hits, summed: attacker -> victim -> [amount, point, headshot,
-## lethal, shot tick or -1]. Server side; sent and cleared after the tick ([method _flush_hits]).
+## lethal, shot tick or -1]. Server side; sent and cleared after the tick.
 var _pending_hits: Dictionary = {}
 
 
@@ -247,76 +246,17 @@ func session_for_peer(peer_id: int) -> int:
 	return _side_bits.session_for_peer(_players_by_peer, peer_id)
 
 
-## One authoritative tick. Server side, and it replaces [method FcGame.tick]. [method GSNetManager.server_tick] hands each peer's input to its entities, simulates, records lag-compensation history and sends snapshots, in that order;
-## the game tick happens between the first two, from [method FcPlayerNet._net_simulate] through [method ensure_game_ticked]. The call afterwards is not redundant: a server with no players runs no behaviours and the match clock still has to advance, or an empty server's warmup never ends.
-# hot-script: the order of one tick's calls, no loop
+## One authoritative tick. Server side, and it replaces [method FcGame.tick]: the queued asks, the layers, the flag, team and score
+## messages, [method GSNetManager.server_tick] with the game's own tick inside it ([method ensure_game_ticked]), then the hits.
+# native-twin: GSSimFcBridge.server_tick
 func server_tick(tick: int) -> void:
-	_tick = tick
-	_game_ticked_for = -1
-	settled_tick = -1
-	var t_pre := Time.get_ticks_usec()
-	# What a console line, a chat command or an admin heard since the last tick (a restart, a mode
-	# change, a respawn, a map change's swap), then the clients' queued asks (gs_tick_gate.gd).
-	if game != null:
-		game.tick_gate.open()
-	_answer_tick_asks()
-	_follow_layers()
-	_send_ctf(0, tick)
-	_send_teams(0, tick)
-	_send_scores(0, tick)
-	FcFrameProbe.add(&"srv_pre", t_pre)
-
-	var t_net := Time.get_ticks_usec()
-	if net != null:
-		net.server_tick(tick)
-	FcFrameProbe.add(&"srv_net", t_net)
-
-	ensure_game_ticked(tick)
-	var t_hits := Time.get_ticks_usec()
-	_flush_hits()
-	FcFrameProbe.add(&"srv_hits", t_hits)
+	_bridge_native.server_tick(self, tick)
 
 
-## Runs the whole game for a tick, at most once. Called from every replicated player's [code]_net_simulate[/code]; the first one through does the work.
-# native-twin: GSSimFcSideBits.ensure_game_ticked
+## Runs the whole game for a tick, at most once: the first player simulated does the work, and a server with no players still advances its clock.
+# native-twin: GSSimFcBridge.ensure_game_ticked
 func ensure_game_ticked(tick: int) -> void:
-	_side_bits.ensure_game_ticked(self, tick, FcWalkTold, FcFrameProbe, FcNpcNet, FcNetPullBatch)
-
-
-# hot-script: hook tools' scripted bots take the place of thinking; the gathering itself is gs-sim's
-func _gather_bots() -> void:
-	_roster_bots.gather(_bot_minds, _behaviours, _driven, _driven_players, _driven_minds)
-	if bots_scripted:
-		_driven.clear()
-		_driven_players.clear()
-		_driven_minds.clear()
-		bots_due.emit(_tick)
-
-
-## The command table [method FcGame.tick] takes, built from what each peer sent.
-func _commands() -> Dictionary:
-	var out := _command_table
-	out.clear()
-
-	# A bot's commands are made here, in the slot a client's input lands in: ticked as a person is. It sees the present, so no view lag.
-	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	var t_part := FcBotThreads.phase_start()
-	_gather_bots()
-	t_part = FcBotThreads.phase(FcBotThreads.SB_GATHER, t_part)
-	FcBots.rest_held(_driven_players, _driven_minds, _tick, game.tick_rate)
-	if not _driven.is_empty():
-		var made_all: Array = FcBotThreads.think_all(game, _driven_players, _driven_minds, _tick, float(game.tick_rate))
-		t_part = FcBotThreads.phase_start()
-		# gs-sim writes the pairs and the spacing in one call; a spacing with hooks of its own runs after the pairs are written.
-		if not FcBotSpacing.made(game, _driven_players, _driven, made_all) and _roster_bots.drive(_driven, made_all):
-			FcBotSpacing.driven(game, _driven_players, _driven)
-	FcBotThreads.phase(FcBotThreads.SB_APPLY, t_part)
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"bc_bots", t_lap)
-
-	_roster_bots.table(_behaviours, _bot_minds, out)
-	if t_lap != 0: FcFrameProbe.lap(&"bc_table", t_lap)
-
-	return out
+	_bridge_native.ensure_game_ticked(self, tick)
 
 
 ## Where a bot's session id starts. Far above any userid gs-server hands out (they count up
@@ -492,14 +432,6 @@ func _watch_bullets() -> void:
 		send_event(0, FcEvents.Kind.BULLET_END, FcEvents.write_bullet_end(id)))
 
 
-## Server, every tick: whether the game has other layers than at the last look, asked in one gs-sim call. A library without
-## the class gives no answer, so every tick counts as a change; each handler returns at once when its layer is the same.
-# native-twin: GSSimLayerWatch.changed
-func _follow_layers() -> void:
-	if _layer_watch == null or _layer_watch.changed(self):
-		on_layers_changed()
-
-
 static func _make_layer_watch() -> Object:
 	if not GSSim.has(&"layer_watch"):
 		return null
@@ -521,12 +453,9 @@ func on_layers_changed() -> void:
 
 
 ## Sends the flag state to [param peer_id] (0 for everyone) when it changed, or at once when [param force].
+# native-twin: GSSimFcBridge.send_ctf
 func _send_ctf(peer_id: int, tick: int, force: bool = false) -> void:
-	if game == null or game.objectives == null or (game.objectives.ctf == null and game.objectives.layout != &"cp"):
-		return
-	var text: String = game.objectives.ctf_wire_text(tick, force or peer_id != 0)
-	if text != "":
-		send_event(peer_id, FcEvents.Kind.CTF, text.to_utf8_buffer())
+	_bridge_native.send_ctf(self, peer_id, tick, force)
 
 
 ## The last sides text sent to everybody.
@@ -536,27 +465,9 @@ var _score_wire := FcScoreWire.new()
 
 
 ## Sends who is on which side to [param peer_id] (0 for everyone) on the tick it changed.
+# native-twin: GSSimFcBridge.send_teams
 func _send_teams(peer_id: int, tick: int, force: bool = false) -> void:
-	if game == null:
-		return
-	var due := peer_id != 0 or force or tick % 15 == 0
-	var text := ""
-	if not game.teams().is_empty():
-		var ids: Array[int] = game.player_ids()
-		if game.match_node == null or game.match_node.scoreboard == null or not _score_wire.open(game.match_node.scoreboard, ids):
-			return
-		if peer_id == 0 and not _score_wire.sides_moved():
-			return
-		text = _score_wire.sides_text()
-	elif not due:
-		return
-	if peer_id == 0:
-		if text == _teams_wire:
-			return
-		_teams_wire = text
-	elif text == "":
-		return
-	send_event(peer_id, FcEvents.Kind.TEAM, text.to_utf8_buffer())
+	_bridge_native.send_teams(self, peer_id, tick, force)
 
 
 ## The last SCORE body sent to everybody.
@@ -564,53 +475,14 @@ var _scores_wire := PackedByteArray()
 
 
 ## Sends every player's counters and the team scores to [param peer_id] (0 for everyone) when they changed, checked a few times a second.
-## Without it a client's scoreboard has names and no numbers: kills, captures and team scores live on the server.
+# native-twin: GSSimFcBridge.send_scores
 func _send_scores(peer_id: int, tick: int, force: bool = false) -> void:
-	if game == null or game.match_node == null or game.match_node.scoreboard == null:
-		return
-	# Not on the tick the script's _send_teams looks: each walks every player.
-	if peer_id == 0 and not force and tick % 15 != 8:
-		return
-	var board: GSScoreboard = game.match_node.scoreboard
-	if not _score_wire.open(board, game.player_ids()):
-		return
-	if peer_id == 0 and not _score_wire.scores_moved():
-		return
-	var body := _score_wire.score_body()
-	if peer_id == 0:
-		if body == _scores_wire:
-			return
-		_scores_wire = body
-	send_event(peer_id, FcEvents.Kind.SCORE, body)
+	_bridge_native.send_scores(self, peer_id, tick, force)
 
 
 # native-twin: GSSimFcSideBits.send_match_state
 func _send_match_state(peer_id: int) -> void:
 	_side_bits.send_match_state(self, peer_id, FcEvents, FcEvents.Kind.MATCH)
-
-
-## Records this tick's views and sends the clips that are ready, each to its victim.
-func _tick_killview() -> void:
-	if net == null or not net.is_server or not game.killview_rules.enabled:
-		return
-	if killview == null:
-		killview = game.make_killview_server() as FcKillViewServer
-	var tick := game.current_tick()
-	var now := game.sim_sec()
-	var t_kv := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	killview.record_tick(tick, game.tick_rate, now)
-	if t_kv != 0: t_kv = FcFrameProbe.lap(&"kv_record", t_kv)
-	for ready: Dictionary in killview.collect(now, tick):
-		var peer := peer_for_session(int(ready["victim"]))
-		if peer != 0:
-			send_event(peer, FcEvents.Kind.KILLVIEW, GSKillViewClip.pack(ready["clip"], ready["info"], FcEvents.KILLVIEW_BYTES))
-	if t_kv != 0: FcFrameProbe.lap(&"kv_collect", t_kv)
-
-
-## Sends this tick's hits, each to the player who dealt it. A bot has no peer and is told
-## nothing.
-func _flush_hits() -> void:
-	_tick_walks.flush_hits(self, _pending_hits, FcEvents, FcEvents.Kind.HIT)
 
 
 ## The peer a session plays from, or 0 for a bot or somebody gone.
@@ -619,11 +491,6 @@ func peer_for_session(session_id: int) -> int:
 		if int(_players_by_peer[peer]) == session_id:
 			return int(peer)
 	return 0
-
-
-## Answers the queued READY and RESPAWN requests ([member _tick_asks]) in arrival order. Inside the server tick.
-func _answer_tick_asks() -> void:
-	_tick_walks.answer_asks(self, FcEvents.Ask.READY, FcEvents.Ask.RESPAWN)
 
 
 ## Whether gs-net's sends wait for a peer's READY: over a socket, where a call to a node the client has not built yet

@@ -67,6 +67,7 @@ var _last_wire := ""
 ## The players marked one-handed last tick (gs-sim unmarks only them).
 var one_hand_ids: Array[int] = []
 var _wire_tick := -1000000
+static var _wire_native: Object = GSNativeHooks.make(&"GSSimFcBridge", "no flag or point state is sent")
 
 ## Which layout is running. Empty when the mode has none.
 var layout: StringName = &""
@@ -270,23 +271,10 @@ func _on_ctf_ended(winner: int, reason: StringName) -> void:
 		_map_round().won(winner)
 
 
-## The replicated state as JSON text when it changed (or every two seconds), else "". The bridge sends it.
+## The flags' or the points' state as JSON text when it changed (or every two seconds), else "". The bridge sends it.
+# native-twin: GSSimFcBridge.ctf_wire_text
 func ctf_wire_text(tick: int, force: bool = false) -> String:
-	if layout == CP:
-		return _cp_wire_text(tick, force)
-	if ctf == null or not game.is_authority:
-		return ""
-	if not force and tick - _wire_tick < maxi(game.tick_rate / 8, 1):
-		return ""
-	var wire: Dictionary = ctf.to_json_wire()
-	wire["view"] = {"i": 1 if game.ctf_view.indicator else 0, "x": 1 if game.ctf_view.see_through else 0}
-	FcFlagCarry.write_wire(self, wire)
-	var text := JSON.stringify(wire)
-	if not force and text == _last_wire and tick - _wire_tick < game.tick_rate * 2:
-		return ""
-	_last_wire = text
-	_wire_tick = tick
-	return text
+	return _wire_native.ctf_wire_text(self, tick, force)
 
 
 ## A client applies what the server sent.
@@ -405,20 +393,6 @@ static func _side_name(team: int) -> String:
 		BLUE:
 			return "Blue"
 	return "Team %d" % team
-
-
-## The points' state for clients, through the CTF event (the two layouts never run together).
-func _cp_wire_text(tick: int, force: bool) -> String:
-	if manager == null or not game.is_authority:
-		return ""
-	if not force and tick - _wire_tick < maxi(game.tick_rate / 8, 1):
-		return ""
-	var text := JSON.stringify({"cp": manager.to_wire()})
-	if not force and text == _last_wire and tick - _wire_tick < game.tick_rate * 2:
-		return ""
-	_last_wire = text
-	_wire_tick = tick
-	return text
 
 
 func _apply_cp_text(text: String) -> void:

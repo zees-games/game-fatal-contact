@@ -427,10 +427,6 @@ game/fc_rust_weapons.gd::can_run::unported_gdscript	1
 game/fc_rust_weapons.gd::order::unported_gdscript	17
 game/fc_rust_weapons.gd::script_turn::unported_gdscript	2
 game/fc_rust_weapons.gd::take_orders::unported_gdscript	2
-game/fc_score_wire.gd::score_body::unported_gdscript	1
-game/fc_score_wire.gd::scores_moved::unported_gdscript	5
-game/fc_score_wire.gd::sides_moved::unported_gdscript	5
-game/fc_score_wire.gd::sides_text::unported_gdscript	1
 game/fc_services.gd::announce::unported_gdscript	2
 game/fc_services.gd::notice::unported_gdscript	2
 game/fc_sever.gd::_ready_native::unported_gdscript	10

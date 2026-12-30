@@ -10,7 +10,7 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 | snapshots | `net_pack_native`, `GSSimNetPullRoster` (no cvar, gs-sim API 204: pulls every player whole in one call; a fitting's wire number and a person's carry mask are asked of the script, and only a net with hooks of its own or a wire width gs-sim cannot hold pulls by itself) |
 | pool | `sv_native_pool_threads` (0 = one worker per core, 1 = caller only, no cap), `sv_native_pool_spin_usec` (0 = park at once); bound to gs-sim `GSSimPool.set_max_threads` / `set_spin_usec`, a no-op on a gs-sim older than v0.2.52 |
 
-The score wire (`game/fc_score_wire.gd`) has no switch: the scoreboard's records write to gs-sim's `GSSimScoreTable`, which answers the round's score limit and head counts and builds the SCORE and TEAM messages, only when a counter moved.
+The score wire (`GSSimFcBridge`) has no switch: the scoreboard's records write to gs-sim's `GSSimScoreTable`, which answers the round's score limit and head counts and builds the SCORE and TEAM messages, only when a counter moved.
 
 `game/fc_player_zones.gd`: `GSSimPlayerZones` names the living players whose hull is near the jail's button; the script tests each one named and does the press. A map's hurt volumes and resupply lockers are `GSSimMapPulses` whole (`game/fc_map_pulses.gd`): it says who is in which volume and whose pulse is due, and the script deals the damage or the supplies. The kill view asks `GSSimKillViewBatch.due` whose turn it is the same way, under `sv_killview_native`.
 

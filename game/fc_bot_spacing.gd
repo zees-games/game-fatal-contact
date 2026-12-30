@@ -33,21 +33,6 @@ static func _ready_native() -> Object:
 	return _port_spacing.spacing_native(preload("fc_bot_spacing.gd"))
 
 
-## Writes what the thinks made ([param made_all]: a [code][move, fire][/code] per bot) to [param nets], turned as [method driven]
-## turns them, in one gs-sim call. False with nothing written when there are no pairs to turn.
-# native-twin: GSSimBotSpacing.drive_made
-static func made(game: Object, bots: Array[FcPlayer], nets: Array[FcPlayerNet], made_all: Array) -> bool:  # perf-lint: allow untyped_array the thinks' own [move, fire] pairs
-	if made_all.is_empty():
-		return false
-	var native := _ready_native()
-	if native == null:
-		return false
-	if native.drive_made(game, bots, bots, nets, made_all, _turned, radius, spacing.weight) < 0:
-		return false
-	native_passes += 1
-	return true
-
-
 ## [method turn] over the server's driven bots: [param nets] hold each one's last_move, in [param bots]' order.
 ## A bot's command is decided on the server's present, so its view lag and bracket are cleared here too.
 # native-twin: GSSimBotSpacing.drive

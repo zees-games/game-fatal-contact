@@ -9,7 +9,6 @@ const FcPaths := preload("fc_paths.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcSurfPilot := preload("fc_surf_pilot.gd")
 const FcPlayerNet := preload("fc_player_net.gd")
-const FcWalkTold := preload("fc_walk_told.gd")
 
 ## Slots gs-sim is told the kind of; a weapon in a later one counts as a heavy one ([method FcBots._gun_kind]).
 const GUN_SLOTS := 64
@@ -48,37 +47,6 @@ func _knows_guns() -> void:
 	_native.set_shares(FcBots.RECOIL_CONTROL, GSBotProfile.DEFAULT_PRESET)
 
 
-## The bots of [param minds] whose net in [param nets] has a player: the net, the player and the mind of each, in order.
-func gather(minds: Dictionary, nets: Dictionary, driven: Array[FcPlayerNet], players: Array[FcPlayer], out: Array[FcBots.Mind]) -> void:
-	driven.clear()
-	players.clear()
-	out.clear()
-	var native := ready()
-	if native != null:
-		native.gather(minds, nets, driven, players, out)
-
-
 ## Whether [param surf] steers as fc_surf.gd does, not as a game's own pilot: gs-sim asks once per map.
 func stock_surf(surf: Object) -> bool:
 	return surf.get_script() == load(FcPaths.rebase("res://game/fc_surf.gd"))  # perf-lint: allow load once per map; needs gs-bot 4, so not preloaded
-
-
-## Each bot's command pair of [param made] in its net; false when there is nothing to write.
-# native-twin: GSSimRosterReads.drive
-func drive(driven: Array[FcPlayerNet], made: Array) -> bool:
-	var native := ready()
-	if native == null or made.size() != driven.size():
-		return false
-	native.drive(driven, made)
-	return true
-
-
-## Every net's command row into [param out] by player id, and what [FcWalkTold] is told of those that are no bots.
-func table(nets: Dictionary, bots: Dictionary, out: Dictionary) -> void:
-	var tell := FcWalkTold.to != null
-	var native := ready()
-	if native == null:
-		return
-	var told: PackedInt64Array = native.table(nets, out, bots, tell)
-	if not told.is_empty():
-		FcWalkTold.net_all(told)
