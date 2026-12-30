@@ -578,9 +578,9 @@ var _protect_anchor: Dictionary[int, Vector3] = {}
 const FEET_TO_METRES := 0.3048
 var _registered_name: StringName = &""
 
-## Who the map's hurt volumes pulse, each volume on its own clock ([method _hurt_from_map]).
+## Who the map's hurt volumes pulse, each volume on its own clock (gs-sim's `world` pass).
 var _hurt_pulses := FcMapPulses.new(false, FcMap.FcMapMechanics.HURT_INTERVAL)
-## Who a resupply locker serves, one clock a player ([method _regen_from_map]).
+## Who a resupply locker serves, one clock a player (gs-sim's `world` pass).
 var _regen_pulses := FcMapPulses.new(true, FcMap.FcMapMechanics.REGEN_INTERVAL)
 
 ## What [method follow_server_cvars] follows; null on a server and offline.

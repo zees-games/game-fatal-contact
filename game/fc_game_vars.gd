@@ -188,12 +188,6 @@ func map_phys_changed(map_id: String, authority: bool) -> void:
 		FcLevelProps.sync(map.drawn_level.get_ref(), solid)
 
 
-# hot-script: hook into the native step, a map without props costs one null check
-func _tick_map_props(delta: float) -> void:
-	if map_props != null:
-		map_props.tick(delta)
-
-
 ## Registers the vehicle cvars and keeps the game's node in step with `fc_vehicles`.
 # hot-script: cvar registration, once when the module registers, never per tick
 func add_vehicle_cvars(module: Object) -> void:

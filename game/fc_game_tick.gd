@@ -4,28 +4,6 @@ extends "fc_game_players_call.gd"
 const FcToyPeople := preload("fc_toy_people.gd")
 const FcParachuteMode := preload("fc_parachute_mode.gd")
 
-## Deals an imported map's hurt volumes (`trigger_hurt`) to everybody standing in one, as
-## world damage through gs-combat.
-##
-## [b]Real damage, where game-airdrift's is "100 or more is a death, the rest ignored"[/b],
-## because a timer run has no health and this game does. The engine these maps come from
-## reads the volume's `damage` as per second and deals it every half second, the first
-## pulse on entering; this does the same, through [method GSCombatManager.apply_damage]
-## with attacker 0, so the resolver, armour (the world type ignores it), spawn protection,
-## the kill feed, the scoreboard and the statistics all hear it as they hear a fall. A
-## negative amount heals, as it does there (surf_forbidden_ways_reloaded has one).
-##
-## On the authority only: health is the server's and replicates, so a client predicting a
-## hurt would only be corrected. Its movement half (where the player is) is already
-## predicted, which is all this reads.
-##
-## Who stands in which volume and the half seconds between are gs-sim's ([member _hurt_pulses]); the wait belongs to the player
-## and the volume and outlives leaving it, so bobbing across a thin sheet's edge takes one pulse an interval, not one an entry.
-func _hurt_from_map() -> void:
-	if map != null and map.mechanics != null and not map.mechanics.hurt.is_empty() and _tick_walks != null:
-		_tick_walks.hurt(self, _hurt_pulses, map.mechanics.hurt, GSFpsState.Mode.NOCLIP)
-
-
 ## A new world: nobody waits for a hurt volume or a locker.
 # native-twin: GSSimMapPulses.reset
 func _forget_pulses() -> void:
@@ -46,41 +24,17 @@ func _hurt_pulse(player: FcPlayer, volume: int) -> void:
 	damage.tick = _tick
 	var _dealt := combat.apply_damage(damage)
 
-## The resupply lockers (`func_regenerate`): a living player standing in one that serves their
-## side is healed to full and has their ammunition refilled, once a [constant
-## FcMapMechanics.REGEN_INTERVAL] while they stay. Authority only, as [method _hurt_from_map].
-func _regen_from_map() -> void:
-	if map != null and map.mechanics != null and not map.mechanics.regen.is_empty() and _tick_walks != null:
-		_tick_walks.regen(self, _regen_pulses, map.mechanics.regen, GSFpsState.Mode.NOCLIP)
-
-
 var _toy_people := FcToyPeople.new()
-
-## Everybody near a toy against the toys this tick, after they moved: a walk into a ball pushes it, then
-## the box's own tick (the awake cap, the lost sent home). Authority only.
-func _advance_toys(delta: float) -> void:
-	if toys == null or toys.count() == 0:
-		return
-	_toy_people.push(self, toys, state_table())
-	toys.advance(delta)
 
 # hot-script: hands the tick to the toys, the vehicles node and the warm-up queue, no arithmetic of its own
 func _after_moves(delta: float, shots: Array[GSShot]) -> void:
 	if is_authority:
-		_advance_toys(delta)
-		_shoot_toys(shots)
+		_tick_walks.advance_toys(self, delta)
+		_tick_walks.shoot_toys(self, shots)
 		_respawn_in_warmup()
 	if vehicles != null:
 		vehicles.after_players(delta, shots)
 
-
-## Every shot this tick against the toys: the first toy along each pellet, nearer than any wall, is pushed by gs-props' `shot`. The
-## shot goes on as if the toy were not there, so a ball is never cover. Authority only.
-func _shoot_toys(shots: Array[GSShot]) -> void:
-	if toys == null or toys.count() == 0 or shots.is_empty():
-		return
-	var layout: GSPhysicsLayout = player_stack.physics.layout if player_stack != null and player_stack.physics != null else null
-	_toy_people.shoot(toys, shots, layout.layer_mask(&"world") if layout != null else 1)
 
 ## Starts gs-sim's hull world for this players' loop: where everybody stands, their hull sizes, who is alive, and
 ## which movers gather natively (not lag-compensated: [method solid_hulls_for]'s `remote` false). Their movement
@@ -144,8 +98,7 @@ func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Objec
 	t_tb = FcFrameProbe.lap(&"tb_players", t_tb)
 	_flush_posts(shots)
 	t_tb = FcFrameProbe.lap(&"tb_flush", t_tb)
-	_dispatch_tick_events(_tick_events, ids, t_tb)
-	_close_batch_counts(fine)
+	_tick_walks.close_batch(_tick_events, ids, _players, FcNativeTick.rows_dispatch(), _motor_batch, FcHullGrid, FcFrameProbe, fine, t_tb)
 
 
 ## Which roster-wide native passes [code]_run_roster_passes[/code] runs after this tick's first motor finish.
@@ -153,34 +106,6 @@ func _arm_roster_passes() -> void:
 	_head_due = _native_tick_on
 	if _native_tick_on:
 		var _held := FcParachuteMode.keep_hands(chute_wearers, _rust_tick.guns.arm(), _rust_tick.guns)
-
-
-## The batched loop's motor edges: every row derived in one call (gs-sim's `GSSimTickEvents`), then each row's
-## events and the signals its end_tick held (surface, modifiers, simulated; gs-player-controller 54, `fc_tick_rows.gd`)
-## dispatched to its controller in roster order.
-## [param ids] is the loop's roster; a row's entity is its index.
-func _dispatch_tick_events(events: GSFpsTickEvents, ids: Array[int], t_tb: int) -> void:
-	if events.row_count == 0:
-		return
-	var _count := events.derive()
-	var _done: Variant = FcNativeTick.rows_dispatch().dispatch(events, ids, _players)
-	events.clear()
-	FcFrameProbe.lap(&"tb_events", t_tb)
-
-
-## The motor batch's tick counters into the probe (fine only) and the hull grid's totals, then zeroed.
-func _close_batch_counts(fine: bool) -> void:
-	if fine:
-		FcFrameProbe.count(&"cn_runs", _motor_batch.runs)
-		FcFrameProbe.count(&"cn_retakes", _motor_batch.retakes)
-		FcFrameProbe.count(&"cn_stale", _motor_batch.stale)
-		FcFrameProbe.count(&"cn_rows", _motor_batch.rows)
-		_motor_batch.runs = 0
-		_motor_batch.retakes = 0
-	FcHullGrid.batch_faults += _motor_batch.stale
-	FcHullGrid.batch_rows += _motor_batch.rows
-	_motor_batch.stale = 0
-	_motor_batch.rows = 0
 
 
 ## Advances the whole game one tick. The order is the point: players simulate and produce shots; the shots are resolved against the world as it is after everyone has moved;
@@ -242,87 +167,8 @@ func tick(commands: Dictionary = {}) -> void:
 			FcFrameProbe.lap(&"s_bullets", t_lap)
 	FcFrameProbe.add(&"tick_shots", t_shots)
 
-	_tick_world_systems(shots, delta, t_lap)
+	_tick_walks.world(self, delta, FcFrameProbe, GSFpsState.Mode.NOCLIP)
 
-
-func _tick_world_systems(shots: Array[GSShot], delta: float, t_lap: int) -> void:
-	var t_world := Time.get_ticks_usec()
-	t_lap = FcFrameProbe.lap_start()
-	_tick_map_props(delta)
-	if map_io != null:
-		map_io.tick()
-		t_lap = FcFrameProbe.lap(&"w_map_io", t_lap)
-
-	# After the shots, before everything that can end the round: a hurt volume that kills
-	if is_authority:
-		_resolve_stomps()
-		t_lap = FcFrameProbe.lap(&"w_stomps", t_lap)
-		# somebody is a death the win check below has to count this tick.
-		_hurt_from_map()
-		_regen_from_map()
-		t_lap = FcFrameProbe.lap(&"w_hurt", t_lap)
-
-	# After the shots, before the match: a kill from a rocket or a monster must be counted
-	# before the win check, or the round is decided a tick late.
-	if projectiles != null:
-		projectiles.tick(delta)
-		t_lap = FcFrameProbe.lap(&"w_projectiles", t_lap)
-
-	if grenades != null:
-		grenades.tick(delta)
-		t_lap = FcFrameProbe.lap(&"w_grenades", t_lap)
-
-	if knives != null and is_authority:
-		knives.tick(_tick, delta)
-		t_lap = FcFrameProbe.lap(&"w_knives", t_lap)
-
-	_tick_scene_systems(delta, t_lap, t_world)
-
-
-func _tick_scene_systems(delta: float, t_lap: int, t_world: int) -> void:
-	if props != null:
-		props.tick(delta)
-		t_lap = FcFrameProbe.lap(&"w_props", t_lap)
-
-	if horde != null:
-		horde.tick(delta)
-		t_lap = FcFrameProbe.lap(&"w_horde", t_lap)
-
-	if effects != null:
-		effects.tick(delta)
-		t_lap = FcFrameProbe.lap(&"w_effects", t_lap)
-
-	if objectives != null:
-		objectives.tick(delta)
-		t_lap = FcFrameProbe.lap(&"w_objectives", t_lap)
-
-	if spectate != null:
-		spectate.tick(delta)
-		FcFrameProbe.lap(&"w_spectate", t_lap)
-
-	FcFrameProbe.add(&"tick_world", t_world)
-
-	# Expires spawn protection, so a player whose protection ran out is killable this tick.
-	var t_stack := Time.get_ticks_usec()
-	if player_stack != null:
-		player_stack.tick(_tick)
-	FcFrameProbe.add(&"tick_stack", t_stack)
-
-	# After everybody moved: a point is taken where its taker ended the tick.
-	var t_drops := Time.get_ticks_usec()
-	if drops != null and is_authority:
-		t_lap = FcFrameProbe.lap_start()
-		var sweepers := _drop_sweepers()
-		t_lap = FcFrameProbe.lap(&"d_sweepers", t_lap)
-		drops.tick(_tick, sweepers)
-		FcFrameProbe.lap(&"d_tick", t_lap)
-	FcFrameProbe.add(&"tick_drops", t_drops)
-
-	_sweep_jail_button()
-
-	var t_rest := Time.get_ticks_usec()
-	_tick_rest(delta)
-	FcFrameProbe.add(&"tick_rest", t_rest)
 
 ## Loadouts come from a store, which may be slow. A respawn may not be.
 ##

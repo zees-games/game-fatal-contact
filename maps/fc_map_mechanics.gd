@@ -45,7 +45,7 @@ const FcSurfAhead := preload("../game/fc_surf_ahead.gd")
 ##   come from reads `damage` as per second and deals it in half-second pulses; Fatal Contact does
 ##   the same through gs-combat as world damage, on the server, so the kill feed, the
 ##   scoreboard and the statistics hear it like any other death. A negative amount heals,
-##   as it does there. See `FcGame._hurt_from_map`. Not predicted: health is the
+##   as it does there. See gs-sim's `GSSimFcTickGame.world`. Not predicted: health is the
 ##   server's and replicates.
 ## - [b]Sinking blocks[/b] (`blocks`) are not ported. None of the ten combat surf maps has
 ##   one, and the mechanic is a timer-map's: a per-player delay that ends in a teleport the
