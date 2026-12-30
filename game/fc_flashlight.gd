@@ -42,5 +42,6 @@ static func make_binder(cfg: GSFlashlightConfig) -> GSGameConfigBinder:
 
 
 ## Whether a player begins the map with the light on, from the map's id and its ambient.
+# hot-script: rules asked once per spawn, never per tick
 static func starts_on(cfg: GSFlashlightConfig, map_id: String, ambient: float = 1.0) -> bool:
 	return cfg.enabled and GSFlashlightRules.start_on(cfg, map_id, ambient)

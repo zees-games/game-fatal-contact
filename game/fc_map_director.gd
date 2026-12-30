@@ -444,6 +444,7 @@ func remove_peer(peer_id: int) -> void:
 
 
 ## Feeds one received map message to the sync host. Returns whether it was one.
+# hot-script: rules runs per received map message, never per tick
 func handle(peer_id: int, payload: Dictionary) -> bool:
 	return sync.handle(peer_id, payload) if sync != null else false
 

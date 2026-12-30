@@ -29,8 +29,3 @@ func files_alone() -> bool:
 ## for the gathers when [param move_feet], and not alive there when it died.
 func turned(world: Object, _id: int, p: Node3D, feet: Vector3, move_feet: bool, alive: bool) -> void:
 	world.turn(p.hull_slot, feet.x, feet.y, feet.z, move_feet, not alive)
-
-
-## Roster indices, ascending, of every player filed within [param reach_sq] (squared metres) of [param at], and some farther: the caller's own distance test decides.
-func near(at: Vector3, reach_sq: float) -> Array:
-	return Array(_native.near(at.x, at.z, reach_sq))

@@ -11,6 +11,7 @@ const ROLL_IMPACT := 2.5
 const ROLL_KEEP := 0.93
 
 var native: Object = null
+## The id of the last projectile gs-sim was handed.
 var _next_id := 0
 # The trace [method _blocked] asks while gs-sim flies them.
 var _trace: GSTrace = null
@@ -25,12 +26,6 @@ func _init() -> void:
 	# Every sweep is made there, also before a layer has named its combat manager.
 	native.call(&"set_combat", null, 0.12, 0.5, 0.05)
 	native.call(&"trace_kinds", GSTraceFlat, GSTracePhysics, FcGlassTrace, GSMapGlassSight)
-
-
-## The id of the next projectile handed over.
-func next_id() -> int:
-	_next_id += 1
-	return _next_id
 
 
 ## Whose bodies every sweep meets from here on, and how it treats the shooter (`GSSimFlights.set_combat`).

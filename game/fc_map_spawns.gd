@@ -58,6 +58,7 @@ func captured(entity: int, team: int) -> void:
 
 
 ## The map switched a spawn itself.
+# hot-script: rules runs when the map switches a spawn, never per tick
 func heard() -> void:
 	if not _busy:
 		apply()

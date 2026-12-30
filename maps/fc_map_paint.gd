@@ -266,12 +266,14 @@ class Painter:
 			GSMapTextureTier.apply_current(_surfaces)
 		return _surfaces
 
+	# hot-script: rules runs while a map is built, never per tick
 	func box(colour: Color) -> StandardMaterial3D:
 		var key := "box:" + colour.to_html(false)
 		if not _cache.has(key):
 			_cache[key] = _material(_grid, colour)
 		return _cache[key]
 
+	# hot-script: rules runs while a map is built, never per tick
 	func ground() -> StandardMaterial3D:
 		if not _cache.has("ground"):
 			_cache["ground"] = _material(_tiles, GROUND)
@@ -289,6 +291,7 @@ class Painter:
 		# draws a map, in the generated grid it drew before these textures existed.
 		return null
 
+	# hot-script: rules runs while a map is built, never per tick
 	static func _material(texture: Texture2D, tint: Color) -> StandardMaterial3D:
 		var material := StandardMaterial3D.new()
 		material.albedo_color = tint
@@ -307,12 +310,13 @@ class Painter:
 		material.metallic = 0.0
 		return material
 
+	# hot-script: rules runs while a map is built, never per tick
 	static func _fallback() -> Texture2D:
 		var image := Image.create(128, 128, false, Image.FORMAT_RGB8)
 		image.fill(Color(0.82, 0.83, 0.85))
-		for i in range(128):
-			for j in [0, 64]:
-				image.set_pixel(i, j, Color.WHITE)
-				image.set_pixel(j, i, Color.WHITE)
+		image.fill_rect(Rect2i(0, 0, 128, 1), Color.WHITE)
+		image.fill_rect(Rect2i(0, 64, 128, 1), Color.WHITE)
+		image.fill_rect(Rect2i(0, 0, 1, 128), Color.WHITE)
+		image.fill_rect(Rect2i(64, 0, 1, 128), Color.WHITE)
 		return ImageTexture.create_from_image(image)
 

@@ -77,52 +77,17 @@ class Flying extends RefCounted:
 			bounces = value
 			if rows != null: rows.call(&"set_bounces", row_id, value)
 	## Hitbox sets that held the launch point and that it passes through: team-mates the
-	## thrower was standing inside. See [method FcProjectiles._passes_at_launch].
+	## thrower was standing inside (`GSCombatManager.pass_through_sets`, asked as gs-sim launches it).
 	var passes: Array = []
 	## Every team-mate's body is left out for the whole flight, not only the ones it was
-	## launched inside: the server's `mp_teammate_passthrough 2`. See [method FcProjectiles._passes_every_team_mate].
+	## launched inside: the server's `mp_teammate_passthrough 2`.
 	var pass_all: bool = false
 	## The fitted def that fired it, on the authority ([member FcProjectiles.def_of]); null elsewhere.
 	## What says a missile carries the Rocketjump warhead.
 	var def: GSWeaponDef = null
 
-	## Hands it to gs-sim's rows, which fly it from here on.
-	func enter(to: Object, id: int) -> void:
-		var times := PackedInt64Array([age_ticks, spawn.fuse_ticks, spawn.life_ticks])
-		position = spawn.origin
-		velocity = spawn.velocity
-		to.call(&"add_spawn", id, position, velocity, times, spawn, false)
-		if not passes.is_empty():
-			to.call(&"set_passing", id, passes, pass_all)
-		if spawn.fuse_ticks > 0 and not explodes:
-			to.call(&"set_touch", id, spawn.radius, sticks)
-		rows = to
-		row_id = id
 
-	## Takes it back, as far as it has flown.
-	func leave() -> void:
-		if rows == null:
-			return
-		var from := rows
-		var at := position
-		var speed := velocity
-		var age := age_ticks
-		var stopped := resting
-		var hops := bounces
-		var body := stuck_to
-		var offset := stuck_offset
-		rows = null
-		stuck_to = body
-		stuck_offset = offset
-		resting = stopped
-		bounces = hops
-		position = at
-		velocity = speed
-		age_ticks = age
-		from.call(&"remove", row_id)
-
-
-## The hand grenades [method _lob] gives an arm's arc.
+## The hand grenades gs-sim gives an arm's arc.
 const THROWN: Array[StringName] = [&"frag", &"flash", &"smoke", &"incendiary", &"sticky"]
 ## Degrees of upward lift on a level or upward throw, and the gravity on a grenade in flight as a share of the game's
 ## (`fc_grenade_loft`, `fc_grenade_gravity`). The gravity is a value the launch event carries exactly.
@@ -225,99 +190,15 @@ func setup(combat: GSCombatManager, gravity: float = 20.0) -> void:
 
 
 ## Takes everything a tick of weapon use produced.
+# native-twin: GSSimFcWorld.accept
 func accept(outcome: GSWeaponOutcome) -> void:
-	for spawn in outcome.spawns:
-		launch(spawn)
+	_world.accept(self, outcome, Flying)
 
 
-## A hand grenade leaves with an arm's lift and falls slower than a jumping player, so it can be thrown high without
-## being fired like a shot. Only the authority does it; the spawn it sends carries the result.
-func _lob(spawn: GSWeaponSpawn) -> void:
-	if spawn.fuse_ticks <= 0 or not THROWN.has(spawn.id) or spawn.meta.has(&"dropped"):
-		return
-	spawn.gravity_scale = throw_gravity
-	var speed := spawn.velocity.length()
-	if speed < 0.1:
-		return
-	var flat := Vector2(spawn.velocity.x, spawn.velocity.z)
-	var pitch := atan2(spawn.velocity.y, flat.length())
-	# Looking down, at your feet or round a corner, nothing is lifted.
-	var lift := deg_to_rad(throw_loft) * clampf(1.0 + pitch / deg_to_rad(30.0), 0.0, 1.0)
-	var up := minf(pitch + lift, deg_to_rad(88.0))
-	var along := flat.normalized() * cos(up)
-	spawn.velocity = Vector3(along.x, sin(up), along.y) * speed
-
-
+## Puts [param spawn] in the air. A hand grenade leaves with an arm's lift on the authority, and the spawn carries it.
+# native-twin: GSSimFcWorld.launch
 func launch(spawn: GSWeaponSpawn) -> void:
-	if _combat != null and _combat.is_authority:
-		_lob(spawn)
-	var f := Flying.new()
-	f.spawn = spawn
-	f.sticks = _sticks(spawn)
-	f.explodes = _explodes(spawn)
-	f.passes = _passes_at_launch(spawn)
-	f.pass_all = _passes_every_team_mate()
-	if def_of.is_valid() and _combat != null and _combat.is_authority:
-		f.def = def_of.call(spawn)
-	f.enter(flights, _rows.next_id())
-	_live.append(f)
-	launched.emit(spawn)
-
-
-## Whether the rules say a shot passes through every team-mate in its line
-## ([code]GSDamageRules.pass_through_team_mates[/code], `mp_teammate_passthrough 2`). Then
-## [method _passes_at_launch] already holds every team-mate's body, and the sweep keeps them
-## out for the whole flight instead of dropping each once the projectile has left it, so a
-## rocket goes on past a friend down the corridor as a bullet does. Its splash is not a
-## sweep and still reaches team-mates under friendly fire.
-##
-## Read by name, because a host whose gs-combat predates the field must still load this.
-func _passes_every_team_mate() -> bool:
-	if _combat == null or _combat.rules == null:
-		return false
-
-	var everywhere: Variant = _combat.rules.get(&"pass_through_team_mates")
-	return everywhere == true
-
-
-## The bodies a projectile launched at [param spawn]'s origin passes through: gs-combat's
-## answer for a shot from the same muzzle, so the policy is written once.
-##
-## [b]Why.[/b] Team-mates do not collide in this game, so two of them can stand in one
-## place, and the launch point is then inside the friend's hitboxes. A ray that starts
-## inside a hitbox hits it at 0 m: every rocket fired from there went off in the friend at
-## the muzzle, with its splash back on the shooter, and a grenade bounced off them. gs-combat
-## leaves such a team-mate out of a gun's trace ([code]GSCombatManager.pass_through_sets[/code],
-## governed by [code]GSDamageRules.pass_through_team_mate_at_muzzle[/code] and
-## [code]pass_through_fn[/code]); gs-sim's flight sweep is a trace of its own and has to ask
-## the same question. An enemy holding the launch point is not in the answer, so it is
-## still hit at 0 m.
-##
-## Called by name because a delivered pack runs on the host's gs-combat, and one older
-## than the method must still load this file; there it is the old behaviour.
-func _passes_at_launch(spawn: GSWeaponSpawn) -> Array:
-	if _combat == null or not _combat.has_method(&"pass_through_sets"):
-		return []
-
-	var shot := GSShot.make(spawn.id, spawn.owner_entity, spawn.tick, 0)
-	shot.origin = spawn.origin
-	return Array(_combat.call(&"pass_through_sets", shot))
-
-
-func _explodes(spawn: GSWeaponSpawn) -> bool:
-	var def := catalogue.get_def(spawn.id) if catalogue != null else null
-	return bool(spawn.meta.get(&"explodes", def != null and bool(def.params.get(&"explode_on_impact", false))))
-
-
-func _sticks(spawn: GSWeaponSpawn) -> bool:
-	if spawn.meta.has(&"sticks"):
-		return bool(spawn.meta[&"sticks"])
-
-	if catalogue == null:
-		return false
-
-	var def := catalogue.get_def(spawn.id)
-	return def != null and bool(def.params.get(&"sticks", false))
+	_world.launch(self, spawn, Flying.new())
 
 
 func live_count() -> int:
@@ -331,7 +212,7 @@ func flying() -> Array[Flying]:
 
 func clear() -> void:
 	for f in _live:
-		f.leave()
+		_world.leave(f)
 	_live.clear()
 
 
@@ -370,7 +251,7 @@ func blow(id: StringName, owner: int, at: Vector3) -> void:
 		best.position = at
 		_live.erase(best)
 		_detonate(best, at)
-		best.leave()
+		_world.leave(best)
 
 
 ## Turns an arrival into an ordinary [GSShot] with a splash, and lets gs-combat do
@@ -386,4 +267,3 @@ func describe() -> Dictionary:
 		if f.resting:
 			resting += 1
 	return {"live": _live.size(), "resting": resting}
-

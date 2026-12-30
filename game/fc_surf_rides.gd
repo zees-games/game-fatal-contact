@@ -34,6 +34,7 @@ class ReplayCourse:
 
 	var current: FcSurf.EdgeCourse = null
 
+	# hot-script: rules a map-load ride replay asks it, never a live tick
 	func event_at(state: Variant) -> int:
 		return current.event_at(state) if current != null else EVENT_NONE
 

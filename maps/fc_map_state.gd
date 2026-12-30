@@ -260,6 +260,7 @@ class Climb:
 	var from_box: AABB = AABB()
 	var to_box: AABB = AABB()
 
+	# hot-script: rules runs while a map is built, never per tick
 	static func between(of_name: String, from_box: AABB, to_box: AABB) -> Climb:
 		var climb := Climb.new()
 		climb.name = of_name

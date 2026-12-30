@@ -151,6 +151,7 @@ func cooldown_left(tick: int) -> int:
 
 
 ## Opens the gate at [param tick]. False when it cannot be (see [method can_press]).
+# hot-script: rules runs when a player presses the button, never per tick
 func press(tick: int) -> bool:
 	if not can_press(tick):
 		return false

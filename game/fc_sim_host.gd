@@ -371,7 +371,7 @@ static func solo_start_map() -> String:
 
 
 ## The mode the start menu chose, when this game has it; else [param fallback].
-# hot-script: read when a match opens, never per tick
+# hot-script: rules read when a match opens, never per tick
 static func start_mode(fallback: StringName = FcModes.DEFAULT_ID) -> StringName:
 	var mode: StringName = load(START_OPTIONS).start_mode() if ResourceLoader.exists(START_OPTIONS) else &""
 	return mode if mode != &"" and FcModes.by_id(mode) != null else fallback
