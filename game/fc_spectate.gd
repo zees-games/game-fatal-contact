@@ -48,10 +48,8 @@ static var finalkill_delay := 4.0
 var game: Node = null
 var _participant_ids: Array[int] = []
 var _participant_keys := PackedStringArray()
-## The recheck interval the manager was last given; -1 before the first tick.
 ## Ticks between two looks at every spectator's target when no death, spawn or departure asks for one.
 const RECHECK := 16
-var _recheck := -1
 
 
 func setup() -> GSResult:
@@ -75,7 +73,8 @@ func setup() -> GSResult:
 	if not res.ok:
 		return res.wrap("arena spectate")
 
-	# By name: a gs-spectate from before its native walks has no such member.
+	# By name: a pinned gs-spectate from before these has no such members.
+	manager.set(&"recheck_ticks", RECHECK)
 	var walks: Variant = manager.get(&"native")
 	if walks != null:
 		walks.players_fn = _plain_players
@@ -203,18 +202,9 @@ func _pose_of(key: String) -> Transform3D:
 	return eye_pose(state.position, state.pitch, state.yaw)
 
 
-## On a server and on a client alike.
-func _follow_recheck() -> void:
-	if _recheck != RECHECK and manager != null:
-		_recheck = RECHECK
-		# By name: a pinned gs-spectate without the property looks every tick.
-		manager.set(&"recheck_ticks", _recheck)
-
-
-## A networked client's tick, from [code]FcNetBridge.client_tick[/code]: a networked
-## client never calls `game.tick`, see [method GSSpectatorHost.advance_client].
+## A networked client's tick: a networked client never calls `game.tick`, see [method GSSpectatorHost.advance_client].
+## gs-sim runs it itself after the first one, and keeps calling this on a script that replaces this one.
 func client_tick(tick: int) -> void:
-	_follow_recheck()
 	advance_client(tick)
 
 
