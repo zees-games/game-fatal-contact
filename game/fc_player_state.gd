@@ -519,58 +519,40 @@ static var lod_scale: float = 1.0
 static var lod_crowd_players: int = 24
 ## `cl_remote_lod_crowd_scale`: the distance factor above [member lod_crowd_players] players (1: as few). Must be above 0.
 static var lod_crowd_scale: float = 0.67
-## The squared tier distances this frame, from [method set_lod_crowd] (the constants times the scales).
-static var _lod_far2: float = LOD_FAR * LOD_FAR
-static var _lod_farthest2: float = LOD_FARTHEST * LOD_FARTHEST
-static var _anim_far2: float = ANIM_GATE_FAR * ANIM_GATE_FAR
-static var _anim_near2: float = ANIM_GATE_NEAR * ANIM_GATE_NEAR
+## The players in the game, which the tier distances follow ([method lod_distance_scale]).
+static var _lod_players := 0
+static var _port_loop: Object = ClassDB.instantiate(&"GSSimFcClientLoop") if ClassDB.class_exists(&"GSSimFcClientLoop") else null
 
 ## The distance factor for [param players] in the game: [member lod_scale], times [member lod_crowd_scale] in a crowd.
+# native-twin: GSSimFcClientLoop.lod_distance_scale
 static func lod_distance_scale(players: int) -> float:
-	var s := lod_scale
-	if lod_crowd_players > 0 and players > lod_crowd_players:
-		s *= lod_crowd_scale
-	return s
+	return _port_loop.lod_distance_scale(preload("fc_player_state.gd"), players)
 
-## Sets this frame's tier distances for a game of [param players]; the client calls it once a frame before the presents.
+## Sets the tier distances for a game of [param players]; the client's loop does it before each frame's presents.
 static func set_lod_crowd(players: int) -> void:
-	var s := lod_distance_scale(players)
-	var s2 := s * s
-	_lod_far2 = LOD_FAR * LOD_FAR * s2
-	_lod_farthest2 = LOD_FARTHEST * LOD_FARTHEST * s2
-	_anim_far2 = ANIM_GATE_FAR * ANIM_GATE_FAR * s2
-	_anim_near2 = ANIM_GATE_NEAR * ANIM_GATE_NEAR * s2
+	_lod_players = players
 
 ## The remote bodies' judge and thinner (`GSSimPresentLod`): one call a frame reads every body's place and tier, one casts the
 ## occluder rays, one keeps the frame counts and hands back only the bodies to present.
 static var _crowd_lod: RefCounted = null
 ## Who was judged for which side, and the loop that asks them (`GSSimFcTeamFollow`, fc_player_crowd.gd).
 static var _team_follow: Object = null
-static var _crowd_planes: Array[Plane] = []
 ## One id per body of the last [method classify_crowd]: its instance id, 0 for the viewer's own (never thinned).
 static var _crowd_ids := PackedInt64Array()
+## The judge, made on first use; null without gs-sim.
+# hot-script: hook once a process
+static func _make_lod() -> RefCounted:
+	if _crowd_lod == null and GSSim.has(&"present"):
+		_crowd_lod = ClassDB.instantiate(&"GSSimPresentLod")
+	return _crowd_lod
+
+
 ## One code per body of [param bodies] (see `gs_sim_present`: tier in the low three bits, 8 beyond
 ## the figure's draw range, 16 wants an occluder ray) judged from [param eye] along [param forward], from this frame's tier distances, or an empty
 ## array without gs-sim. With [member present_lod_enabled] off no distance thins and nobody is out of sight. Call [method set_lod_crowd] first.
+# native-twin: GSSimFcClientLoop.classify_crowd
 static func classify_crowd(bodies: Array, eye: Vector3, forward: Vector3, frustum: Array) -> PackedInt32Array:
-	if _crowd_lod == null:
-		if not GSSim.has(&"present"):
-			return PackedInt32Array()
-		_crowd_lod = ClassDB.instantiate(&"GSSimPresentLod")
-	_crowd_planes.assign(frustum)
-	var range2 := figure_draw_range * figure_draw_range if figure_draw_range > 0.0 else 0.0
-	var settings := PackedFloat64Array([
-		LOD_NEAR * LOD_NEAR, LOD_CONE, LOD_RADIUS, _lod_farthest2, _lod_far2, _anim_far2, _anim_near2, range2,
-		1.0 if lod_frustum and not frustum.is_empty() else 0.0, 1.0 if occlusion_enabled else 0.0])
-	if not present_lod_enabled:
-		for i: int in _LOD_LIMITS:
-			settings[i] = INF
-	var codes: PackedInt32Array = _crowd_lod.classify_nodes(bodies, eye, forward, _crowd_planes, settings)
-	_crowd_ids = _crowd_lod.gathered_ids()
-	return codes
-
-## The distances among [method classify_crowd]'s settings that thin a body.
-const _LOD_LIMITS: Array[int] = [0, 3, 4, 5, 6]
+	return _port_loop.classify_crowd(preload("fc_player_state.gd"), bodies, eye, forward, frustum)
 
 static var _port_release: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
 

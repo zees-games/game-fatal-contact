@@ -171,7 +171,8 @@ static func _find(id: String, dirs: String, web := false) -> String:
 	return ""
 
 
-## Follows [param game]'s rules and sides; called once a frame by the client. Cheap when nothing changed.
+## Follows [param game]'s rules and sides; the client's loop calls it when one of them changed.
+# hot-script: hook a side, a rule or a body changed
 static func follow(game: Object) -> void:
 	if game == null:
 		return
@@ -285,4 +286,3 @@ static func look_of(avatar: GSAvatar, player_key: StringName, team: int, player_
 	look.body = body
 	look.top = Color.WHITE if _ffa else _sides[team][1]
 	return look
-

@@ -3,7 +3,7 @@
 extends "fc_player_ammo.gd"
 
 ## gs-sim's `GSSimRemoteRender`: a frame's remote bodies (their turns, held guns, anim gates and figure motion) in one call per stage,
-## between [method open_render_batch] and [method close_render_batch]. It visits only the bodies with something to do; one with nothing
+## between the crowd batch opening and closing. It visits only the bodies with something to do; one with nothing
 ## changed since its last frame stays armed there (`crowd_step`) until a change hands it back to [method present].
 static var _render: RefCounted = null
 

@@ -119,22 +119,10 @@ func _new_free_cam(current: Transform3D) -> void:
 	_free_cam.rules = game.spectate_rules
 	_free_cam.seed_from(current)
 
-func _present_frame_rest() -> void:
-	# The projectile layer's signals and the camera (`GSSimFcSpectator`).
-	var t_spec := Time.get_ticks_usec()
-	_spectator.frame(self)
-	FcFrameProbe.add(&"c_spectate", t_spec)
-	_spectator.killcam(self, GSMatch.State.MATCH_END)
-	_cover_shell_hud(_spectator.replaying(self))
-
-## What [method _cover_shell_hud] faded, with the alpha each had: instance id to alpha (an id, so a
-## widget freed mid-replay is never a key).
-var _faded_covers: Dictionary = {}
-
 ## [b]The shell's HUD widgets (a map ballot, `gs_hud_cover`) are faded out while a replay is on screen.[/b] The kill view hides the game's own HUD
 ## through `hide_fn`, but a ballot is drawn by the client shell over the game, so it sat on top of the killer's view (seen in a real match). Its `visible` is the ballot's to set (every vote update shows it again), so the alpha is used; the vote still counts keys.
-func _cover_shell_hud(replay: bool) -> void:
-	_client_frame.cover_shell_hud(self, _faded_covers, replay)
+## What was faded, with the alpha each had: instance id to alpha (an id, so a widget freed mid-replay is never a key).
+var _faded_covers: Dictionary = {}
 
 ## Hands the local player this frame's view ([member FcPlayer.view_now]), its prediction correction and the clock's fraction.
 # native-twin: GSSimFcView.look
@@ -307,24 +295,6 @@ func _new_flash_crowd() -> void:
 	_flash_lit_was.clear()
 
 
-## Sways the aim; dead, roaming, in a menu or watching a replay it does not.
-# hot-script: wiring only; the sway and stun math are gs-sim's
-func _apply_aim_sway(delta: float) -> void:
-	var active := player != null and player.is_alive() and (mouse_drives_view() or _touch_on()) and not is_roaming() \
-		and not (killcam != null and killcam.is_playing()) and not (killview != null and killview.is_active())
-	_sway.frame(delta, game, player, _sampler, presentation.audio if presentation != null else null,
-		active and _held(FcBindings.DASH), active)
-	_apply_stun(delta, active)
-
-## A close grenade's swim of the aim ([FcHurtSway.stun]).
-# hot-script: one native call a frame (GSSimConcussion.step does the swim)
-func _apply_stun(delta: float, active: bool) -> void:
-	if _hurt_sway == null or _sampler == null:
-		return
-	var turn: Vector2 = _hurt_sway.stun.step(delta, active)
-	if turn != Vector2.ZERO:
-		_sampler.look_at_angles(_sampler.yaw + turn.x, _sampler.pitch + turn.y)
-
 ## Whether the local player is gs-net's idea of a predicted entity. Not the same question as "is it ours". `GSNetIdentity.is_predicted` also requires
 ## the authority to be SHARED and the owner peer id to match this manager's local one — and a client whose local peer id does not match what the server addressed it as gets
 ## an entity that is neither predicted nor interpolated, which nothing then moves.
@@ -337,4 +307,3 @@ func _is_predicted() -> bool:
 	return behaviour != null \
 		and behaviour.identity != null \
 		and behaviour.identity.predicted
-

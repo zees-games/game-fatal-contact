@@ -14,34 +14,13 @@ static func crowd_draw() -> RefCounted:
 	return _crowd_draw
 
 
-## Opens this frame's batch: each remote body presented until [method close_render_batch] queues its turn, gun, clip and tail.
-# native-twin: GSSimFcCrowd.open
-static func open_render_batch() -> void:
-	if crowd_draw() != null:
-		_crowd_draw.open()
-
-
 static var _port_present: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
 
-## Runs what queued since [method open_render_batch]: every turn, every gun, then every anim gate, clip and tail of the queued
-## and the armed bodies. A body's script is called only for work of its own.
-# native-twin: GSSimFcLate.crowd_close
-static func close_render_batch() -> void:
-	_port_present.crowd_close(preload("fc_player.gd"))
-
-
 ## Presents this frame's crowd by the codes [method classify_crowd] just made for the same [param bodies], thinned in gs-sim. Returns
-## false, having presented nothing, without gs-sim or while remote bodies are paused: the caller then asks [method present_bodies].
+## false, having presented nothing, while remote bodies are paused.
 # native-twin: GSSimFcLate.crowd_present
 static func present_crowd(bodies: Array, delta: float, eye: Vector3) -> bool:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
 	return _port_present.crowd_present(preload("fc_player.gd"), bodies, delta, eye)
-
-
-## Presents every body of [param bodies] in full; while [member present_remote_paused], only the viewer's own.
-# native-twin: GSSimFcCrowd.present_all
-static func present_bodies(bodies: Array, delta: float) -> void:  # perf-lint: allow untyped_array the plain VarArray FcClient already holds
-	if crowd_draw() != null:
-		_crowd_draw.present_all(bodies, delta, present_remote_paused)
 
 
 ## Draws this player at where they are BETWEEN ticks. Called once per rendered frame.

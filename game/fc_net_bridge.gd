@@ -202,34 +202,26 @@ var _drawn_newest := -1
 var _feet_asked: Object = null
 
 
+static var _draw_native: Object = FcSideLoops.make_native(&"GSSimFcClientLoop", &"draw_frame")
+
 ## Draws the remote entities for this frame ([method GSNetManager.interpolate_frame]) and keeps
-## the render tick it drew at, which the next command's view lag is measured from. The client
-## calls this instead of the manager's; [param alpha] as there.
+## the render tick it drew at, which the next command's view lag is measured from. The client's loop
+## does the same itself; [param alpha] as there, under 0 the clock's own.
+# native-twin: GSSimFcClientLoop.draw_frame
 func draw_frame(alpha: float = -1.0) -> void:
-	if net == null:
+	_draw_native.draw_frame(self, alpha)
+
+
+## A new interpolator: the hulls near a body read the draws it keeps.
+# hot-script: hook once per interpolator
+func _bind_feet() -> void:
+	_feet_asked = net.interpolator
+	var keeps: bool = _feet_asked.has_method(&"keeps_draws") and bool(_feet_asked.call(&"keeps_draws"))  # perf-lint: allow dynamic_call once per interpolator
+	if net.is_server or game == null:
 		return
-	if alpha < 0.0:
-		alpha = net.clock.render_alpha()
-	# Laps (free outside a fine recording): the reconcile the manager flushes first, the draw, the feet below.
-	var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	net.flush_reconcile()
-	if lap != 0: lap = FcFrameProbe.lap(&"i_recon", lap)
-	net.interpolate_frame(alpha)
-	if lap != 0: lap = FcFrameProbe.lap(&"i_apply", lap)
-	_drawn_tick = -1.0
-	if net.interpolator != null and net.clock.is_synced():
-		_drawn_received = net.clock.received_tick()
-		_drawn_tick = drawn_tick(alpha)
-		var timeline: Variant = net.interpolator.get(&"_timeline")
-		_drawn_newest = timeline[-1] if timeline is PackedInt32Array and not timeline.is_empty() else -1
-		if _feet_asked != net.interpolator:
-			_feet_asked = net.interpolator
-			var keeps: bool = _feet_asked.has_method(&"keeps_draws") and bool(_feet_asked.call(&"keeps_draws"))  # perf-lint: allow dynamic_call once per interpolator
-			if not net.is_server and game != null:
-				if game.hull_near == null:
-					game.hull_near = FcHullNear.new(_hull_view)
-				game.hull_near.bind(_feet_asked if keeps else null, _behaviours)
-		if lap != 0: lap = FcFrameProbe.lap(&"i_feet", lap)
+	if game.hull_near == null:
+		game.hull_near = FcHullNear.new(_hull_view)
+	game.hull_near.bind(_feet_asked if keeps else null, _behaviours)
 
 
 ## The render tick [method GSNetManager.interpolate_frame] draws remote entities at for
@@ -483,4 +475,3 @@ func add_bot(display_name: String) -> int:
 	player_announced.emit(payload)
 	send_event(0, FcEvents.Kind.JOIN, payload)
 	return session_id
-

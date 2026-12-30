@@ -194,8 +194,6 @@ var _spectator: RefCounted = ClassDB.instantiate(&"GSSimFcSpectator")
 ## "show the state name instead".
 var _match_seconds_remaining: float = -1.0
 
-## Seconds since the last position report. See `_process`.
-var _report_timer: float = 0.0
 
 ## Whether the cursor is waiting for a click before it can be captured. Web only.
 var _awaiting_click := false
@@ -272,7 +270,6 @@ var _model_paths_cover := 0
 var _model_late_gap := 0
 ## Next weapon whose drop bodies are parked again after a map change ([method _repool_drops]); < 0 when idle.
 var _repool_next := -1
-var _frame_at_usec := 0
 ## State of the load-gate warm-up, see [method _prewarm_tick]; empty when idle.
 var _warm := {}
 ## True while the weapon warm-up runs deferred (`--cl_prewarm_defer 1`): no cover hold, small slices once the cover is open.

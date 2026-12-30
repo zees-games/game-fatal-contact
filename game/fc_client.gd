@@ -4,130 +4,46 @@ const FcHeldRelease := preload("fc_held_release.gd")
 const FcThermalHud := preload("fc_thermal_hud.gd")
 const FcLockHud := preload("fc_lock_hud.gd")
 
-# hot-script: the frame's orchestration; the added call hands over one flag and returns unless a replay starts or ends.
-func _present_frame(delta: float) -> void:
-	if net != null and not _offline:
-		# Every frame: remote players otherwise step at the snapshot rate.
-		var t := Time.get_ticks_usec()
-		var replays := bridge.probe_replays_before() if bridge != null else -1
-		if bridge != null:
-			bridge.draw_frame()
-		else:
-			net.interpolate_frame()
-		if bridge != null:
-			bridge.probe_replays_after(replays)
-		FcFrameProbe.add(&"interpolate", t)
+const FcPlayerFigure := preload("fc_player_figure.gd")
+const FcPlayerTunables := preload("fc_player_tunables.gd")
 
-	# Where every speaker is, so a proximity voice comes from the player who said it.
-	if extras != null:
-		extras.pump_voice(delta)
-
-	_view_native.call(&"look", self, delta)  # perf-lint: allow dynamic_call optional native class
-
-	# Your own body when you look down: the player's setting, else the server's mp_fp_body.
-	if player != null and game != null and player.controller != null:
-		player.present_own_body(own_body_mode(),
-			(player.view_now as Vector2).x if player.view_now != null else player.controller.state.yaw)
-
-	_face_a_respawn()
-	_present_sprite_view()
-
-	if presentation != null:
-		# Neither gs-audio nor gs-fx ticks itself: `_process` stops while paused.
-		var eye := camera_position()
-		var forward := Vector3.FORWARD
-		if player != null and player.camera != null:
-			forward = -player.camera.global_transform.basis.z
-		var t_pres := Time.get_ticks_usec()
-		presentation.present(delta, eye, forward)
-		_view_native.call(&"shake", self)  # perf-lint: allow dynamic_call optional native class
-		_apply_aim_sway(delta)
-		FcFrameProbe.add(&"c_presentation", t_pres)
-		if platform != null and platform.slide_sounds != null and presentation.steps != null:
-			presentation.steps.surf_rules = platform.slide_sounds.get(&"surf_rules")
-		var t_walk := Time.get_ticks_usec()
-		if presentation.walkers_due(game.get_instance_id(), game.roster_generation()):
-			presentation.keep_walkers(game.players())
-		FcFrameProbe.add(&"c_walkers", t_walk)
-		_view_native.call(&"roof", self, delta, eye)  # perf-lint: allow dynamic_call optional native class
-
-	_report_position(delta)
-
-	if game == null:
-		return
-
-	if bridge != null:
-		bridge.unsent.replay((killview != null and killview.is_active()) or (killcam != null and killcam.is_playing()))
-	_present_bodies(delta)
-
-	var t_flash := Time.get_ticks_usec()
-	_present_flashlights()
-	FcFrameProbe.add(&"c_flashlights", t_flash)
-	var t_rest := Time.get_ticks_usec()
-	_present_frame_rest()
-	FcFrameProbe.add(&"c_rest", t_rest)
+## The frame and the tick of this client (gs-sim): everything `_process` and `_physics_process` do.
+var _loop: Object = _make_loop()
 
 
-## Presents every body: the remote ones judged from the viewer's camera in one native pass.
-# hot-script: the frame's orchestration; the added call returns early until something changes.
-func _present_bodies(delta: float) -> void:
-	var t := Time.get_ticks_usec()
-	# The camera the viewer sees through (a spectator's or the death view's too), so that no
-	# body is thinned out in front of it. None: everything is drawn in full.
-	var view_cam := get_viewport().get_camera_3d()
-	# Sub-spans of `bodies` outside the per-body presents (b_*), only in a recording (FcFrameProbe.fine), so the
-	# crowd passes around the r_* laps are named too.
-	var lap := FcFrameProbe.lap_start()
-	var frustum: Array = view_cam.get_frustum() if view_cam != null and FcPlayer.present_lod_enabled and FcPlayer.lod_frustum else []
-	# The sides' own bodies (fc_team_bodies.gd): followed here, worn by whoever changed side.
-	FcTeamBodies.follow(game)
-	var bodies := game.players()
-	FcPlayer.set_lod_crowd(bodies.size())
-	# Read once, with the frustum above, not per body: every body is judged from the same eye this frame.
-	var view_eye := view_cam.global_position if view_cam != null else Vector3.ZERO
-	var view_forward := -view_cam.global_transform.basis.z if view_cam != null else Vector3.FORWARD
-	lap = FcFrameProbe.lap(&"b_setup", lap)
-	var codes := FcPlayer.classify_crowd(bodies, view_eye, view_forward, frustum) if view_cam != null else PackedInt32Array()
-	lap = FcFrameProbe.lap(&"b_classify", lap)
-	FcBodyGlow.sync_team(bodies, FcPlayer._crowd_lod)
-	# Every figure stepped below is stepped at the close, all in one batch (cl_figure_batch).
-	FcPlayer.open_figure_batch()
-	FcPlayer.open_fire_batch()
-	# Every remote body's gun and figure numbers go to gs-sim at the close, before the figures step; the name tags
-	# follow in one call of their own.
-	FcPlayer.open_render_batch()
-	FcPlayer.follow_team_bodies(bodies)
-	lap = FcFrameProbe.lap(&"b_team", lap)
-	# No camera, no gs-sim or paused by a probe: every body in full, a paused remote one not at all.
-	if codes.size() != bodies.size() or not FcPlayer.present_crowd(bodies, delta, view_eye):
-		FcPlayer.present_bodies(bodies, delta)
-	lap = FcFrameProbe.lap_start()
-	FcPlayer.close_render_batch()
-	FcPlayer.step_name_tags(view_cam, delta)
-	var fig := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	FcPlayer.close_figure_batch()
-	FcPlayer.flush_fired()
-	if fig != 0: FcFrameProbe.lap(&"b_animate", fig)
-	FcFrameProbe.lap(&"b_figures", lap)
-	FcFrameProbe.add(&"bodies", t)
-
-
-## A position report once a second: the only way to see where a browser client thinks it is.
-func _report_position(delta: float) -> void:
-	_report_timer += delta
-
-	if _report_timer >= 1.0 and player != null:
-		_report_timer = 0.0
-		var st := player.controller.state
-		GSLog.debug(CHANNEL, "where the local player is", {
-			"position": st.position,
-			"node": player.global_position,
-			"camera": camera_position(),
-			"yaw": st.yaw,
-			"pitch": st.pitch,
-			"grounded": st.is_grounded(),
-			"predicted": _is_predicted(),
+## Hands the loop the scripts and constants it reads. A script of a developer's own extends this one and still replaces
+## what it may (own_body_mode, _read_fire, _face_a_respawn, camera_position, is_roaming, props_on_e...): the loop asks it by name.
+static func _make_loop() -> Object:
+	var loop := FcSideLoops.make_native(&"GSSimFcClientLoop", &"frame")
+	if loop != null:
+		loop.setup({
+			"probe": FcFrameProbe, "cost": GSFrameCost, "budget": FcTickBudget, "bots": FcBots, "player": FcPlayer,
+			"figure": FcPlayerFigure, "shot_class": FcWeaponCommand, "team_bodies": FcTeamBodies, "icons": FcWeaponIcons,
+			"sprite": FcSpriteWeapon, "vehicles": FcVehicleFollow, "glow": FcBodyGlow, "presentation": FcPresentation,
+			"move_command": GSFpsCommand, "fire_command": GSWeaponCommand, "tag_rules": TagRules,
+			"tunables": FcPlayerTunables, "weapon_ids": AwWeaponIds, "own_body_key": GSOwnBodySetting.KEY,
+			"own_body_default": GSOwnBodySetting.DEFAULT, "dash": FcBindings.DASH, "launch": FcBindings.LAUNCH,
+			"launch_props": FcBindings.LAUNCH_PROPS, "match_end": GSMatch.State.MATCH_END, "face_reach": SPAWN_FACE_REACH,
+			"glow_ready": GSAddonApi.build_level("gs_ui") >= FcBodyGlow.GLOW_LEVEL,
 		})
+	return loop
+
+
+## A position report: the only way to see where a browser client thinks it is.
+# hot-script: hook once a second
+func _report_position() -> void:
+	if player == null:
+		return
+	var st := player.controller.state
+	GSLog.debug(CHANNEL, "where the local player is", {
+		"position": st.position,
+		"node": player.global_position,
+		"camera": camera_position(),
+		"yaw": st.yaw,
+		"pitch": st.pitch,
+		"grounded": st.is_grounded(),
+		"predicted": _is_predicted(),
+	})
 
 ## The spark ray's body judge (AwShotFx.body_trace): where a drawn shot from [param eye] along [param dir] meets a
 ## player within [param reach], as {position, normal, collider}, or empty.
@@ -169,26 +85,14 @@ func _draw_past_the_sky(own: Object) -> void:
 		vehicles.draws_pass(other.find_child("ShotFx", true, false))  # perf-lint: allow all at most twice a second, and only while the sky is open
 
 
+# native-twin: GSSimFcClientLoop.frame
 func _process(delta: float) -> void:
-	var t := Time.get_ticks_usec()
-	# Frames that run their whole step cap and still drop owed ticks: shed cosmetic work (FcTickBudget.shed).
-	if _offline and _tick_budget != null and _frame_at_usec > 0:
-		FcTickBudget.shed_now = _tick_budget.note_frame((t - _frame_at_usec) / 1000000.0, 1.0 / maxf(float(Engine.physics_ticks_per_second), 1.0), Engine.max_physics_steps_per_frame)
-	elif FcTickBudget.shed_slow_frames and _tick_budget != null and _frame_at_usec > 0:
-		FcTickBudget.shed_now = _tick_budget.note_slow_frame((t - _frame_at_usec) / 1000000.0, 1.0 / maxf(float(Engine.physics_ticks_per_second), 1.0))
-	else:
-		FcTickBudget.shed_now = 0.0
-	_frame_at_usec = t
-	if hud != null:
-		hud.overlay_open = _menu_open()
-	if _touch != null:
-		_touch.sync(_menu_open() or presentation != null and presentation.swallows_input(), _gun_in_hand())
-	if game != null and game.knives != null:
-		game.knives.bind_view(ragdolls, presentation.blood if presentation != null else null)
-	_present_frame(delta)
-	FcFrameProbe.add(&"present", t)
-	_watch_draw()
-	FcFrameProbe.frame(delta, _probe_extra)
+	_loop.frame(self, delta)
+
+
+# native-twin: GSSimFcClientLoop.step
+func _physics_process(delta: float) -> void:
+	_loop.step(self, delta)
 
 ## The free-roam key: into a free camera while spectating, and back onto a player from it.
 ## A line when the server has roaming off (`mp_freeroam 0`) or a restricted camera
@@ -228,9 +132,6 @@ func touch_next_weapon() -> void:
 ## Whether auto-fire and aim assist may act: alive, playing, and the pointer is the aim.
 func touch_live() -> bool:
 	return player != null and player.is_alive() and mouse_drives_view() and not is_roaming() and not _watching_other()
-
-func _gun_in_hand() -> GSWeaponDef:
-	return player.arsenal.current_def() if player != null and player.arsenal != null else null
 
 ## Alt-tabbing away leaves a captured pointer on a window nobody is looking at; give the cursor
 ## back and ask for a click on return, which also re-arms browser pointer lock.
@@ -485,4 +386,3 @@ func describe() -> Dictionary:
 		"bots": _bots.size(),
 		"net": bridge.describe() if bridge != null else "none",
 	}
-

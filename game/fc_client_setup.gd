@@ -464,11 +464,6 @@ func toggle_view() -> void:
 	if hud != null:
 		hud.notice("Third person" if wanted else "First person")
 
-## Solo: the bridge's per-tick record and delivery, in this process. Only the local player's clip is played.
-func _tick_solo_killview() -> void:
-	if solo_killview != null:
-		solo_killview.tick(game.current_tick())
-
 ## The kill view, the final killcam and the winner reveal each hide the HUD and put back what they found. When two overlap, the later one found it already hidden and restores it hidden, for the rest of the session; this is the one owner that says no screen is up, so the HUD returns.
 func is_ready_to_show() -> bool:
 	return gate != null and gate.is_open()
@@ -478,25 +473,6 @@ func is_ready_to_show() -> bool:
 ## nobody has held yet is not also the first time its materials compile (in a browser.
 func warm_up_items() -> Array:
 	return gate.warm_items() if gate != null else []
-
-## `cl_weapon_sprites 1`: the held weapon as a flat sprite under the camera in place of the hands.
-func _present_sprite_view() -> void:
-	if view_model == null or player == null or player.camera == null:
-		return
-	if not FcWeaponIcons.shared.sprites:
-		if _sprite_view != null:
-			_sprite_view.queue_free()
-			_sprite_view = null
-			view_model.visible = true
-		return
-	if _sprite_view == null:
-		_sprite_view = FcSpriteWeapon.make(FcSpriteWeapon.Mode.VIEW)
-		player.camera.add_child(_sprite_view)
-	var def: Variant = player.arsenal.current_def() if player.arsenal != null else null
-	_sprite_view.show_weapon(def.id if def != null else &"")
-	_sprite_view.set_alive(player.is_alive())
-	# Only ever hides: who is alive and whose camera is on screen is FcPlayer's call (fc_player_render_state.gd).
-	view_model.visible = view_model.visible and _sprite_view.texture == null
 
 ## Whether right mouse aims (the player's setting, on by default) rather than bashes.
 func right_mouse_aims() -> bool:
@@ -512,13 +488,6 @@ static func _held(action: StringName) -> bool:
 
 ## The loops over the solo client's own bots (gs-sim).
 var _client_frame: Object = FcSideLoops.make_native(&"GSSimFcClientFrame", &"face_a_respawn")
-
-func _local_commands(move: GSFpsCommand) -> Dictionary:
-	if player != null:
-		FcWeaponCommand.shot.apply(player, move, _fire)
-	if _offline_bots == null:
-		return {}
-	return _offline_bots.commands(player.player_id if player != null else -1, move, _fire, _bots, GSFpsCommand, GSWeaponCommand)
 
 ## The followed player's id as the string key spectate wants, rebuilt only when the id changes.
 var _roam_id := -1
@@ -569,52 +538,6 @@ const KillPovRules := preload("fc_kill_pov.gd")
 func _gate_jump_after_death(move: GSFpsCommand) -> void:
 	_client_bits.gate_jump(self, move)
 
-func _physics_step(delta: float) -> void:
-	var move := _sampler.sample(delta) if _sampler != null else GSFpsCommand.new()
-	_gate_jump_after_death(move)
-	var launch := _name_launch_key()
-
-	# The launch: the movement command's first user bit, which the motor reads when the
-	# server's rules have the launch on. Same guard as the trigger, so typing in the chat
-	# box does not throw anybody into the air.
-	# The roaming spectator flies a camera and does not walk the dead player about.
-	var driven := mouse_drives_view()
-	if _fire_keys != null:
-		_fire_keys.launch(move, launch, driven, is_roaming())
-	_read_fire(move, driven)
-	_sway.take_dash(move, player, _sampler, _held(FcBindings.DASH), driven)
-
-	if _offline:
-		if game != null:
-			var t_bots := Time.get_ticks_usec()
-			_drive_bots()
-			FcFrameProbe.add(&"bots", t_bots)
-			var t_tick := Time.get_ticks_usec()
-			game.tick(_local_commands(move))
-			FcFrameProbe.add(&"game_tick", t_tick)
-			_tick_solo_killview()
-		return
-
-	if net == null or not net.is_running() or bridge == null:
-		return
-
-	# The clock says how many ticks this frame is worth, which on a client whose engine
-	# runs at the server's rate is almost always exactly one.
-	bridge.advance_latency(delta)
-	var ticks := net.clock.advance(delta)
-
-	# [b]Each pass is its own tick.[/b] `advance` has already moved the clock by all of them, so
-	# `input_tick()` is the LAST one on every pass: a frame worth two ticks sent the second twice
-	# and the first never, the server repeated a stale command for the one it never got.
-	for i in range(ticks):
-		if not net.clock.is_synced():
-			continue
-
-		var tick := net.clock.input_tick() - (ticks - 1 - i)
-		FcVehicleFollow.client_tick(self, tick, move)
-
-		bridge.send_input(tick, move, _fire)
-
 # --- The loop --------------------------------------------------------------
 
 ## Hands this process over to the loopback server scene; nothing of the client is built.
@@ -636,21 +559,6 @@ func _become_sim_server() -> void:
 	server.name = FcSimHost.ANCHOR
 	get_tree().root.add_child.call_deferred(server)
 	queue_free()
-
-func _physics_process(delta: float) -> void:
-	var t := Time.get_ticks_usec()
-	_physics_step(delta)
-	FcFrameProbe.add(&"physics", t)
-	if _offline and _tick_budget != null:
-		_tick_budget.note_tick()
-		# Catch up with wall-clock time as far as ticks are cheap enough to (FcTickBudget).
-		Engine.max_physics_steps_per_frame = _tick_budget.steps_for((Time.get_ticks_usec() - t) / 1000000.0)
-		if _changing:
-			# Behind a map change's cover one tick a frame: the new map's first ticks cost 30-80 ms each (staging02) and
-			# catching up 3-4 of them made 200-500 ms frames. The ticks are the same; the dropped wall time is the cover's.
-			Engine.max_physics_steps_per_frame = 1
-		# Ticks dearer than their length cannot keep real time: the thinning bots think less often (FcBots.tiers).
-		FcBots.tiers.load_scale = _tick_budget.load_scale(1.0 / maxf(float(Engine.physics_ticks_per_second), 1.0))
 
 ## A connected client's respawn faces the way its spawn faces. [b]Only the client can turn the
 ## view[/b]: the server teleports the player facing the spawn, then applies the next command, whose

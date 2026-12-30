@@ -266,6 +266,7 @@ var _chat_frame := Vector2.ZERO
 var _phase_live := false
 
 
+# hot-script: hook a window that changed size
 func _fit_chat() -> void:
 	if _chat_screen == null:
 		return
@@ -320,18 +321,12 @@ func on_match_phase(live: bool, match_end: bool, ended := false, result := 0) ->
 	_phase_live = live
 
 
+static var _idle_native: Object = ClassDB.instantiate(&"GSSimFcClientLoop") if ClassDB.class_exists(&"GSSimFcClientLoop") else null
+
+## The announcer's next line, a slice of a queued shot or bake, and the chat box fitted to a resized window.
+# native-twin: GSSimFcClientLoop.idle
 func _process(_delta: float) -> void:
-	if announcer.pending() > 0 and audio != null:
-		var said := announcer.next_line(Time.get_ticks_msec() * 0.001)
-		if said != &"":
-			var _v := audio.play(FcAnnouncer.sound_id(said))
-	if not _shot_queue.is_empty():
-		_shot_slice()
-	elif not _bake_ids.is_empty():
-		_bake_slice()
-	# Polled rather than on `size_changed`: this node can be set up before it is in a tree,
-	# and one Vector2 compare a frame is cheaper than tracking when it enters one.
-	_fit_chat()
+	_idle_native.idle(self, FcAnnouncer)
 
 
 ## Puts one binding from the settings document onto its action. Empty is left alone rather than

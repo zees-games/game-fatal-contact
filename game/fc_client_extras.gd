@@ -310,22 +310,6 @@ func update_speakers() -> void:
 	_speaker_places.call(&"place_speakers", voice, game._players)
 
 
-## Sends one captured frame, if the manager produced one.
-##
-## Called from the client's physics tick rather than from a timer inside the manager,
-## for the reason every `advance` in this family takes a delta: a client that stalls
-## should not send a burst when it resumes.
-func pump_voice(_delta: float) -> void:
-	if voice == null or bridge == null or bridge.link == null:
-		return
-
-	# The manager hands out frames through its own signal; nothing to pump here beyond
-	# keeping the speaker positions current. Left as an explicit call because the
-	# alternative — the manager driving itself off the frame clock — is the thing this
-	# family's `advance` convention exists to prevent.
-	update_speakers()
-
-
 # --- Maps ------------------------------------------------------------------
 
 ## Follows the server's map changes.
