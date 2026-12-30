@@ -16,7 +16,7 @@ var model_fn: Callable = Callable()
 ## A close grenade's stun, which also swims the gun.
 var stun := FcConcussion.new()
 ## The gun's spring in GameSpice Sim.
-var _spring: Object = _Loops.make_native(&"GSSimHurtSway", &"step")
+var _spring: Object = _Loops.make_native(&"GSSimHurtSway", &"frame")
 var _side := 1.0
 
 
@@ -59,15 +59,7 @@ func _on_damaged(damage: GSDamage) -> void:
 
 
 ## Runs while the gun moves or a stun lasts.
-# native-twin: GSSimHurtSway.step
+# native-twin: GSSimHurtSway.frame
 func _process(delta: float) -> void:
-	var body: FcPlayer = local_fn.call() if local_fn.is_valid() else null
-	var alive := body != null and body.is_alive()
-	if not alive:
-		stun.clear()
-	var model: AwViewModel = model_fn.call() if model_fn.is_valid() else null
-	var scoped := model != null and model.is_scoped()
-	var aim := model.aim_fraction() if model != null else 0.0
-	var moving: bool = _spring != null and _spring.step(delta, alive, model, aim, scoped, stun.gun)
-	if not moving:
-		set_process(stun.level > 0.0)
+	if _spring != null:
+		_spring.frame(self, delta)

@@ -1,5 +1,6 @@
 extends "fc_net_bridge_late.gd"
 
+const FcContent := preload("fc_content.gd")
 const FcHullNear := preload("fc_hull_near.gd")
 const FcShotTargets := preload("fc_shot_targets.gd")
 
@@ -47,42 +48,19 @@ func bot_ids() -> Array[int]:
 ## before predicting, because reconciliation replays that history — an input the
 ## buffer never saw is a tick the replay cannot reproduce, and the correction is then
 ## measured against a state the server never computed.
-# hot-script: the tick's orchestration; the added call reads the hidden copies, and everyone every 16th tick.
+# native-twin: GSSimFcClientTick.tick
 func client_tick(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> void:
-	_tick = tick
+	_client_native.tick(self, tick, move, fire)
 
-	if net == null or net.is_server:
-		return
 
-	# A networked client never calls `game.tick`: spectating is advanced here or not at all (`FcSpectate.client_tick`).
-	if game != null and game.spectate != null:
-		game.spectate.client_tick(tick)
+## What a networked client's tick runs in; the scripts it reads are handed over once.
+static var _client_native: Object = _make_client_native()
 
-	# The copies of every rocket and grenade the server announced, flown for drawing.
-	# Here for the same reason: nothing else ticks anything on a mirroring client.
-	if game != null and game.projectiles != null:
-		game.projectiles.tick(net.clock.tick_duration())
-	if game != null:
-		game.step_bullet_mirrors(float(tick))
-	unsent.step(net, _behaviours, net.clock.tick_rate)
-
-	var command := _command_for(tick, move, fire)
-	net.local_inputs().push(command)
-
-	var t := Time.get_ticks_usec()
-	# The snapshots read since the last tick, reconciled once against the newest, before
-	# this tick predicts on top of them (GSNetConfig.reconcile_once_per_frame).
-	var replays := probe_replays_before()
-	net.flush_reconcile()
-	probe_replays_after(replays)
-	FcFrameProbe.add(&"reconcile", t)
-	t = Time.get_ticks_usec()
-	# [b]Through gs-net's predictor, not around it[/b]: it rounds the command as the wire does, remembers the tick, and
-	# so skips the replay of a snapshot that agrees.
-	net.predict_tick(tick, command)
-	FcFrameProbe.add(&"predict", t)
-	# After the predict, which rounds the command as the wire does: the copies sent again are the rounded ones.
-	_input_batch.push_own(command)
+static func _make_client_native() -> Object:
+	var native := FcSideLoops.make_native(&"GSSimFcClientTick", &"tick")
+	if native != null:
+		native.setup(FcFrameProbe, GSFrameCost, FcNetCommand, FcPlayer, FcContent)
+	return native
 
 
 ## Applies a snapshot. Client side.
@@ -154,17 +132,15 @@ func probe_replays_after(before: int) -> void:
 ## loses one, which is why nothing had seen it. The copies come out of the client's own
 ## replay history, so they are exactly what it predicted with, and the server skips the
 ## ones it has already simulated.
+# native-twin: GSSimFcClientTick.encode
 func encode_input(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> PackedByteArray:
-	var command := _command_for(tick, move, fire)
-	var oldest := net.local_inputs().oldest()
-	return _input_batch.encode_own(net.encode_ack(), command,
-			oldest.tick if oldest != null else command.tick, PackedInt64Array([INPUT_COPIES, RESENT_TAPS_MAX, late_fire_max_ticks()]))
+	return _client_native.encode(self, tick, move, fire)
 
 
 ## gs-sim's [code]GSSimInputBatch[/code]: keeps the commands and the taps, and packs the packet. The game needs it.
 ##
 ## The client's own taps (the command the trigger went down on), oldest first, sent again in front of every packet's
-## copies until the server could no longer fire them ([method late_fire_max_ticks] old). Five copies of a tick are
+## copies until the server could no longer fire them ([constant LATE_FIRE_MAX_TICKS] old, or the shot rewind's window). Five copies of a tick are
 ## five packets; when all five are lost, or a stall sends the next packet after they are out of the window, the tap
 ## the client drew never reached the server. The server keeps the first copy of each tick it sees
 ## ([code]GSSimFcLateFires.note[/code] and the input buffer both skip a tick already seen), so a resend fires nothing twice.
@@ -181,18 +157,6 @@ var _span_for := 0
 var _shot_render_for := -1.0
 var _targets_for: Array = []
 var _own_command: Object = ClassDB.instantiate(&"GSSimFcOwnCommand")
-
-
-## The command for [param tick], the same whether [method client_tick] or [method encode_input] made
-## it: the server keeps the first copy of a tick to arrive, which is usually the encoded one.
-func _command_for(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> FcNetCommand:
-	var command := FcNetCommand.new()
-	command.tick = tick
-	command.move = move
-	command.fire = fire
-	_own_command.call(&"fill", command, self, net, game, _own_net(), _shot_targets.roster(net.registry, _behaviours),
-			FcContent.weapon_places(), FcPlayer.eye_height())
-	return command
 
 
 var _drawn_tick := -1.0
@@ -288,15 +252,15 @@ static func _input_overflow(buffer: GSNetInput.Buffer) -> int:
 
 
 ## Releases what `cl_latency_baseline` is holding. A client drives its own clock (`auto_tick` off), so gs-net's own step never runs and held snapshots would wait for ever; call it once a frame.
+# native-twin: GSSimFcClientTick.release
 func advance_latency(delta: float) -> void:
-	if net != null and net.latency.busy():
-		net.latency.advance(delta)
+	_client_native.release(self, delta)
 
 
 ## Sends one input command to the server, through `cl_latency_baseline` when it is on (the link's RPC is not gs-net's send path).
+# native-twin: GSSimFcClientTick.send
 func send_input(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> void:
-	if link != null:
-		_send_held(link.send_input, encode_input(tick, move, fire))
+	_client_native.send(self, tick, move, fire)
 
 
 # --- Monsters ----------------------------------------------------------------

@@ -47,7 +47,7 @@ var avatar_fn: Callable = Callable()
 
 ## player id -> FcPlayerNet, for the ones this process knows about.
 var _behaviours: Dictionary = {}
-## The id [method _own_net] last found this client's own player under.
+## The id gs-sim's client tick last found this client's own player under.
 var _own_id := -1
 ## Hides the players the server has stopped sending. Client side.
 var unsent := FcNetUnsent.new()
@@ -654,17 +654,3 @@ func mark_ready(peer_id: int) -> void:
 		peer_ready_fn.call(peer_id)
 
 	GSLog.info(CHANNEL, "a peer is ready", {"peer": peer_id})
-
-
-## This client's own player's net, or null. Kept by id, so the roster is walked only when that one no longer answers.
-# hot-script: one lookup by id a call
-func _own_net() -> FcPlayerNet:
-	var kept: FcPlayerNet = _behaviours.get(_own_id)
-	if kept != null and kept.identity != null and kept.identity.predicted and kept.player != null:
-		return kept
-	for id: int in _behaviours:
-		var mine: FcPlayerNet = _behaviours[id]
-		if mine.identity != null and mine.identity.predicted and mine.player != null:
-			_own_id = id
-			return mine
-	return null

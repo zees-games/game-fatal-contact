@@ -15,16 +15,8 @@ var late_fire_dropped := 0
 ## Taps the input buffer dropped past its capacity and queued to fire on their own tick ([code]GSSimFcLateFires.overflow[/code]).
 var overflow_fires_queued := 0
 
-## The least number of ticks after its own a late shot is still fired (a quarter second at 64 Hz); see [method late_fire_max_ticks].
+## The least number of ticks after its own a late shot is still fired (a quarter second at 64 Hz); more with a longer `fc_max_unlag_ms` (GameSpice Sim's late_fires.rs).
 const LATE_FIRE_MAX_TICKS := 16
-
-
-## How many ticks after its own a late shot is still fired: the shot rewind's window (`fc_max_unlag_ms`, at most [constant
-## FcGame.COLLISION_LAG_MAX_SEC], 32 ticks at 66 Hz), never under [constant LATE_FIRE_MAX_TICKS].
-func late_fire_max_ticks() -> int:
-	if game == null or game.max_unlag_ms <= 0.0:
-		return LATE_FIRE_MAX_TICKS
-	return maxi(LATE_FIRE_MAX_TICKS, ceili(minf(game.max_unlag_ms * 0.001, FcGame.COLLISION_LAG_MAX_SEC) * float(game.tick_rate)))
 
 
 ## `[at, older, span]`, the view [method remote_feet] reads every other player at for [param mover_id] on [param tick];
