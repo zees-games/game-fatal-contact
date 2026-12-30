@@ -12,16 +12,6 @@ func state_table() -> Object:
 	return _native_tick.state if _native_tick_on and _native_tick.state_holds(_roster_gen) else null
 
 
-## After everybody moved: a player who came down onto another's head kills them, and bounces. GameSpice Sim finds who did;
-## the rules a stomp follows stay here. Server-authoritative; a client's prediction of the bounce is corrected by the next snapshot.
-# native-twin: GSSimFalls.land
-func _resolve_stomps() -> void:
-	if not config.stomp_enabled or combat == null or _falls == null:
-		return
-	_tell_stomp_rules()
-	_falls.land(state_table(), _players, config.stomp_min_speed, not teams().is_empty(), _tick, _stomp)
-
-
 ## One landing GSSimFalls heard: [param id] came down on [param victim] at [param fall] m/s.
 # hot-script: rules what a stomp does, run only when somebody lands on a head
 func _stomp(id: int, victim: int, fall: float) -> void:
@@ -45,30 +35,6 @@ func _stomp(id: int, victim: int, fall: float) -> void:
 	stomped.emit(id, victim, fall, state.position, stomp.rules.sound, stomp.rules.effect)
 	if progress != null:
 		progress.record(id, FcStats.STOMPS)
-
-
-## Hands GameSpice Sim the cfg's landing rules, again only when one of them or the tick rate changed.
-# native-twin: GSSimFalls.set_stomps
-func _tell_stomp_rules() -> void:
-	var wait := int(config.stomp_cooldown_sec * float(tick_rate))
-	if config.stomp_head_tolerance == _told_tolerance and wait == _told_wait and config.stomp_same_team == _told_same_team:
-		return
-	_told_tolerance = config.stomp_head_tolerance
-	_told_wait = wait
-	_told_same_team = config.stomp_same_team
-	_falls.set_stomps(_told_tolerance, _told_wait, _told_same_team, FcPlayerTunables.radius_m(), FcPlayerTunables.stand_height_m(), FcPlayerTunables.crouch_height_m())
-
-
-## Notes in Rust how fast each living player falls as the tick begins.
-# native-twin: GSSimFalls.note_all
-func _note_falls() -> void:
-	if not is_authority or not config.stomp_enabled:
-		return
-	if not _falls_asked:
-		_falls_asked = true
-		_falls = FcSideLoops.make_native(&"GSSimFalls", &"land")
-	if _falls != null:
-		_falls.note_all(state_table(), _players)
 
 
 ## Copies the cfg's stomp numbers onto [member stomp]'s rules. Rules the cfg does not own (sound ids) too.
@@ -187,14 +153,6 @@ const SWEPT_MIDDLE := Vector3(0.0, 0.9, 0.0)
 const SWEPT_PAD := 1.4
 
 
-## Where everyone stands this tick, and the wind this tick's bullets fly in.
-# native-twin: GSSimMatchAir.step
-func _unlag_and_air() -> void:
-	_unlag_record()
-	if air != null and air.clock != null:
-		air.clock.step(float(_tick), bullet_bridge.bullets if bullet_bridge != null else null)  # perf-lint: allow dynamic_call one a tick
-
-
 ## `[centres, radii]` over the ring, or `[]` when it cannot say, which keeps the bullet in script.
 # native-twin: GSSimUnlagRing.swept
 func _unlag_swept(oldest_tick: float) -> Array:  # perf-lint: allow untyped_array the shape gs-weapon asks for
@@ -202,16 +160,6 @@ func _unlag_swept(oldest_tick: float) -> Array:  # perf-lint: allow untyped_arra
 	if ring == null or not ring.has_method(&"swept"):  # perf-lint: allow dynamic_call one a tick for all lagged bullets
 		return []  # perf-lint: allow alloc only on natives without swept()
 	return ring.call(&"swept", oldest_tick, SWEPT_MIDDLE, SWEPT_PAD)  # perf-lint: allow dynamic_call one a tick for all lagged bullets
-
-
-## Records every player's position for this tick, for [method _unlag_rewind].
-# native-twin: GSSimUnlagRing.record_all
-func _unlag_record() -> void:
-	var ring := _unlag_ring()
-	if ring == null:
-		return
-	ring.set_history(unlag_history())
-	ring.record_all(_tick, state_table(), _players, TELEPORT_CUT)
 
 
 func player_ids() -> Array[int]:
@@ -273,4 +221,3 @@ var _shown_sides_for: FcMode = null
 
 
 var _no_sides: Array[GSTeam] = []
-

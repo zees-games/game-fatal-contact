@@ -26,154 +26,39 @@ func _hurt_pulse(player: FcPlayer, volume: int) -> void:
 
 var _toy_people := FcToyPeople.new()
 
-# hot-script: hands the tick to the toys, the vehicles node and the warm-up queue, no arithmetic of its own
-func _after_moves(delta: float, shots: Array[GSShot]) -> void:
-	if is_authority:
-		_tick_walks.advance_toys(self, delta)
-		_tick_walks.shoot_toys(self, shots)
-		_respawn_in_warmup()
-	if vehicles != null:
-		vehicles.after_players(delta, shots)
+## gs-sim's server tick; every hook and system of this game is still asked by its own name.
+var _driver: Object = _new_driver()
 
 
-## Starts gs-sim's hull world for this players' loop: where everybody stands, their hull sizes, who is alive, and
-## which movers gather natively (not lag-compensated: [method solid_hulls_for]'s `remote` false). Their movement
-## bodies then gather in the motor tick with no script call. Players who are not solid meet nobody (no reach). Null
-## without the library, and then nobody ticks.
-func _begin_hull_world() -> Object:
-	if not GSFpsPhysicsBody.native_hull_world_available():
-		return null
-	if _hull_world == null:
-		_hull_world = ClassDB.instantiate(&"GSSimHullWorld")
-	var lagged := remote_feet_fn.is_valid()
-	_hull_world_data = _reads.hulls(_roster, _roster_ids, _hull_world, true, lagged, remote_lags_fn)
-	_hull_world.begin(_roster_ids, _hull_world_data, body_rules.pair_fn, HULL_REACH_SQ if body_rules.solid else -1.0)
-	return _hull_sides.file(_hull_world, block_rules as GSTeamBlockRules, body_rules.pair_fn)
+static func _new_driver() -> Object:
+	var made := GSNativeHooks.make(&"GSSimFcDriver", "the server does not tick")
+	if made != null:
+		made.set_states(GSMatch.State.WARMUP, GSFpsState.Mode.NOCLIP)
+	return made
 
 
-## Makes the motor batch once and notes whether its gs-player-controller has post_row.
-func _create_motor_batch() -> void:
+## Advances the whole game one tick in gs-sim's order: players simulate and produce shots, the shots are resolved
+## against the world as it is after everyone has moved, and the match's clock and win check run last, so a kill scored
+## on this tick can end the round on this tick. [param commands] is `{player id: [GSFpsCommand, GSWeaponCommand]}`; a
+## player with no entry repeats their last command, as a dropped input packet should look.
+# native-twin: GSSimFcDriver.tick
+func tick(commands: Dictionary = {}) -> void:
+	var shots: Array[GSShot] = []
+	if _driver != null:
+		_driver.tick(self, commands, shots)
+
+
+## The addon objects gs-sim's tick drives, made on its first tick.
+func _make_batch_parts() -> void:
 	_motor_batch = GSFpsMotorBatch.new()
 	_motor_post_row = _motor_batch.has_method(&"post_row")
-
-
-func _start_motor_batch(delta: float) -> bool:
-	if _motor_batch == null:
-		_create_motor_batch()
-	var was_on := _native_tick_on
-	_native_tick_on = _native_tick.start(_motor_batch, _tick_events)
-	if _native_tick_on != was_on:
-		# The posture rows go to whichever gs-sim object runs them this tick (the same answer either way).
-		_post_native = _native_tick.native if _native_tick_on else null
-	return _motor_batch.start(delta)
-
-
-## The players' loop, with the motors in gs-sim's batch: first every player's part before its motor in roster order,
-## then again in order each motor tick (a run of them is one native call, each seeing the earlier ones moved) and the rest
-## of that player's tick. A player whose tick ends elsewhere than its motor left it (a pit, a death) has the later rows
-## run again, so the states are those of one whole tick after another as long as no turn changes another player ([member FcHullGrid.batch_faults]).
-func _tick_players_batched(commands: Dictionary, delta: float, hull_world: Object, shots: Array[GSShot]) -> void:
-	if shot_debug:
-		_debug_commands = commands
-	# Once a tick, not per player: the level check stats the addon's folder on disk (~90 us a player a tick at 64 players).
-	var knife_charge := knives != null and GSAddonApi.build_level("gs_weapon") >= 41
-	var fine := FcFrameProbe.fine
-	var t_tb := FcFrameProbe.lap_start()
-	var ids := player_ids()
-	var n := ids.size()
-	# The surf rides follow the map once a tick, not once per player (~4 us a player a tick of lookups that change nothing).
-	var surfing := surf_rides != null and surf_rides.begin_tick()
-	_surf_after = surfing
-	if _batch_rows.size() < n:
-		_batch_rows.resize(n)
-		_batch_pairs.resize(n)
-	_arm_roster_passes()
-	_head_ids = ids
-	# gs-player-controller's one call over every live player, made and hooked by gs-sim.
-	if _ctl_batch == null:
-		_ctl_batch = FcNativeTick.make_players()
-		if _ctl_batch == null:
-			return
+	_knife_charges = GSAddonApi.build_level("gs_weapon") >= 41
+	_players_call = GSNativeHooks.make(&"GSSimFcPlayersCall", "server players do not tick")
+	_ctl_batch = FcNativeTick.make_players()
+	if _ctl_batch != null:
 		_ctl_controllers = _ctl_batch.controllers
-		_players_call = GSNativeHooks.make(&"GSSimFcPlayersCall", "server players do not tick")
-	t_tb = FcFrameProbe.lap(&"tb_setup", t_tb)
-	# native-twin: GSSimRosterFill.pairs
-	_roster_fill.ready(INPUT_KEYS).pairs(commands, ids, _NO_PAIR, _batch_pairs)
-	if _players_call != null:
-		_players_call.tick(self, delta, hull_world, shots, ids, knife_charge, surfing, _tick_events, fine)
-	t_tb = FcFrameProbe.lap(&"tb_players", t_tb)
-	_flush_posts(shots)
-	t_tb = FcFrameProbe.lap(&"tb_flush", t_tb)
-	_tick_walks.close_batch(_tick_events, ids, _players, FcNativeTick.rows_dispatch(), _motor_batch, FcHullGrid, FcFrameProbe, fine, t_tb)
-
-
-## Which roster-wide native passes `GSSimFcPlayersCall` runs after this tick's first motor finish.
-func _arm_roster_passes() -> void:
-	_head_due = _native_tick_on
-	if _native_tick_on:
-		var _held := FcParachuteMode.keep_hands(chute_wearers, _rust_tick.guns.arm(), _rust_tick.guns)
-
-
-## Advances the whole game one tick. The order is the point: players simulate and produce shots; the shots are resolved against the world as it is after everyone has moved;
-## the match's clock and win check run last, so a kill scored on this tick can end the round on this tick. [param commands] is `{player id: [GSFpsCommand, GSWeaponCommand]}`;
-## a player with no entry repeats their last command, as a dropped input packet should look.
-func tick(commands: Dictionary = {}) -> void:
-	_tick += 1
-	_sync_round_freeze()
-
-	var shots: Array[GSShot] = []
-	var delta := 1.0 / float(tick_rate)
-
-	if vehicles != null:
-		vehicles.before_players(commands)
-	var t_sim := Time.get_ticks_usec()
-	var t_tp := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	_ensure_roster()
-	_note_falls()
-	# sv_trace_mirror (replicated): native motors collide against the map's mirror on the server and the predicting
-	# client alike, the space is the fallback.
-	FcTraceMirror.bind_players(self, _roster)
-	_rust_tick.begin(is_authority, _roster_ids, _roster, self, _native_tick, _roster_gen, _tick)
-	var hull_world := _begin_hull_world()
-	if t_tp != 0: t_tp = FcFrameProbe.lap(&"tp_hullw", t_tp)
-	_hull_grid.begin_native(hull_world)
-	if t_tp != 0: t_tp = FcFrameProbe.lap(&"tp_grid", t_tp)
-	if is_authority:
-		# Once a tick, not once per player in the drop wiring's input: the trace is built later than the drop layer.
-		FcWeaponDropWiring.hook_shots(self)
-	if hull_world != null and _start_motor_batch(delta):
-		if t_tp != 0: t_tp = FcFrameProbe.lap(&"tp_start", t_tp)
-		_tick_players_batched(commands, FcParachuteMode.open_all(chute_wearers, commands, delta), hull_world, shots)
-		if _native_tick_on:
-			_native_tick.step(_roster, _roster_ids, hull_world, delta, _roster_gen)
-		FcNativePhases.tally(FcNativePhases.MOTOR, true)
-	if t_tp != 0: t_tp = FcFrameProbe.lap(&"tp_loop", t_tp)
-
-	_hull_grid.live = false
-	if hull_world != null:
-		hull_world.end()
-	_finish_rust_tick(delta, shots, commands)
-	if t_tp != 0: FcFrameProbe.lap(&"tp_end", t_tp)
-	FcFrameProbe.add(&"tick_players", t_sim)
-
-	# The toys after everybody moved: a walk into a ball sends it on. Then every shot that
-	# passes one pushes it, before the combat resolves the shot, which a toy never stops.
-	_after_moves(delta, shots)
-
-	var t_shots := Time.get_ticks_usec()
-	var t_lap := FcFrameProbe.lap_start()
-	if is_authority:
-		_unlag_and_air()
-		t_lap = FcFrameProbe.lap(&"s_unlag", t_lap)
-		# native-twin: GSSimFcShotTurn.run
-		_shot_turn.run(self, shots, commands)
-		t_lap = FcFrameProbe.lap(&"s_resolve", t_lap)
-		if bullet_bridge != null:
-			bullet_bridge.tick(float(_tick))
-			FcFrameProbe.lap(&"s_bullets", t_lap)
-	FcFrameProbe.add(&"tick_shots", t_shots)
-
-	_tick_walks.world(self, delta, FcFrameProbe, GSFpsState.Mode.NOCLIP)
+	if GSFpsPhysicsBody.native_hull_world_available():
+		_hull_world = ClassDB.instantiate(&"GSSimHullWorld")
 
 
 ## Loadouts come from a store, which may be slow. A respawn may not be.
@@ -201,13 +86,6 @@ func _apply_loadout_deferred(id: int) -> void:
 			player.give_default_loadout()
 
 	apply_loadout(id, true)
-
-## gs-match drains its respawn queue only in a countdown or a live round, so a player who died while the match was still
-## waiting for players stayed dead for good.
-# native-twin: GSSimFcTickGame.respawn_in_warmup
-func _respawn_in_warmup() -> void:
-	if _tick_walks != null:
-		_tick_walks.respawn_in_warmup(self, GSMatch.State.WARMUP)
 
 func _on_respawn_due(key: String, spawn: GSSpawnPoint, tick: int) -> void:
 	var id := int(key)

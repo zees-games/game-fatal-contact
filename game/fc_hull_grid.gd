@@ -20,12 +20,6 @@ var live := false
 var _native: Object = null
 
 
-## Starts the loop with the cells of [param world], which filed the roster in its own `begin`; null files nobody.
-func begin_native(world: Object) -> void:
-	_native = world
-	live = world != null
-
-
 ## Whether gs-sim's calls re-file every player themselves.
 func files_alone() -> bool:
 	return live

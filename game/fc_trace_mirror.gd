@@ -93,7 +93,6 @@ static func follow_cvars(source: Object) -> bool:
 	return true
 
 
-const FcNativePhases := preload("fc_native_phases.gd")
 
 const CVAR := "sv_trace_mirror"
 
@@ -161,21 +160,3 @@ static func _near_check() -> Object:
 		_near.set(&"radius", NEAR_RADIUS)
 	_near.set(&"props_held", _props_held)
 	return _near
-
-
-## Once a tick before the players' loop, on every end that simulates (the server, and a client predicting its own player, so both ask the same world):
-## every player's native motor collides against the map's mirror while [member enabled] (a replicated cvar) and gs-sim has it, except a player with
-## something unmirrored near ([method clear_near]), who asks the space that tick. [param players] holds FcPlayer nodes.
-static func bind_players(game: Object, players: Array) -> void:
-	var mirror: Object = of_game(game) if motor_available() else null
-	if mirror == null and _bound_mirror == 0:
-		return
-	_bound_mirror = mirror.get_instance_id() if mirror != null else 0
-	var root: Node3D = null
-	if mirror != null:
-		var map: Variant = game.get("map")
-		root = (map as Object).get("collision_root") as Node3D
-	var delta := 1.0 / maxf(1.0, float(game.get("tick_rate")))
-	var told: Vector2i = _near_check().call(&"bind_all", players, mirror, root, delta)
-	near_fallbacks += told.y
-	FcNativePhases.native_calls[FcNativePhases.MIRROR] += told.x

@@ -16,7 +16,7 @@ const FcGlassTrace := preload("fc_glass_trace.gd")
 ## Cvar [code]fc_drop_idle_skip[/code]: 1 lets a player with no drop or use key down this tick or last go straight to
 ## the auto pickup (their key holds are idle, see [method input]); 0 steps both keys anyway (the reference and the A/B arm).
 static var idle_keys_skip := true
-## `fc_drop_input_fast`: 1 lets the game answer an idle player's keys from its own typed fields (FcGameInput._drop_input_idle); 0 always runs [method input].
+## `fc_drop_input_fast`: 1 lets the game answer an idle player's keys from its own typed fields (gs-sim's drop input); 0 always runs the whole pass.
 static var input_fast := true
 
 ## Seconds a use press that found nothing to take is tried again every tick (cvar [code]fc_use_retry_sec[/code]). The server judges a rising edge on
@@ -217,125 +217,6 @@ static func teardown(game) -> void:
 		game.remove_meta(SWALLOWED)
 
 
-## A key table holds only the ids whose key is down.
-static func _hold(table: Dictionary[int, bool], id: int, down: bool, was: bool) -> void:
-	if down:
-		table[id] = true
-	elif was:
-		var _up := table.erase(id)
-
-
-## Keeps the use key's state; the tick it comes up ends a charge half set or half taken off.
-# hot-script: rules when the use key goes down or up
-static func _use_edge(game, id: int, now: bool, was: bool) -> void:
-	_hold(game.use_held, id, now, was)
-	if was and not now and game.map_io != null:
-		game.map_io.release_for(id)
-
-
-## The drop key's rising edge throws the weapon in hand along the aim; the use key's takes the
-## dropped weapon looked at; with `sv_weapon_drop_auto` an empty slot also takes one in reach.
-static func input(game, id: int, player, pair: Array) -> void:
-	if not game.is_authority or pair.size() < 2 or pair[1] == null:
-		return
-	# The shot hooks are put on once a tick by the game's tick ([method hook_shots]), not here once per player.
-	var held: bool = (pair[1] as GSWeaponCommand).is_pressed(GSWeaponCommand.BUTTON_DROP)
-	var was: bool = game.drop_held.get(id, false)
-	_hold(game.drop_held, id, held, was)
-	var use_now: bool = (pair[1] as GSWeaponCommand).is_pressed(GSWeaponCommand.BUTTON_USE)
-	var used: bool = game.use_held.get(id, false)
-	_use_edge(game, id, use_now, used)
-	# A flag carrier's drop key lets go of the flag, not the gun. An id is only swallowed while its key is held (set on a
-	# held tick, cleared on the first tick up; teardown clears it with `drop_held`), so a key up last tick and this one has
-	# nothing to clear: the per-player per-tick meta lookup and its throwaway default dictionary are skipped then.
-	if not held:
-		if was and game.has_meta(SWALLOWED):
-			(game.get_meta(SWALLOWED) as Dictionary).erase(id)
-	elif not was and FcFlagCarry.try_drop(game, id, player):
-		# The press let go of the flag: the weapon key waits for a release, or it would read the next tick as a new press.
-		_swallowed(game)[id] = true
-		return
-	# One key, one target: a map button or door looked at in reach wins; else the weapon on the floor.
-	if use_now and not used and game.map_io != null and game.map_io.press_for(player, id):
-		return
-	if game.weapon_drops == null or not game.weapon_drops_allowed():
-		return
-	# Cooking: no pickup (it would swap the live grenade for a harmless one), and a drop key pressed now is spent, so
-	# holding it through the throw drops nothing after.
-	if (held or use_now or used) and FcGrenadeCook.pin_tick(player) >= 0:
-		if held:
-			_swallowed(game)[id] = true
-		use_now = false
-		used = false
-	# `auto_pickup` is a server rule, not a class one (not in GSWeaponDropRules.CLASS_KEYS), so it is read off the rules as they are: `resolve(def)` builds a fresh rules object per call, and this ran for every idle player every tick while any drop lay on the floor.
-	var auto_pickup: bool = game.weapon_drops.rules.auto_pickup
-	# Nobody touched a key this tick or last, and nothing here acts without one (the auto pickup needs a drop and its rule on): the use key's hold has nothing to cancel and the prompt query is skipped. This was ~60 us per player per tick at 64 players.
-	if not held and not was and not use_now and not used and not game.use_retry.has(id):
-		if not auto_pickup or game.weapon_drops.count() == 0:
-			return
-		# Only the auto pickup can act. Both keys' holds are idle: every tick that skips a key's step (an early return
-		# below) has a key down, so the next tick has `was` or `used` and runs both steps with the key up, which cancels
-		# them. Stepping them now would only cancel again, at two rules resolves and a prompt query per player per tick.
-		if idle_keys_skip:
-			var _picked: int = game.weapon_drops.take_for(player.arsenal, player.controller.state.position + Vector3.UP * 0.5, id,
-				class_def_of(game, id))
-			return
-	var def := class_def_of(game, id)
-	var velocity: Vector3 = player.controller.state.velocity
-	var _thrown: int = _drop_key(game, id).step(game.weapon_drops, player.arsenal, player.muzzle_position(),
-		player.aim_direction(), id, held and not (game.has_meta(SWALLOWED) and (game.get_meta(SWALLOWED) as Dictionary).has(id)),
-		game.get_physics_process_delta_time(), def, velocity)
-	if held and not was:
-		return
-	var aim: Vector3 = (pair[1] as GSWeaponCommand).aim_direction()
-	var takes_before: int = game.weapon_takes.get(id, 0)
-	game.weapon_drops.set_meta(USER, id)
-	var edge: bool = use_now and not used
-	if edge and use_retry_sec > 0.0:
-		game.use_retry[id] = use_retry_sec
-	# A release ending a short press over a hold prompt is the key's tap: read what it is over before the key acts.
-	var tap_info := {}
-	if tap_replaces_full and used and not use_now and _use_key(game, id).hold.is_holding() and game.weapon_drops.count() > 0:
-		tap_info = game.weapon_drops.prompt_for(player.arsenal, player.muzzle_position(), aim, def, _team_or_none(game, id))
-	var busy: bool = _use_hold(game, id, player, def, use_now, aim)
-	if is_full_same_gun(tap_info) and game.weapon_takes.get(id, 0) == takes_before:
-		# The tap moved no rounds (none fit): it takes the gun itself, as a hold would, instead of doing nothing.
-		var _replaced: int = game.weapon_drops.use(player.arsenal, player.muzzle_position(), aim, id, def, true)
-	if game.use_retry.has(id):
-		_retry_press(game, id, player, def, aim, takes_before, edge)
-	if not busy and auto_pickup and game.weapon_drops.count() > 0:
-		var _taken: int = game.weapon_drops.take_for(player.arsenal, player.controller.state.position + Vector3.UP * 0.5, id, def)
-	game.weapon_drops.set_meta(USER, 0)
-
-
-## A use press stays pending for [member use_retry_sec]: from the tick after the press, while nothing was taken, the same
-## tap is tried again against the drop looked at. A prompt that needs a hold (the weapon in hand, a swap with `swap_hold`)
-## is the key's own business and ends the retry, so a retry never turns a tap into a replace.
-static func _retry_press(game, id: int, player, def: GSPlayerClassDef, aim: Vector3, takes_before: int, edge_tick: bool) -> void:
-	if game.weapon_takes.get(id, 0) != takes_before:
-		game.use_retry.erase(id)
-		return
-	if edge_tick:
-		return
-	var left: float = game.use_retry[id] - game.get_physics_process_delta_time()
-	if left <= 0.0 or game.weapon_drops == null or player.arsenal == null:
-		game.use_retry.erase(id)
-		return
-	game.use_retry[id] = left
-	if game.weapon_drops.count() == 0:
-		return
-	var team: int = game.team_of(id) if not game.teams().is_empty() else 0
-	var info: Dictionary = game.weapon_drops.prompt_for(player.arsenal, player.muzzle_position(), aim, def, team)
-	if info.is_empty() or not bool(info.get("can_take", true)):
-		return
-	if info.get("mode", "") == "ammo" or bool(info.get("hold", false)):
-		game.use_retry.erase(id)
-		return
-	var _taken: int = game.weapon_drops.use(player.arsenal, player.muzzle_position(), aim, id, def, false)
-	if game.weapon_takes.get(id, 0) != takes_before:
-		game.use_retry.erase(id)
-
-
 ## Client, every frame: the panel over the dropped weapon looked at, and the circle while the use key is held.
 static func update_panel(client, pressed: bool, delta: float) -> void:
 	var game = client.game
@@ -417,20 +298,6 @@ static func reset_drop_key(game, id: int) -> void:
 		(game.get_meta(SWALLOWED) as Dictionary).erase(id)
 
 
-## The ids whose drop key let go of a flag and waits for a release.
-static func _swallowed(game) -> Dictionary:
-	if not game.has_meta(SWALLOWED):
-		game.set_meta(SWALLOWED, {})
-	return game.get_meta(SWALLOWED)
-
-
-## The use key on a dropped weapon: the shared rules in [GSWeaponUseKey].
-## [param aim] is this tick's look from the command: this runs before the player's own tick takes the command, so the player's aim is the last tick's, and a tap whose edge landed on a turn missed the weapon it was aimed at (no second edge comes).
-static func _use_hold(game, id: int, player, def: GSPlayerClassDef, pressed: bool, aim: Vector3) -> bool:
-	return _use_key(game, id).step(game.weapon_drops, player.arsenal, player.muzzle_position(), aim, id, pressed,
-		game.get_physics_process_delta_time(), def, _team_or_none(game, id))
-
-
 static func _use_key(game, id: int) -> GSWeaponUseKey:
 	var keys: Dictionary = game.get_meta(&"use_keys", {})
 	game.set_meta(&"use_keys", keys)
@@ -500,4 +367,3 @@ static func drop_for_death(game, player) -> void:
 		return
 	var state: Variant = player.controller.state
 	var _gun: Variant = game.weapon_drops.drop_dead(player.arsenal, state.position + Vector3.UP, state.velocity * 0.5 + Vector3.UP * 2.0, player.player_id, class_def_of(game, player.player_id))
-

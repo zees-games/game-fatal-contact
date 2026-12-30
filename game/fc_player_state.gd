@@ -111,7 +111,7 @@ var ads_rules: AwAdsRules = null:
 var _held_sprite: FcSpriteWeapon = null
 
 var mirror_fire_kind: int = 0
-## Whether the last run of the drop wiring and the knives left every key of theirs up and nothing pending (`_keys_idle` in `fc_game_input.gd`).
+## Whether the last run of the drop wiring and the knives left every key of theirs up and nothing pending (gs-sim's drop input).
 var input_idle := false
 ## The aim key's bit after such a run with only it down and nothing pending, else 0: held on, it asks nothing either.
 var input_held := 0
@@ -356,7 +356,7 @@ var _hull_tick: int = -1
 func game_tick() -> int:
 	return _hull_tick
 
-## gs-sim's hull world ([method FcGame._begin_hull_world]) this player is filed in as [member hull_slot] while the players' loop runs; a death or a spawn is written to it.
+## gs-sim's hull world (`GSSimFcDriver`) this player is filed in as [member hull_slot] while the players' loop runs; a death or a spawn is written to it.
 var hull_world: Object = null
 ## The movement body [member hull_world] was last given to, its slot, and whether the body took it.
 var _hull_body: GSFpsBody = null

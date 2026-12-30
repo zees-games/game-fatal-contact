@@ -140,10 +140,6 @@ func apply_drop_rules() -> void:
 		drops.set_packs(map.packs, _tick)
 
 
-
-
-
-
 ## Gives [param player_id] what [param reward] names. Authority side.
 func _reward_streak(player_id: int, streak: int, reward: String) -> void:
 	var player := player_for(player_id)
@@ -621,20 +617,10 @@ func _override_ctf_rules(rules: GSMatchRules) -> void:
 	rules.friendly_points = 0
 	rules.assist_points = 0
 
+## One shot outside the tick's own, through the ballistics while they run, else gs-combat.
+# native-twin: GSSimFcShotTurn.resolve
 func _resolve_shot(shot: GSShot, view_tick: float) -> void:
-	if bullet_bridge == null:
-		combat.resolve_shot(shot, view_tick)
-		return
-	var catalogue := FcPlayer.weapon_catalogue()
-	var def: GSWeaponDef = catalogue.get_def(shot.weapon_id) if catalogue.has(shot.weapon_id) else null
-	var _resolved := bullet_bridge.resolve_shot(shot, def.tuning as GSWeaponBallistics if def != null else null, view_tick)
-
-
-## Whoever stands in the jail's button presses it. Authority side, after everybody has moved.
-# native-twin: GSSimFcLate.sweep_jail
-func _sweep_jail_button() -> void:
-	_port_combat.sweep_jail(self)
-
+	_shot_turn.resolve(self, shot, view_tick)
 
 
 ## A client takes the server's sides (`FcEvents.Kind.TEAM` text, `id:team;...`; empty for none).
@@ -650,8 +636,6 @@ func apply_teams_text(text: String) -> void:
 			player.team = team_of(id)
 
 
-
-
 ## The side with [param team_id], or null (a free-for-all, nobody).
 func team_def(team_id: int) -> GSTeam:
 	for side in teams():
@@ -660,30 +644,17 @@ func team_def(team_id: int) -> GSTeam:
 	return null
 
 
-
-
-
-
 # --- Simulation ------------------------------------------------------------
 
 
-
 static var _port_combat: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
-
-## Who can pick up a drop this tick, keyed by player id.
-## One dictionary for the game's life, refilled each tick: the drops read it only inside that tick's sweep.
-## Left empty while the drops have nothing to sweep (most ticks of a map with no packs), as they never read it then.
-# native-twin: GSSimFcLate.drop_sweepers
-func _drop_sweepers() -> Dictionary:
-	return _port_combat.drop_sweepers(self)
-
 
 var _sweeper_rows: Object = ClassDB.instantiate(&"GSSimFcSweepers")
 var _sweepers: Dictionary[int, Variant] = {}
 
 
-## The tick's shots in order, each traced where its shooter saw the others. What the world cannot resolve comes back to
-## [method _resolve_shot].
+## The tick's shots in order, each traced where its shooter saw the others. What the world cannot resolve goes
+## to gs-combat or the ballistics.
 var _shot_turn: Object = ClassDB.instantiate(&"GSSimFcShotTurn")
 
 
@@ -701,4 +672,3 @@ func _log_shot_debug(shot: GSShot, lag: float, rewound: float) -> void:
 		"impacts": shot.impacts.slice(0, 3), "nearest": _unlag_nearest, "skipped": _unlag_skipped, "ahead": _unlag_ahead,
 		"spread": snappedf(_players[shot.attacker].spread_degrees(), 0.001) if _players.has(shot.attacker) else -1.0})
 	_unlag_ray = null
-

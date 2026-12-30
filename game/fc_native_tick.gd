@@ -63,7 +63,7 @@ static func rows_dispatch() -> GDScript:
 var native: Object = null
 ## gs-sim's resident player state (`GSSimPlayerState`), made with [member native].
 var state: Object = null
-## Each bound player's row by id, and the roster rebuild ([param gen] of [method step]) they were bound at.
+## Each bound player's row by id, and the roster rebuild ([member FcGame._roster_gen]) they were bound at.
 var _state_rows: Dictionary[int, FcPlayerRow] = {}
 var _state_gen := -1
 var _state_ok := false
@@ -146,29 +146,16 @@ func state_holds(gen: int) -> bool:
 	return _state_ok and state != null and gen == _state_gen
 
 
-## Ends the players' loop: the tick begun from the players' resident rows, the hull world
-## bound, one native step [param delta] long. [param gen] moves whenever [param roster] is rebuilt.
-func step(roster: Array[FcPlayer], ids: PackedInt64Array, hull_world: Object, delta: float, gen: int) -> void:
-	# A roster with a player not built yet is bound again next tick: until then that player has no row.
-	if gen != _state_gen or not _state_ok:
-		_state_gen = gen
-		_state_ok = _bind_rows(roster, ids)
-	var _begun: int = native.begin_state()
-	state_steps += 1
-	if hull_world != _world:
-		_world = hull_world
-		native.bind_world(hull_world)
-	var _rows: int = native.step(delta)
-	steps += 1
-	if check_weapons:
-		var w := table_weapons(roster)
-		for k in range(3):
-			weapon_rows[k] += w[k]
-		if _state_ok:
-			_check_rows(roster)
-		if _native_derives:
-			var ev: PackedInt64Array = native.events()
-			native_events += ev.size() / 4
+## Suites only ([member check_weapons]): the step's rows and events against the script's own values.
+func check_step(roster: Array[FcPlayer]) -> void:
+	var w := table_weapons(roster)
+	for k in range(3):
+		weapon_rows[k] += w[k]
+	if _state_ok:
+		_check_rows(roster)
+	if _native_derives:
+		var ev: PackedInt64Array = native.events()
+		native_events += ev.size() / 4
 
 
 ## Gives every player of [param roster] a resident row, drops the rows of those who left and sets the order the tick

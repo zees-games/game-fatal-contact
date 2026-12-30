@@ -289,7 +289,7 @@ func _lagcomp() -> void:
 		p.global_position = start + Vector3.RIGHT * 0.25 * float(t - now)
 		p.controller.state.crouch_fraction = clampf(0.15 * float(k), 0.0, 1.0) if t < now else crouch_was
 		_game._tick = t
-		_game._unlag_record()
+		_record_ring()
 	_game._tick = now
 	p.global_position = start
 	p.controller.state.crouch_fraction = crouch_was
@@ -335,7 +335,7 @@ func _unlag_rings() -> void:
 		var _n := near_feet.append(near.global_position)
 		var _f := far_feet.append(far.global_position)
 		var _c := crouches.append(near.controller.state.crouch_fraction)
-		_game._unlag_record()
+		_record_ring()
 	_game._tick = now
 	near.global_position = near_was
 	near.controller.state.crouch_fraction = crouch_was
@@ -530,6 +530,13 @@ class Pane extends Node:
 
 	func is_broken() -> bool:
 		return health <= 0.0
+
+
+## Files where everyone stands now under the game's own tick, as gs-sim's driver does each tick.
+func _record_ring() -> void:
+	var ring: Object = _game._unlag_ring()
+	ring.set_history(_game.unlag_history())
+	ring.record_all(_game._tick, _game.state_table(), _game._players, FcGame.TELEPORT_CUT)
 
 
 func _shot_at(victim: int, height: float, pen: GSPenetration) -> GSShot:

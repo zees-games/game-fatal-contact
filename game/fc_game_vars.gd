@@ -5,7 +5,6 @@ const FcRustTick := preload("fc_rust_tick.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcHullGrid := preload("fc_hull_grid.gd")
-const FcHullSides := preload("fc_hull_sides.gd")
 const FcHullNear := preload("fc_hull_near.gd")
 const FcHullRows := preload("fc_hull_rows.gd")
 const FcNativeTick := preload("fc_native_tick.gd")
@@ -334,13 +333,14 @@ var _hulls: RefCounted = FcSideLoops.make_native(&"GSSimFcHulls", &"solid")
 var _roster_at: Dictionary[int, int] = {}
 ## Where the players stand, for [method solid_hulls_for] while the players' loop runs ([FcHullGrid]).
 var _hull_grid := FcHullGrid.new()
-## gs-sim's `GSSimHullWorld` for the players' loop ([method _begin_hull_world]), and its per-slot data.
+## gs-sim's `GSSimHullWorld` for the players' loop (`GSSimFcDriver`), and its per-slot data.
 ## gs-sim's part of the tick under `sv_rust_tick`.
 var _rust_tick := FcRustTick.new()
 var _hull_world: Object = null
 var _hull_world_data := PackedFloat64Array()
-var _hull_sides := FcHullSides.new()
-## The players' motors ticked in runs of one native call ([method _tick_players_batched]), and each roster slot's row and commands.
+## Whether gs-weapon's knives take a charge (build level 41).
+var _knife_charges := false
+## The players' motors ticked in runs of one native call (`GSSimFcDriver`), and each roster slot's row and commands.
 var _motor_batch: GSFpsMotorBatch = null
 ## Whether the motor batch's gs-player-controller has post_row, noted when it is made.
 var _motor_post_row := false
@@ -378,7 +378,7 @@ var _walk_rows := FcWalkRows.new()
 var _walk_held := FcWalkHeld.new()
 ## The batched loop's motor edges for every player: one row per player's tick, derived and dispatched after the loop.
 var _tick_events := GSFpsTickEvents.new()
-## The posture step the idle players' flush runs ([method _flush_posts]): a `GSSimPlayerPost` or the tick's own.
+## The posture step the idle players' flush runs (`GSSimFcDriver`): a `GSSimPlayerPost` or the tick's own.
 var _post_native: Object = null
 ## Which batched players are clear of the map's volumes this tick.
 var _volume_pre := preload("fc_volume_prefilter.gd").new()

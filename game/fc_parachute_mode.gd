@@ -69,32 +69,6 @@ func update(motor: GSFpsMotor, state: GSFpsState, command: GSFpsCommand) -> void
 		lib.call(&"open", motor, state, command, self) # perf-lint: allow dynamic_call an optional native class
 
 
-## Opens the wearers' canopies before any lane of the batched loop reads the tick ([code]simulate_tick[/code] does this
-## itself, and the lanes, some wholly in gs-sim, do not call it). Hands [param delta] back.
-static func open_all(wearers: Dictionary[int, Object], commands: Dictionary, delta: float) -> float:
-	var lib := native()
-	if lib == null or wearers.is_empty():
-		return delta
-	# The library answers the wearers whose chute is a subclass: only those are walked here.
-	for id: int in lib.call(&"open_all", wearers, commands): # perf-lint: allow dynamic_call an optional native class
-		var wearer: Object = wearers[id]
-		var pair: Array = commands.get(id, [])
-		var command: GSFpsCommand = pair[0] if not pair.is_empty() else null
-		if wearer.health.alive and command != null:
-			wearer.chute.update(wearer.controller.motor, wearer.controller.state, command)
-	return delta
-
-
-## Takes back a wearer's weapon turn once gs-sim armed them, while the canopy is open or a weapon is still to be taken
-## back out, where the hand rule is the script's: GameSpice Sim's turns apply the stock one themselves. Hands
-## [param armed] back.
-static func keep_hands(wearers: Dictionary[int, Object], armed: bool, guns: Object) -> bool:
-	var lib := native()
-	if lib == null or wearers.is_empty():
-		return armed
-	return lib.call(&"keep_hands", wearers, armed, guns) # perf-lint: allow dynamic_call an optional native class
-
-
 # native-twin: GSSimParachute.fly
 func _simulate(state: GSFpsState, command: GSFpsCommand, delta: float, motor: GSFpsMotor) -> void:
 	var lib := native()
