@@ -311,7 +311,7 @@ func _light(img: Image) -> Vector2:
 func _flash(id: String) -> void:
 	var me: Object = client.get("player")
 	var rig: Object = me.get("weapons") if me != null else null
-	if rig == null or not rig.has_method(&"_record_use"):
+	if rig == null or not (rig.has_method(&"_record_use") or ClassDB.class_exists(&"GSSimRigHooks")):
 		print("VMFLASH ", id, " no rig")
 		return
 	paused = true
@@ -321,7 +321,10 @@ func _flash(id: String) -> void:
 		await _wait(1.0)
 		var shot := GSWeaponOutcome.of(GSWeaponOutcome.KIND_SHOT)
 		shot.used = true
-		rig.call(&"_record_use", shot)
+		if rig.has_method(&"_record_use"):
+			rig.call(&"_record_use", shot)
+		else:
+			ClassDB.class_call_static(&"GSSimRigHooks", &"record_use", rig, shot)
 		for _i in n:
 			await process_frame
 		paused = true

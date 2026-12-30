@@ -107,7 +107,7 @@ func stand_down(_tick: int) -> void:
 			continue
 		p.rust_turn = false
 		if p.weapons != null and p.arsenal != null:
-			p.weapons._keep_previous(p._command)
+			p.weapons._previous_command = p._command.duplicate_command()
 			p.weapons._charge_started = p.arsenal._charge_started
 			p.weapons._trigger_down = p._command.is_pressed(GSWeaponCommand.BUTTON_ATTACK)
 	_players.clear()
