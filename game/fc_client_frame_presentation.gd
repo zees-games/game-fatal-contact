@@ -124,7 +124,7 @@ func _present_frame_rest() -> void:
 	var t_spec := Time.get_ticks_usec()
 	_spectator.frame(self)
 	FcFrameProbe.add(&"c_spectate", t_spec)
-	_killcam_frame()
+	_spectator.killcam(self, GSMatch.State.MATCH_END)
 	_cover_shell_hud(_spectator.replaying(self))
 
 ## What [method _cover_shell_hud] faded, with the alpha each had: instance id to alpha (an id, so a

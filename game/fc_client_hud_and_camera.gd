@@ -355,23 +355,6 @@ func _scale_killcam_events() -> void:
 	var wanted := game.players().size() * killcam_events_per_player
 	killcam.buffer.max_events = maxi(killcam.buffer.max_events, wanted)
 
-## The camera fade follows the camera on screen. It hangs off the player's camera, which a dead player's death camera keeps moving while a replay plays: left to itself it faded whoever the
-## replay had posed near that unseen camera (a figure gone see-through mid-replay) and nothing at the replay's own lens (a torso filling the screen). Called after the replay has posed the bodies.
-func _fade_for_replay(delta: float) -> void:
-	_keep_killview_killer_hidden()
-	var fade := player.camera.get_node_or_null(^"Fade") as GSCameraFade if player != null and player.camera != null else null
-	if fade == null:
-		return
-	var lens := _replay_lens()
-	if lens == null:
-		if not fade.is_processing():
-			fade.set_process(true)
-		return
-	fade.set_process(false)
-	# Focus on the lens itself: the near test only, so a body inside the lens is hidden outright, and
-	# at once: the replay steps at the killer's speed, and an eased fade left a torso solid for a frame.
-	var _n := fade.update(lens.global_position, lens.global_position, maxf(delta, 1.0))
-
 func _set_third_person(on: bool) -> void:
 	if player == null:
 		return

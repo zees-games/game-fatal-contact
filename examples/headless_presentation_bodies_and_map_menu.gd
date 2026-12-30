@@ -414,11 +414,11 @@ func _test_the_map_menu() -> void:
 	_check(not menu.scoreboard.is_open(), "and the next match takes it down again")
 	# Overlapping screens that each restore "what they found" left the HUD hidden for good.
 	client.hud.visible = false
-	client._restore_hud_if_orphaned()
+	client._spectator.restore_hud(client)
 	_check(client.hud.visible, "a HUD left hidden with no killview, killcam or reveal up comes back")
 	client.hud.visible = false
 	client._reveal_hid[client.hud] = true
-	client._restore_hud_if_orphaned()
+	client._spectator.restore_hud(client)
 	_check(not client.hud.visible, "and a HUD hidden by a screen that is up stays hidden")
 	client._reveal_hid.clear()
 	client.hud.visible = true

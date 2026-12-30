@@ -470,59 +470,6 @@ func _tick_solo_killview() -> void:
 		solo_killview.tick(game.current_tick())
 
 ## The kill view, the final killcam and the winner reveal each hide the HUD and put back what they found. When two overlap, the later one found it already hidden and restores it hidden, for the rest of the session; this is the one owner that says no screen is up, so the HUD returns.
-func _restore_hud_if_orphaned() -> void:
-	if hud == null or hud.visible or not _reveal_hid.is_empty():
-		return
-	if killcam != null and killcam.is_playing():
-		return
-	if killview != null and killview.is_active():
-		return
-	if winner_reveal != null and winner_reveal.is_active():
-		return
-	GSLog.warn(CHANNEL, "HUD was left hidden with no screen up; restored")
-	hud.visible = true
-
-## Records the frame for the killcam, or draws the replay over it. Solo has no MATCH message,
-## so the end of a solo match is seen here.
-func _killcam_frame() -> void:
-	if killcam == null or game == null:
-		return
-	var hide: Array = killcam.hide_while_playing
-	if hide.size() != 2 or hide[0] != hud or hide[1] != view_model:  # a new array only when the pieces change
-		killcam.hide_while_playing = [hud, view_model]
-	killcam.world_mask = _level_mask()
-	var t_cam := Time.get_ticks_usec()
-	# Recording is capped at cl_killcam_hz (cl_killcam_crowd_hz in a crowd); a replay playing is stepped every frame. A kill view
-	# keeps bodies posed (the host's `_again`): that re-pose is every frame, but the recording (33 state reads) stays on its rate
-	# (it ran every frame while a view played: 0.85 of the 0.95 ms a frame c_killcam cost at 32 bots).
-	var bodies := game.players()
-	var hz := FcKillcamBodies.hz_for(bodies.size())
-	var record_gap := int(1.0e6 / hz) if hz > 0.0 else 0
-	var again: Array = killcam.get(&"_again")
-	if record_gap == 0 or killcam.is_playing() or t_cam - _killcam_recorded >= record_gap:
-		_killcam_recorded = t_cam
-		var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		if killcam_shots != null and not killcam.is_playing():
-			killcam_shots.record(float(killcam.now_fn.call()), bodies)
-		if lap != 0: lap = FcFrameProbe.lap(&"k_shots", lap)
-		killcam.frame()
-		if lap != 0: lap = FcFrameProbe.lap(&"k_frame", lap)
-	elif not again.is_empty():
-		var lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		if killcam.has_method(&"repose"):  # gs_replay 11: skipped while the replay poses the bodies after this
-			var _r: Variant = killcam.call(&"repose")
-		else:
-			var _posed: Dictionary = killcam.pose(again[0], again[1], again[2])
-		if lap != 0: lap = FcFrameProbe.lap(&"k_repose", lap)
-	_fade_for_replay(get_process_delta_time())
-	FcPlayer.set_replay_on_screen(_replay_lens() != null, bodies)
-	FcFrameProbe.add(&"c_killcam", t_cam)
-	_restore_hud_if_orphaned()
-	var now := int(game.match_node.state) if game.match_node != null else -1
-	if _offline and now != _seen_match_state and now == GSMatch.State.MATCH_END:
-		_begin_match_end()
-	_seen_match_state = now
-
 func is_ready_to_show() -> bool:
 	return gate != null and gate.is_open()
 

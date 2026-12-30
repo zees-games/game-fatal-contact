@@ -116,9 +116,6 @@ var winner_reveal: GSWinnerReveal = null
 var _reveal_hid: Dictionary = {}
 ## The player ids on the podium, best first, while the reveal stands their people there (an emote key plays on them).
 var _podium_ids: Array[int] = []
-var _seen_match_state: int = -1
-## When the kill-cam last recorded the bodies (microseconds), for the `cl_killcam_hz` cap.
-var _killcam_recorded: int = 0
 ## Applies gs-menu's stock settings this game does not apply itself: the window, V-Sync,
 ## the frame cap and render scale.
 var applier: GSMenuApplier = null

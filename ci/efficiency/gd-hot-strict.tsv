@@ -65,9 +65,7 @@ game/fc_client_session_events.gd::_in_match_end::unported_gdscript	1
 game/fc_client_session_events.gd::_reveal_winner::unported_gdscript	33
 game/fc_client_session_events.gd::_show_match_summary::unported_gdscript	7
 game/fc_client_setup.gd::_face_a_respawn::unported_gdscript	17
-game/fc_client_setup.gd::_killcam_frame::unported_gdscript	34
 game/fc_client_setup.gd::_present_sprite_view::unported_gdscript	15
-game/fc_client_setup.gd::_restore_hud_if_orphaned::unported_gdscript	10
 game/fc_client_setup.gd::toggle_view::unported_gdscript	10
 game/fc_client_state.gd::_ask_respawn::unported_gdscript	4
 game/fc_client_state.gd::_death_watch_left::unported_gdscript	3

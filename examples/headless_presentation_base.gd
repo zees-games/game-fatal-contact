@@ -643,10 +643,10 @@ func _check_eye_killview_hides_killer(g: FcGame, me: FcPlayer, client: FcClient)
 	var during := true
 	for _i in 4:
 		view.kv.advance(0.25)
-		client._fade_for_replay(0.25)
+		client._spectator.replay_fade(client, 0.25)
 		during = during and not killer.body_mesh.visible
 	view.kv.killcam.skip()
-	client._fade_for_replay(1.0 / 60.0)
+	client._spectator.replay_fade(client, 1.0 / 60.0)
 	_check(first and during and killer.body_mesh.visible,
 		"an eye-view kill view hides the killer's live body from its first frame, and shows it after (first %s, during %s, after %s)"
 			% [first, during, killer.body_mesh.visible])
