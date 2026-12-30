@@ -33,7 +33,7 @@ const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
 ## Turns since start finished here, and those handed back to script.
 static var taken := 0
 static var refused := 0
-## Those of [member taken] that ran together with their controllers' ends ([method run]).
+## Those of [member taken] that ran together with their controllers' ends ([code]GSSimRosterTurn.run[/code]).
 static var ran := 0
 ## Those whose body sat the tick out.
 static var rested := 0
@@ -60,22 +60,6 @@ func make_native() -> Object:
 	_newest = weakref(_native)
 	_native.setup(is_plain, FcPlayerBody.BUTTON_AIM, FcFlashlight.BUTTON, FcVolumePrefilter.SLACK)
 	return _native
-
-
-## Lets a run also take the players near a volume of [param map], moved by its pushes, gravity and conveyors ([param pre],
-## [param batch]), and its ladders and water. [param any]: one of the players, who all have its gravity
-## and modes. A map, player or mode with a script of its own keeps the script.
-# native-twin: GSSimRosterTurn.places
-func reach(map: FcMap, pre: FcVolumePrefilter, batch: GSFpsMotorBatch, any: FcPlayerBody) -> void:
-	var volumes: Object = null
-	var gravity: float = any.controller.motor.tunables.gravity
-	if pre.can_mark(map) and pre.on_batch(batch, map, gravity):
-		volumes = pre.volumes()
-		if pre.builds() != _modes_build or gravity != _modes_gravity:
-			_modes_build = pre.builds()
-			_modes_gravity = gravity
-			_tell_modes(map, any, gravity)
-	_native.places(volumes, FcLadderMode, GSFpsSwimMode, FcMap.PIT_BODY, FcVolumePrefilter.SLOP, FcVolumePrefilter.TOP)
 
 
 ## Tells gs-sim's run of [param map]'s ladders and water, as the modes of [param any] have them; a ladder or swim mode with a
@@ -122,25 +106,7 @@ static func print_bench_end() -> void:
 	print("FC_ROSTER_TURN native=%d script=%d headed=%d why=[%s]" % [taken, refused, headed, ", ".join(refusals())])  # check-logging: allow print (bench end line)
 
 
-## The controllers' ends and the turns of the players from row [param from] on, in one gs-sim call; empty when it took none.
-## It stops at a settled run's row ([param spans]: the batch marks them) and at the script's [param readers].
-# native-twin: GSSimRosterTurn.run
-func run(ticks: Object, roster: Object, batch: GSFpsMotorBatch, events: GSFpsTickEvents, from: int, spans: bool,
-		readers: PackedInt32Array, players: Dictionary, ids: Array[int], pairs: Array) -> PackedInt64Array:
-	var marks: PackedByteArray = roster.span_rows if spans else PackedByteArray()
-	if not readers.is_empty():
-		marks.resize(maxi(marks.size(), ids.size()))
-		for i in readers:
-			marks[i] = 1
-	var said: PackedInt64Array = _native.run(ticks, roster, batch, events, from, marks, players, ids, pairs)
-	if said.size() <= SPENT or said[2] == 0:
-		return PackedInt64Array()
-	taken += said[TURNS]
-	ran += said[TURNS]
-	return said
-
-
-## Whether gs-player-controller's batch has the run of turns ([method run]); without it every turn is a call.
+## Whether gs-player-controller's batch has the run of turns ([code]GSSimRosterTurn.run[/code]); without it every turn is a call.
 static func runs_ready() -> bool:
 	if _runs < 0:
 		_runs = int(GSAddonApi.build_level("gs_player_controller") >= RUN_LEVEL)

@@ -304,11 +304,7 @@ game/fc_vehicles.gd::in_reach::unported_gdscript	1
 game/fc_vehicles.gd::shutdown::unported_gdscript	4
 game/fc_vehicles.gd::toggle::unported_gdscript	19
 game/fc_vehicles.gd::vehicle_of_player::unported_gdscript	2
-game/fc_volume_prefilter.gd::volumes::unported_gdscript	1
 game/fc_vote_source.gd::unavailable_reason::unported_gdscript	25
-game/fc_walk_held.gd::next_row::unported_gdscript	1
-game/fc_walk_held.gd::over::unported_gdscript	2
-game/fc_walk_held.gd::waits::unported_gdscript	2
 game/fc_walk_told.gd::net::unported_gdscript	2
 game/fc_weapon_drop_wiring.gd::class_def_of::unported_gdscript	3
 game/fc_weapon_drop_wiring.gd::needs_pool::unported_gdscript	1

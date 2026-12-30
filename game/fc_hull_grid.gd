@@ -20,11 +20,6 @@ var live := false
 var _native: Object = null
 
 
-## Whether gs-sim's calls re-file every player themselves.
-func files_alone() -> bool:
-	return live
-
-
 ## The end of [param p]'s turn in the players' loop: re-filed in the cells, standing at [param feet] in [param world]
 ## for the gathers when [param move_feet], and not alive there when it died.
 func turned(world: Object, _id: int, p: Node3D, feet: Vector3, move_feet: bool, alive: bool) -> void:

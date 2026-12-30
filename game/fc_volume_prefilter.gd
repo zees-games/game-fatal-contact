@@ -7,7 +7,7 @@ const FcMapVisit := preload("../maps/fc_map_visit.gd")
 const FcSurfAhead := preload("fc_surf_ahead.gd")
 
 ## What a map's volumes mean for the players this tick: gs-sim's [code]GSSimVolumes[/code] marks the
-## batched players clear of every one ([method mark]), and [method visit] runs them on a player the server's native turn left over, or
+## batched players clear of every one ([code]GSSimFcPlayersCall[/code]), and [method visit] runs them on a player the server's native turn left over, or
 ## the client's own. A player marked clear skips them in [method FcPlayerSim._post_head]; the reaches are generous ([constant SLACK]) and
 ## [method FcPlayerBuild._volumes_skip] refuses a body that outgrows them. Held by [code]headless_mechanics_native_parity[/code].
 
@@ -48,7 +48,7 @@ var _own_mech := false
 var _own_pits := false
 var _usable := false
 var _boxes := 0
-## Counts the builds of the set, and what [method on_batch] last told: the build, the batch by instance id, the gravity, the answer.
+## Counts the builds of the set, and what [method _tell_batch] last told: the build, the batch by instance id, the gravity, the answer.
 var _builds := 0
 var _told_build := -1
 var _told_batch := 0
@@ -59,7 +59,6 @@ var _visit := FcMapVisit.new()
 var _visit_build := -1
 var _visit_rules := Vector3.ZERO
 var _visit_stock := false
-var _first: Object = ClassDB.instantiate(&"GSSimFcRows")
 
 
 ## Every box a map's mechanics or pits can act through.
@@ -93,48 +92,17 @@ static func bits_of(map: Object) -> PackedInt64Array:
 	return out
 
 
-## Marks this tick's batched players ([param rows] other than -1) whose tick start is clear: their
-## [code]_volumes_clear_tick[/code] becomes [param tick]. Without a map, or without the library on a map with volumes, marks nobody.
-func mark(tick: int, ids: Variant, players: Dictionary, rows: PackedInt32Array) -> void:
-	var first: int = _first.call(&"first", rows)
-	if first >= ids.size() or first >= rows.size():
-		return
-	var ready := _ready_for(players[ids[first]]._map)
-	if _native != null:
-		_native.mark(tick, ids, players, rows, ready, BELOW, ABOVE)
+## Tells the motor batch [param native] the pushes, gravity volumes and conveyors of [param map] for players of [param gravity];
+## false in an older gs-sim.
+# hot-script: rules once a map, batch or gravity, never in a tick
 
-
-## [method mark] for a call that tests the points itself (gs-sim's roster fill): whether players on [param map] can be
-## marked at all; [method volumes] is then what to test against.
-func can_mark(map: Object) -> bool:
-	return _ready_for(map)
-
-
-## The volume set of the map [method can_mark] was last asked about; null when it has none, so every player is clear.
-func volumes() -> Object:
-	return _native if _boxes > 0 else null
-
-
-## Counts up whenever the volumes of [method volumes] are read again: what was told of them is stale.
-func builds() -> int:
-	return _builds
-
-
-## Whether [param batch] runs the pushes, gravity volumes and conveyors of the map [method can_mark] was last asked about,
-## for players of [param gravity]. Told once a map, batch and gravity; false without a volume or in an older gs-sim.
-# native-twin: GSSimMotorBatch.set_places
-func on_batch(batch: GSFpsMotorBatch, map: FcMap, gravity: float) -> bool:
-	var native: Object = batch.native()
-	if native == null or map.mechanics == null or _boxes == 0:
-		return false
-	var id := native.get_instance_id()
-	if id != _told_batch or _builds != _told_build or gravity != _told_gravity:
-		_told_batch = id
-		_told_build = _builds
-		_told_gravity = gravity
-		var none := PackedFloat64Array()
-		var rows := FcSurfAhead.places(map.mechanics, gravity)
-		_told = native.set_places(rows[0], rows[1], rows[2], rows[3], none, none, none)
+func _tell_batch(native: Object, map: FcMap, gravity: float) -> bool:
+	_told_batch = native.get_instance_id()
+	_told_build = _builds
+	_told_gravity = gravity
+	var none := PackedFloat64Array()
+	var rows := FcSurfAhead.places(map.mechanics, gravity)
+	_told = native.set_places(rows[0], rows[1], rows[2], rows[3], none, none, none)
 	return _told
 
 

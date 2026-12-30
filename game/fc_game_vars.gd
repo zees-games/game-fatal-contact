@@ -16,7 +16,6 @@ const FcRosterLeave := preload("fc_roster_leave.gd")
 const FcRosterTurn := preload("fc_roster_turn.gd")
 const FcWalkRows := preload("fc_walk_rows.gd")
 const FcWalkHeld := preload("fc_walk_held.gd")
-const FcPostHeadPass := preload("fc_post_head_pass.gd")
 const FcRosterReads := preload("fc_roster_reads.gd")
 const FcRespawnDelay := preload("fc_respawn_delay.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
@@ -365,17 +364,12 @@ var _pc_fine := false
 var _pc_mark_due := false
 ## The rows pass's controller deltas (-1 leaves a row out), handed to gs-player-controller's batch each tick.
 var _pc_deltas := PackedFloat64Array()
-## The players' post-head rows in one gs-sim call, run by the first row to finish after the
-## motor batch's native run ([member _head_ids] the tick's roster, whose rows are [member _batch_rows]).
-var _head_pass := FcPostHeadPass.new()
 ## The short loops over the players around the tick's other passes, in gs-sim.
 var _reads := FcRosterReads.new()
 var _head_due := false
 var _head_ids: Array[int] = []
 ## Every player's lane and turn from gs-sim's own rows.
 var _walk_rows := FcWalkRows.new()
-## The passes asked again after a player whose motor ran in script.
-var _walk_held := FcWalkHeld.new()
 ## The batched loop's motor edges for every player: one row per player's tick, derived and dispatched after the loop.
 var _tick_events := GSFpsTickEvents.new()
 ## The posture step the idle players' flush runs (`GSSimFcDriver`): a `GSSimPlayerPost` or the tick's own.
