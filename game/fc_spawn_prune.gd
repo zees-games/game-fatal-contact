@@ -22,6 +22,7 @@ static func usable_points(game: Node, points: Array, keep_all := false, settings
 
 
 ## [param point]'s spawn transform with its origin seated by [method settle], at the reach in [param settings]'s `site_settle`.
+# hot-script: rules read once per authored point when the map's spawns are listed, not per tick
 static func seat(game: Node, point: Object, settings: Dictionary) -> Transform3D:
 	var at: Transform3D = point.spawn_transform()
 	at.origin = settle_site(game.combat.trace if game.combat != null else null, at.origin, float(settings.get("site_settle", 0.0)))
@@ -29,6 +30,7 @@ static func seat(game: Node, point: Object, settings: Dictionary) -> Transform3D
 
 
 ## Where a player authored at [param at] stands: a Source spawn is a point the player drops from (the TF2 spawns of ctf-cruise-b3a hang 0.91 m over the floor, under a 1.68 m ceiling), so a point whose column is blocked is seated on the floor up to [param reach] metres below when that frees it. [param at] itself when it is not blocked, when there is no such floor or [param reach] is 0 (off).
+# hot-script: rules read once per authored point when the map's spawns are listed, not per tick
 static func settle_site(trace: GSTrace, at: Vector3, reach: float) -> Vector3:
 	if trace == null or reach <= 0.0 or not FcSpawnGenerate.embedded(trace, at):
 		return at
