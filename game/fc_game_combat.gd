@@ -668,21 +668,6 @@ func team_def(team_id: int) -> GSTeam:
 
 
 
-func _tick_rest(delta: float) -> void:
-	# The column's notes gs-match's idle check could misjudge, into the records first.
-	_activity.hand_over(match_node, _tick)
-	match_node.tick(_tick)
-	# The hits the stats feed held this tick, folded into the sessions once.
-	if progress != null and progress.held_stats and progress.stats != null:
-		var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-		progress.stats.call(&"apply_pending")
-		if t_lap != 0: FcFrameProbe.lap(&"st_apply", t_lap)
-
-	if surf_rides != null:
-		surf_rides.process(delta)
-	if demo_stats != null:
-		demo_stats.process(delta)
-
 static var _port_combat: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
 
 ## Who can pick up a drop this tick, keyed by player id.

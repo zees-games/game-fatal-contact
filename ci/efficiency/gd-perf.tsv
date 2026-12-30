@@ -121,7 +121,6 @@ game/fc_game.gd::solid_hulls_for::untyped_array	1
 game/fc_game.gd::unlag_position_between::dynamic_call	2
 game/fc_game_combat.gd::_demote_for_melee::string_build	1
 game/fc_game_combat.gd::_follow_cvar_source::dynamic_call	2
-game/fc_game_combat.gd::_tick_rest::dynamic_call	1
 game/fc_game_combat.gd::apply_drop_rules::alloc	1
 game/fc_game_combat.gd::arm_for_mode::alloc	1
 game/fc_game_combat.gd::arm_for_mode::string_build	1
@@ -163,7 +162,6 @@ game/fc_game_state.gd::<members>::untyped_array	2
 game/fc_game_state.gd::parse_streak_rewards::alloc	1
 game/fc_game_state.gd::ring_feet::dynamic_call	1
 game/fc_game_tick.gd::_begin_hull_world::dynamic_call	1
-game/fc_game_tick.gd::_shoot_toys::untyped_array	1
 game/fc_game_tick.gd::_tick_players_batched::untyped_array	1
 game/fc_game_tick.gd::tick::alloc	1
 game/fc_game_tick.gd::tick::untyped_array	1

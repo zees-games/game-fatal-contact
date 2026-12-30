@@ -77,7 +77,7 @@ func _test_toys() -> void:
 	_stand(game, 950, b0 + Vector3(-0.8, -0.5, 0.0))
 	for _i in range(10):
 		kicker.controller.state.velocity = Vector3(6.0, 0.0, 0.0)
-		game._advance_toys(1.0 / float(TICK_RATE))
+		game._tick_walks.advance_toys(game, 1.0 / float(TICK_RATE))
 		await get_tree().physics_frame
 	for _i in range(30):
 		await get_tree().physics_frame
@@ -96,7 +96,7 @@ func _test_toys() -> void:
 	shot.damage = 20.0
 	shot.max_range = 40.0
 	var clear_through := game.combat.trace.line_of_sight(shot.origin, o0 + Vector3(0.0, 0.0, -2.0))
-	game._shoot_toys([shot] as Array[GSShot])
+	game._tick_walks.shoot_toys(game, [shot] as Array[GSShot])
 	for _i in range(30):
 		await get_tree().physics_frame
 	_check(other.body.global_position.z < o0.z - 0.4 and clear_through,

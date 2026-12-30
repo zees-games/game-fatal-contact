@@ -151,7 +151,7 @@ func _build_physics() -> GSResult:
 	physics.layout = GSPhysicsLayout.shooter_3d()
 	# The map's loose toys (gs-props'): a ball or a barrel on `toy`, which the level, props and
 	# other toys stop and a person never does (they walk through and push it,
-	# `FcGame._advance_toys`).
+	# `GSSimFcTickGame.advance_toys`).
 	physics.layout.layers.append(GSPhysicsLayer.make(
 		&"toy", [&"world", &"prop", &"debris", &"toy"],
 		"A map's loose toy: a ball, a barrel, a tyre. People walk through it and push it."

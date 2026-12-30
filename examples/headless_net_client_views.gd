@@ -424,7 +424,7 @@ func _test_toys_reach_a_client() -> void:
 	shot.direction = Vector3(0, 0, -1)
 	shot.damage = 25.0
 	shot.max_range = 30.0
-	_server_game._shoot_toys([shot] as Array[GSShot])
+	_server_game._tick_walks.shoot_toys(_server_game, [shot] as Array[GSShot])
 	for _i in range(40):
 		_pump(1)
 		await get_tree().physics_frame
