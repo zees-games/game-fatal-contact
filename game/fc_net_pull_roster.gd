@@ -5,7 +5,7 @@ extends RefCounted
 
 const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
 
-const NET_HOOKS: PackedStringArray = ["batch_wants", "_server_owned"]
+const NET_HOOKS: PackedStringArray = ["pull"]
 
 ## Pulls made here since start.
 static var pulls: int = 0

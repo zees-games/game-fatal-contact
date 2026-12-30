@@ -728,13 +728,6 @@ func _add_aoi_cvars() -> void:
 	FcNetStateMirror.bind_cvars(add_cvar, func() -> bool: return FcPlayerNet.native_snapshot)
 
 
-## Once a second from the module: turns the rings on or off for the current player count.
-func _refresh_aoi() -> void:
-	if net_aoi != null and net != null and is_instance_valid(game) and net.interest != null:
-		if net_aoi.refresh(net.interest, game.players().size()):
-			log_info("net relevance rings", {"on": net_aoi.active, "players": game.players().size()})
-
-
 ## A `bot_tier_*` cvar onto a field of [member FcBots.tiers] ([param field] is `tiers.<name>`).
 func _add_bot_tier_cvar(cvar: String, field: String, help: String, min_value: float) -> void:
 	var tiers := FcBots.tiers
@@ -742,23 +735,3 @@ func _add_bot_tier_cvar(cvar: String, field: String, help: String, min_value: fl
 	add_cvar(cvar, str(tiers.get(name)), help, GSConVar.FLAG_ARCHIVE).with_min(min_value).changed.connect(
 		func(_old: String, new_value: String) -> void:
 			tiers.set(name, int(new_value.to_float()) if typeof(tiers.get(name)) == TYPE_INT else new_value.to_float()))
-
-
-## The counts in [member FcGame.shot_rewind_counts] that mean a shot was not stood where its shooter drew the target.
-const SHOT_FALLBACKS: Array[StringName] = [&"ring", &"held", &"refused_span", &"refused_view", &"unrecorded", &"target_held", &"refused_ease", &"late_dropped"]
-var _shot_log_since := 0.0
-var _shot_logged: Dictionary = {}
-
-## Logs every hitscan rewind count once `sv_shot_rewind_log_sec` has passed and a fallback in [constant SHOT_FALLBACKS] grew since the last line.
-func _log_shot_rewinds(delta: float) -> void:
-	if not is_instance_valid(game) or game.shot_rewind_log_sec <= 0.0:
-		return
-	_shot_log_since += delta
-	if _shot_log_since < game.shot_rewind_log_sec:
-		return
-	_shot_log_since = 0.0
-	for key: StringName in SHOT_FALLBACKS:
-		if int(game.shot_rewind_counts.get(key, 0)) > int(_shot_logged.get(key, 0)):
-			_shot_logged = game.shot_rewind_counts.duplicate()
-			log_warn("hitscan rewinds fell back", _shot_logged)
-			return

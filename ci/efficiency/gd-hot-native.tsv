@@ -193,16 +193,13 @@ game/fc_demo_stats.gd::_new_heatmap::hot_gdscript	3
 game/fc_demo_stats.gd::_new_stats::hot_gdscript	3
 game/fc_demo_stats.gd::_refresh_soon::hot_gdscript	6
 game/fc_demo_stats.gd::_sync_map::hot_gdscript	9
-game/fc_demo_stats.gd::begin_tick::hot_gdscript	2
 game/fc_demo_stats.gd::is_on::hot_gdscript	1
 game/fc_demo_stats.gd::refresh::hot_gdscript	15
 game/fc_drops.gd::_announce_pack::hot_gdscript	6
 game/fc_drops.gd::_model::hot_gdscript	5
-game/fc_drops.gd::_process::hot_gdscript	2
 game/fc_drops.gd::_spares_of::hot_gdscript	6
 game/fc_drops.gd::_spawn::hot_gdscript	22
 game/fc_drops.gd::drawn_count::hot_gdscript	1
-game/fc_drops.gd::has_work::hot_gdscript	1
 game/fc_drops.gd::known_count::hot_gdscript	1
 game/fc_drops.gd::live_count::hot_gdscript	1
 game/fc_drops.gd::mirror_drop::hot_gdscript	13
@@ -212,7 +209,6 @@ game/fc_drops.gd::packs_available::hot_gdscript	1
 game/fc_drops.gd::packs_out::hot_gdscript	8
 game/fc_drops.gd::resync_expiry::hot_gdscript	4
 game/fc_drops.gd::set_packs::hot_gdscript	34
-game/fc_drops.gd::takers_in::hot_gdscript	5
 game/fc_frame_probe.gd::_tick_add::hot_gdscript	4
 game/fc_frame_probe.gd::tick_begin::hot_gdscript	2
 game/fc_frame_probe.gd::tick_event::hot_gdscript	3
@@ -256,8 +252,6 @@ game/fc_game_combat.gd::team_def::hot_gdscript	4
 game/fc_game_idle.gd::_post_outcome::hot_gdscript	1
 game/fc_game_input.gd::_freeze_for_round::hot_gdscript	6
 game/fc_game_input.gd::_release_from_round::hot_gdscript	5
-game/fc_game_input.gd::_sync_round_freeze::hot_gdscript	2
-game/fc_game_input.gd::round_frozen::hot_gdscript	6
 game/fc_game_loadouts.gd::_fit_bot_attachments::hot_gdscript	14
 game/fc_game_loadouts.gd::_give_bot_loadout::hot_gdscript	25
 game/fc_game_loadouts.gd::_note_protected_action::hot_gdscript	1
@@ -373,10 +367,6 @@ game/fc_load_timeline.gd::_physics_process::hot_gdscript	2
 game/fc_load_timeline.gd::_process::hot_gdscript	36
 game/fc_load_timeline.gd::_settle::hot_gdscript	14
 game/fc_load_timeline.gd::mark::hot_gdscript	1
-game/fc_module_build.gd::_follow_npc_lod::hot_gdscript	8
-game/fc_module_build.gd::_keep_bots::hot_gdscript	14
-game/fc_module_build.gd::_physics_process::hot_gdscript	13
-game/fc_module_build.gd::_server_frame::hot_gdscript	27
 game/fc_nameplate_view.gd::_render_native::hot_gdscript	3
 game/fc_net_bridge.gd::drawn_tick::hot_gdscript	4
 game/fc_net_pull_batch.gd::native::hot_gdscript	7
@@ -394,7 +384,6 @@ game/fc_player.gd::set_camera_motion_scales::hot_gdscript	4
 game/fc_player.gd::set_field_of_view::hot_gdscript	5
 game/fc_player.gd::spread_degrees::hot_gdscript	11
 game/fc_player.gd::wall_roll::hot_gdscript	1
-game/fc_player_ammo.gd::needs_ammo::hot_gdscript	8
 game/fc_player_ammo.gd::refill_ammo::hot_gdscript	6
 game/fc_player_body.gd::_apply_near_hide::hot_gdscript	7
 game/fc_player_body.gd::_hold_for_respawn::hot_gdscript	7
@@ -454,9 +443,6 @@ game/fc_player_idle.gd::_idle_row::hot_gdscript	7
 game/fc_player_idle.gd::_idle_still::hot_gdscript	11
 game/fc_player_net.gd::_net_interpolated::hot_gdscript	3
 game/fc_player_net.gd::_net_predicts::hot_gdscript	1
-game/fc_player_net.gd::_pulls_now::hot_gdscript	1
-game/fc_player_net.gd::_server_owned::hot_gdscript	1
-game/fc_player_net.gd::batch_wants::hot_gdscript	2
 game/fc_player_net.gd::forget_rollbacks::hot_gdscript	1
 game/fc_player_net.gd::is_replay::hot_gdscript	4
 game/fc_player_net.gd::shot_tick_of::hot_gdscript	5
@@ -473,7 +459,6 @@ game/fc_player_row.gd::push_team::hot_gdscript	2
 game/fc_player_row.gd::push_vitals::hot_gdscript	4
 game/fc_player_row.gd::push_weapon::hot_gdscript	7
 game/fc_player_row.gd::release::hot_gdscript	26
-game/fc_player_row.gd::step_regen::hot_gdscript	6
 game/fc_player_row_vars.gd::_row_drop::hot_gdscript	1
 game/fc_player_sim.gd::fit_hitboxes_to_stance::hot_gdscript	2
 game/fc_player_sim.gd::shot_fx_trace::hot_gdscript	7
@@ -517,10 +502,6 @@ game/fc_player_tunables.gd::crouch_zone_ratio::hot_gdscript	1
 game/fc_player_tunables.gd::eye_height_m::hot_gdscript	1
 game/fc_player_tunables.gd::radius_m::hot_gdscript	1
 game/fc_player_tunables.gd::stand_height_m::hot_gdscript	1
-game/fc_player_zones.gd::_size::hot_gdscript	4
-game/fc_player_zones.gd::append::hot_gdscript	1
-game/fc_player_zones.gd::near_box::hot_gdscript	9
-game/fc_player_zones.gd::near_rows::hot_gdscript	7
 game/fc_presentation_vars_and_frame.gd::_blast_sound::hot_gdscript	1
 game/fc_presentation_vars_and_frame.gd::_remote_shot::hot_gdscript	11
 game/fc_presentation_vars_and_frame.gd::_share_shots_with::hot_gdscript	3
@@ -666,4 +647,3 @@ game/fc_weapon_drop_wiring.gd::pick_depth::hot_gdscript	1
 game/fc_weapon_drop_wiring.gd::prewarm_step::hot_gdscript	7
 game/fc_weapon_spawns.gd::_copy_rules::hot_gdscript	5
 game/fc_weapon_spawns.gd::_fill::hot_gdscript	17
-game/fc_weapon_spawns.gd::_physics_process::hot_gdscript	2

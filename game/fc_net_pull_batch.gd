@@ -25,7 +25,7 @@ static func native() -> Object:
 	return _native
 
 
-## Pulls every net in [param nets] whose [code]batch_wants(tick)[/code] says so and marks [param tick] pulled: gs-sim all it
+## Pulls every net in [param nets] that somebody reads this tick (gs-sim's `fc_tick/asks.rs`) and marks [param tick] pulled: gs-sim all it
 ## can in one call, the others by their own script. Returns how many were pulled.
 # native-twin: GSSimFcTickNet.pull_all
 static func pull_all(nets: Array, tick: int) -> int:  # perf-lint: allow untyped_array callers pass plain and typed net lists (parity suite + bridge)

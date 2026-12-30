@@ -415,16 +415,6 @@ func set_next(id: StringName) -> bool:
 	return session.rotation.set_next(id)
 
 
-## Advances the map clock. Once per tick, from whatever drives the game.
-##
-## [b]Not a wall clock, deliberately[/b], and gs-map says why: a server that stalls
-## should not lose that time off its map, and a test must be able to run an hour of a
-## map in a millisecond.
-func advance(delta: float) -> void:
-	if session != null:
-		session.advance(delta)
-
-
 func rock_the_vote(player_id: StringName, player_count: int) -> bool:
 	return session.rock_the_vote(player_id, player_count) if session != null else false
 

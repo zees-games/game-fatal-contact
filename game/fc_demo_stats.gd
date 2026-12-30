@@ -128,6 +128,7 @@ func whole_turns() -> int:
 	return WHOLE_READ if is_on() else WHOLE_NONE
 
 
+# hot-script: hook gs-sim calls it only while a demo is recorded
 func begin_tick() -> void:
 	if is_on():
 		_sync_map()

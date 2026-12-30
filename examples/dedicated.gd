@@ -247,7 +247,6 @@ func _test_freed_game_tick() -> void:
 	_game = null
 	# `free()` (not queued) leaves module.game a dangling reference: only the validity guard protects the tick.
 	module._physics_process(1.0 / 64.0)
-	module._server_frame(1.0 / 64.0)
 	_check(true, "a tick on a freed game returns without a script error")
 	_end()
 

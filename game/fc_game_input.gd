@@ -22,13 +22,9 @@ static var keys_ran := 0
 ## Whether combat is held: the round is waiting to go live with everyone held still (a countdown only exists when its length is above zero), or it is
 ## over. After a win the scoreboard, the final killcam and the map vote run on the clock, and bots that kept fighting killed the player under the vote
 ## panel (fc-video-1214-gameplay): the match-end and intermission states always hold every living body still, unarmed and unhurtable.
+# native-twin: GSSimFcTickGame.round_frozen
 func round_frozen() -> bool:
-	if match_node == null:
-		return false
-	var state := match_node.state
-	if state == GSMatch.State.MATCH_END or state == GSMatch.State.INTERMISSION:
-		return true
-	return state == GSMatch.State.COUNTDOWN and match_node.rules != null and match_node.rules.freeze_during_countdown
+	return _tick_walks != null and _tick_walks.round_frozen(self)
 
 ## What a round sets on somebody it holds: the trigger alone, so the hands still switch weapons (gs-sim 306 with
 ## gs-weapon's `holds_fire`; an older pair can only disable the whole arsenal).
@@ -51,6 +47,7 @@ func _release_from_round(id: int, player: FcPlayer) -> void:
 
 ## Holds every living player still, unarmed and unhurtable while [method round_frozen], and
 ## lets exactly those go afterwards; an admin's own freeze or god mode is left alone.
+# native-twin: GSSimFcTickGame.sync_round_freeze
 func _sync_round_freeze() -> void:
 	if _tick_walks != null:
 		_tick_walks.sync_round_freeze(self)

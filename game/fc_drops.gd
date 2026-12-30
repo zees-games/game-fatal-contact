@@ -270,22 +270,6 @@ func _on_floor(at: Vector3) -> Vector3:
 	return at if hit.is_empty() else Vector3(at.x, (hit["position"] as Vector3).y, at.z)
 
 
-## Whether [method tick] has anything to do: with no live drop and no pack it returns before reading its players,
-## so the game need not build them.
-func has_work() -> bool:
-	return is_authority and field != null and not (_live.is_empty() and _packs.is_empty())
-
-
-## The living players of [param state] (GSSimPlayerState) that may have a pickup in reach, in id order as the game's own
-## walk; null when the field or the library cannot say, and the game hands over everybody.
-func takers_in(state: Object, tick: int) -> Variant:
-	if not field.has_method(&"names_takers") or not field.call(&"names_takers"):  # perf-lint: allow dynamic_call one per tick, the pinned gs-loadout may lack it
-		return null
-	var named: PackedInt64Array = field.call(&"takers_in", state, tick)  # perf-lint: allow dynamic_call same
-	named.sort()
-	return named
-
-
 ## Pushes every live drop's "expires" again, for a caller that rewrote them (a tick-rate change).
 func resync_expiry() -> void:
 	if _deadlines == null:
@@ -327,6 +311,7 @@ func _ready() -> void:
 	set_process(false)
 
 
+# native-twin: GSSimFcDrops.frame
 func _process(delta: float) -> void:
 	if _native() != null:
 		_tick_native.frame(self, delta)

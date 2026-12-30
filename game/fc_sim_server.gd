@@ -336,7 +336,7 @@ func _watch_slow_ticks(module: FcModule) -> void:
 func _print_kept_window(rate: int) -> void:
 	if _module != null:
 		print("SIM_HOST_NATIVE %s" % FcNativePhases.status_line(_module.console))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)  # perf-lint: allow string_build (once per report window, not per tick)
-		print("%s | frame gap max %.1f ms" % [tick_line(_module.tick_costs, rate), _frame.window()[0] / 1000.0])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)  # perf-lint: allow string_build (once per report window, not per tick)
+		print("%s | frame gap max %.1f ms" % [tick_line(_module._native.costs(), rate), _frame.window()[0] / 1000.0])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)  # perf-lint: allow string_build (once per report window, not per tick)
 		print(_pacer.window_line(rate))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)  # perf-lint: allow string_build (once per report window, not per tick)
 
 
@@ -365,7 +365,7 @@ func _report(net: GSNetManager) -> void:
 				(int(now[&"server_send_usec"]) - int(last[&"server_send_usec"])) / 1000.0 / ticks])
 		var rate := Engine.physics_ticks_per_second
 		var period := 1000000 / maxi(rate, 1)
-		var costs: PackedInt32Array = _module.tick_costs if _module != null else PackedInt32Array()
+		var costs: PackedInt32Array = _module._native.costs() if _module != null else PackedInt32Array()
 		var over := 0
 		var tick_max := 0
 		for c in costs:
@@ -386,7 +386,7 @@ func _report(net: GSNetManager) -> void:
 			if _quiet_keep and not boot and _module != null:
 				_print_kept_window(rate)
 			if _module != null:
-				_module.tick_costs.clear()
+				_module._native.clear_costs()
 			# window_line resets the pacer in a bench; a player's game must too, or its gap list grows all match.
 			_pacer.reset_window()
 			_frame.reset_window()
@@ -394,11 +394,11 @@ func _report(net: GSNetManager) -> void:
 			t0 = Time.get_ticks_usec()
 			continue
 		if _module != null and _tick_raw:
-			print("SIM_HOST_TICK_US%s %s" % [" boot" if boot else "", ",".join(PackedStringArray(Array(_module.tick_costs)))])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
+			print("SIM_HOST_TICK_US%s %s" % [" boot" if boot else "", ",".join(PackedStringArray(Array(_module._native.costs())))])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 		if _module != null:
 			print("SIM_HOST_NATIVE %s" % FcNativePhases.status_line(_module.console))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
-			print("%s | frame gap max %.1f ms%s" % [tick_line(_module.tick_costs, Engine.physics_ticks_per_second), ran[0] / 1000.0, " | boot warm" if boot else ""])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
-			_module.tick_costs.clear()
+			print("%s | frame gap max %.1f ms%s" % [tick_line(_module._native.costs(), Engine.physics_ticks_per_second), ran[0] / 1000.0, " | boot warm" if boot else ""])  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
+			_module._native.clear_costs()
 		_frame.reset_window()
 		print(_pacer.window_line(rate))  # check-logging: allow print (the SIM_HOST lines are the bench output perf_bench and soak read)
 		# server_tick's own sections (a gs-net without them reports 0): input before sim, the

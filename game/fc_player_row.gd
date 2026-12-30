@@ -49,7 +49,7 @@ var hands_rev: int = 0
 ## [member hands_rev] and the tick of the weapon's last idle tick gs-sim took (`GSSimRosterLeave` writes both).
 var _idle_rev: int = -1
 var _idle_tick: int = -1
-## Whether gs-sim holds this player's regeneration rules and [method step_regen] may stand in for [method GSHealth.tick].
+## Whether gs-sim holds this player's regeneration rules and steps it in place of [method GSHealth.tick].
 var owns_regen := false
 ## The first tick a step is due on as the row stands; asked again after every write to it.
 var regen_at: int = 0
@@ -197,17 +197,6 @@ func push_regen() -> void:
 	if owns_regen:
 		var _w: bool = _table.write_regen(slot, _health.regen_per_second, _health.call(&"regen_delay_ticks"), _health.regen_ceiling)  # perf-lint: allow dynamic_call on a rule change; an older gs-combat has no regen_delay_ticks
 		push_vitals()
-
-
-## [method GSHealth.tick] for a tick at or past [member regen_at]: gs-sim steps the row and the node takes its health.
-func step_regen(tick: int, delta: float) -> void:
-	FcNativeVitals.steps += 1
-	var health: float = _table.step_regen(slot, tick, delta)
-	if health > _health.health:
-		# Its healed signal pushes the vitals, which asks for the next due tick.
-		_health.call(&"regen_to", health)  # perf-lint: allow dynamic_call only while a player regenerates; an older gs-combat has no regen_to
-	else:
-		regen_at = _table.regen_at(slot)
 
 
 func push_weapon() -> void:

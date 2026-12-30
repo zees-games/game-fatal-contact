@@ -11,7 +11,7 @@ var game: Object = null
 var _on_point: Dictionary = {}
 var _drop_point: Dictionary = {}
 ## The waits of the points whose weapon was taken (gs-sim's deadlines), by a key per point.
-## Null when gs-sim is missing or older than `advance`: weapons are laid out but a taken one does not come back.
+## Null when gs-sim is missing or older than `tell`: weapons are laid out but a taken one does not come back.
 var _due: Object = null
 ## Its key -> point id, and back.
 var _due_ids: Array[String] = []
@@ -22,10 +22,10 @@ var _wired: GSWeaponDrops = null
 
 
 func _ready() -> void:
-	if ClassDB.class_has_method(&"GSSimDeadlines", &"advance"):
+	if ClassDB.class_has_method(&"GSSimDeadlines", &"tell"):
 		_due = ClassDB.instantiate(&"GSSimDeadlines")
 	else:
-		FcNativePhases.warn_off("map weapon respawns", "GSSimDeadlines.advance")
+		FcNativePhases.warn_off("map weapon respawns", "GSSimDeadlines.tell")
 	set_physics_process(_due != null and not _points.is_empty())
 
 
@@ -101,6 +101,6 @@ func _on_removed(drop_id: int, _taker: int) -> void:
 
 
 ## The points due this tick come back, in the order they emptied.
+# native-twin: GSSimDeadlines.tell
 func _physics_process(delta: float) -> void:
-	for key: int in _due.advance(delta):  # perf-lint: allow dynamic_call one call a tick; a library class is not a type here
-		_fill(_due_ids[key])
+	_due.tell(delta, _fill, _due_ids)

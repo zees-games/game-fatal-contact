@@ -3,6 +3,7 @@ extends Node
 const FcGame := preload("fc_game.gd")
 const FcMapDirector := preload("fc_map_director.gd")
 const FcVoteSource := preload("fc_vote_source.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 
 ## The players decide what plays next.
 ##
@@ -133,7 +134,7 @@ const COMMAND_NAMES := {"vote": "vote"}
 ## The match whose score and rounds the vote is told about. Replaced on every map change,
 ## because a map change builds a new match; see [method _bind_match].
 var _match: GSMatch = null
-
+var _native: Object = FcSideLoops.make_native(&"GSSimFcVote", &"advance")
 
 
 ## Builds the director over the game's maps and modes.
@@ -360,22 +361,11 @@ func note_changed() -> void:
 	_bind_match()
 
 
-## Advances the vote clock, and reports the leading score. Once per tick, from whatever
-## drives the game.
+## Advances the vote clock and reports the leading score, once a tick (the module, in gs-sim). It follows a new match every
+## tick: a mode change builds one without `maps.map_changed`.
+# native-twin: GSSimFcVote.advance
 func advance(delta: float) -> void:
-	if director == null:
-		return
-
-	# Every tick, because a mode change builds a new match without `maps.map_changed` —
-	# `fc_mode` calls `game.change_map` directly — and a vote left holding the freed one
-	# reports no score and hears no round end, so "apply at the end of the round" becomes
-	# "when the clock runs out". One comparison when nothing changed.
-	_bind_match()
-	director.advance(delta)
-	_report_score()
-
-	if feed != null:
-		feed.poll()
+	_native.advance(self, delta)
 
 
 ## Tells the clock a round ended, for a round-limited vote.
@@ -388,40 +378,14 @@ func note_round_end() -> bool:
 	return director.note_round_end() if director != null else false
 
 
-## The leading score in the match in progress: the best player's frags, or the leading
-## team's total in a team mode — whatever gs-match's own score limit is measured on.
+## The leading score in the match in progress: the best player's frags, or the leading team's total in a team mode.
 ##
 ## [b]Per match, and a match here is a round.[/b] gs-match zeroes the scoreboard at the
 ## start of every round, so a vote `score_limit` is a frag limit on one match, the way the
 ## community choosers read the frag limit — not a total across the map.
+# native-twin: GSSimFcVote.leading_score
 func leading_score() -> int:
-	if _match == null or not is_instance_valid(_match) or _match.scoreboard == null:
-		return 0
-
-	if _match.rules != null and _match.rules.team_based:
-		var best := 0
-
-		for value: Variant in _match.scoreboard.team_scores().values():
-			best = maxi(best, int(value))
-
-		return best
-
-	return _match.scoreboard.best_score()
-
-
-## Polled rather than connected: a score moves on a kill, an assist, an objective and a
-## team award, from four places in gs-match, and one integer compared once a tick is
-## cheaper than four connections that have to be remade on every map change.
-func _report_score() -> void:
-	var top := leading_score()
-
-	# Against the clock's own memory rather than a copy here: the clock zeroes it on every
-	# restart — a new map, an extend, a ballot that kept the map — and a cached copy would
-	# then hold back a score that had not moved but that the clock had forgotten.
-	if top == director.clock.top_score:
-		return
-
-	director.note_score(top)
+	return _native.leading_score(self)
 
 
 ## Follows the game onto its current match. A map change builds a new one and frees the

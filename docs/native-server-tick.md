@@ -12,7 +12,7 @@ The FC server tick runs in six phases. Each phase has a gs-sim (Rust) path and a
 
 The score wire (`GSSimFcBridge`) has no switch: the scoreboard's records write to gs-sim's `GSSimScoreTable`, which answers the round's score limit and head counts and builds the SCORE and TEAM messages, only when a counter moved.
 
-`game/fc_player_zones.gd`: `GSSimPlayerZones` names the living players whose hull is near the jail's button; the script tests each one named and does the press. A map's hurt volumes and resupply lockers are `GSSimMapPulses` whole (`game/fc_map_pulses.gd`): it says who is in which volume and whose pulse is due, and the script deals the damage or the supplies. The kill view asks `GSSimKillViewBatch.due` whose turn it is the same way, under `sv_killview_native`.
+`GSSimFcTickGame.sweep_jail` finds the living players whose hull is near the jail's button and does the press. A map's hurt volumes and resupply lockers are `GSSimMapPulses` whole (`game/fc_map_pulses.gd`): it says who is in which volume and whose pulse is due, and the script deals the damage or the supplies. The kill view asks `GSSimKillViewBatch.due` whose turn it is the same way, under `sv_killview_native`.
 
 `game/fc_objective_feed.gd`: gs-objective's tick runs in `GSSimObjectives`, and `GSSimWorld.begin_objectives` reads the living off the player table and the motor rows. Modes that count people in areas (king of the hill, control points) do that; capture the flag has `GSSimWorld.step_flags` run every tick in which no flag is taken, dropped, returned or scored, in one call, and any other tick is the script's. A dropped flag in the air is flown by `GSSimFlagFlight`.
 

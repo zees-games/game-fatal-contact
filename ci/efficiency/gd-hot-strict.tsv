@@ -1,7 +1,5 @@
 # gd-native-strict
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
-game/fc_app_wiring.gd::_player_ids::unported_gdscript	3
-game/fc_app_wiring.gd::humans::unported_gdscript	5
 game/fc_app_wiring.gd::player_key::unported_gdscript	7
 game/fc_app_wiring.gd::player_left::unported_gdscript	5
 game/fc_attach.gd::held_code::unported_gdscript	6
@@ -82,7 +80,6 @@ game/fc_event_layouts.gd::hit::unported_gdscript	4
 game/fc_event_layouts.gd::npc::unported_gdscript	4
 game/fc_event_layouts.gd::taken::unported_gdscript	1
 game/fc_events.gd::kind_name::unported_gdscript	2
-game/fc_events.gd::write_leave::unported_gdscript	3
 game/fc_events.gd::write_prop_act::unported_gdscript	5
 game/fc_flag_carry.gd::carried::unported_gdscript	4
 game/fc_flashlight.gd::hold_ticks::unported_gdscript	1
@@ -200,8 +197,6 @@ game/fc_mode.gd::siege::unported_gdscript	23
 game/fc_mode.gd::team_deathmatch::unported_gdscript	21
 game/fc_mode.gd::teams::unported_gdscript	11
 game/fc_modes.gd::all::unported_gdscript	9
-game/fc_module_cvars.gd::_log_shot_rewinds::unported_gdscript	11
-game/fc_module_cvars.gd::_refresh_aoi::unported_gdscript	3
 game/fc_name_tag_rules.gd::bar_tone::unported_gdscript	1
 game/fc_name_tag_rules.gd::enemy_colour_named::unported_gdscript	1
 game/fc_name_tag_rules.gd::screen_max::unported_gdscript	1
@@ -211,15 +206,12 @@ game/fc_native_tick.gd::state_holds::unported_gdscript	1
 game/fc_natives_stamp.gd::platform::unported_gdscript	9
 game/fc_natives_stamp.gd::tag::unported_gdscript	14
 game/fc_net_bridge.gd::add_bot::unported_gdscript	25
-game/fc_net_bridge.gd::announce_match_state::unported_gdscript	1
 game/fc_net_bridge.gd::behaviour_for::unported_gdscript	1
-game/fc_net_bridge.gd::snapshot_due::unported_gdscript	5
 game/fc_net_bridge_events.gd::_event_to::unported_gdscript	2
 game/fc_net_bridge_events.gd::encode_event::unported_gdscript	8
 game/fc_net_bridge_events.gd::send_event::unported_gdscript	11
 game/fc_net_bridge_link.gd::_send_held::unported_gdscript	7
 game/fc_net_bridge_link.gd::link_rtt_ms::unported_gdscript	1
-game/fc_net_bridge_link.gd::remove_bot::unported_gdscript	14
 game/fc_net_bridge_link.gd::send_request::unported_gdscript	7
 game/fc_net_vehicles.gd::mirrored::unported_gdscript	4
 game/fc_newer_api.gd::call_static::unported_gdscript	5

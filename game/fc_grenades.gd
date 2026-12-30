@@ -5,7 +5,7 @@ extends RefCounted
 
 const FcPlayer := preload("fc_player.gd")
 const FcBots := preload("fc_bots.gd")
-const FcPlayerZones := preload("fc_player_zones.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 const FcGrenadeCook := preload("fc_grenade_cook.gd")
 
 const CHANNEL := "arena.grenades"
@@ -32,7 +32,7 @@ var zones: GSUtilityZones = null
 ## Where the grenade being resolved went off and how far it reaches: which monsters [method _victims] offers.
 var _reach_at := Vector3.ZERO
 var _reach := 0.0
-var _zones := FcPlayerZones.new()
+var _native: Object = FcSideLoops.make_native(&"GSSimFcNear", &"victims")
 
 
 ## Whether this build of fc_weapons can do it; the glue stays off below that.
@@ -140,45 +140,11 @@ func _monster_for(entity: int) -> GSNpcInstance:
 	return null
 
 
-## The players who may stand in a burning fire or in the last blast's reach, lowest id first: the rows gs-sim names, or everybody
-## on a tick whose rows are not filled (a roster change). A superset: gs-weapon measures each one.
-func _near_ids() -> PackedInt64Array:
-	var table: Object = game.state_table()
-	if table == null:
-		return PackedInt64Array(game.player_ids())  # perf-lint: allow alloc only on a tick of a roster change
-	var rows := PackedFloat32Array()  # perf-lint: allow alloc once a blast and twice a second for a fire
-	if _reach > 0.0:
-		_append_reach(rows, _reach_at, _reach)
-	for fire: Dictionary in zones._fires:
-		_append_reach(rows, fire["position"], maxf(float(fire["radius"]), GSUtilityZones.FIRE_HEIGHT))
-	var sorted := _zones.near_rows(rows, table)
-	sorted.sort()
-	return sorted
-
-
-static func _append_reach(rows: PackedFloat32Array, at: Vector3, reach: float) -> void:
-	var half := Vector3.ONE * (reach + 0.5)
-	FcPlayerZones.append(rows, AABB(at - half, half * 2.0))
-
-
+## The players who may stand in a burning fire or in the last blast's reach, then the monsters in that reach. A superset:
+## gs-weapon measures each one.
+# native-twin: GSSimFcNear.victims
 func _victims() -> Array:
-	var out: Array = []
-	for id: int in _near_ids():
-		var p: FcPlayer = game.player_for(id)
-		if p != null and p.is_alive():
-			out.append(GSUtilityZones.victim(id, p.controller.state.position, p.muzzle_position(), p.aim_direction()))
-
-	if GSAddonApi.build_level("gs_npc") >= NPC_LEVEL and game.horde != null and game.horde.spawner != null and _reach > 0.0:
-		for npc in game.horde.spawner.npcs_near(_reach_at, _reach):
-			var entity: int = game.horde.entity_id_for(npc)
-			if entity == 0 or not npc.is_alive():
-				continue
-
-			var feet: Vector3 = npc.position()
-			var forward := -(npc.node as Node3D).global_transform.basis.z if npc.node is Node3D else Vector3.FORWARD
-			out.append(GSUtilityZones.victim(entity, feet, feet + Vector3(0.0, npc.def.eye_height, 0.0), forward))
-
-	return out
+	return _native.victims(self)
 
 
 ## World geometry only: a flash is stopped by a wall, not by someone standing in the way.

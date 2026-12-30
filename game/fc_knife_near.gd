@@ -1,14 +1,11 @@
 extends RefCounted
 
 ## The players near a thrown knife lying still, for gs-weapon's knives ([code]near_ids[/code]): gs-sim names them off the rows the
-## motor keeps (`fc_player_zones.gd`). A superset: the knives test the reach of each player named.
+## motor keeps. A superset: the knives test the reach of each player named.
 
-const FcPlayerZones := preload("fc_player_zones.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 
-## Metres added to the reach; the knives take a player as 1.8 m tall whatever the avatar's hull is.
-const SPARE := 2.0
-
-var _zones := FcPlayerZones.new()
+var _native: Object = FcSideLoops.make_native(&"GSSimFcNear", &"near_knives")
 ## Returns the resident player table, or null.
 var _table: Callable
 
@@ -18,11 +15,6 @@ func _init(table: Callable) -> void:
 
 
 ## The living players who may be within [param reach] of one of [param knives], lowest id first.
+# native-twin: GSSimFcNear.near_knives
 func ids(knives: PackedVector3Array, reach: float) -> PackedInt64Array:
-	var half := Vector3.ONE * (reach + SPARE)
-	var rows := PackedFloat32Array()  # perf-lint: allow alloc once a tick while a knife lies about
-	for at in knives:
-		FcPlayerZones.append(rows, AABB(at - half, half * 2.0))
-	var sorted := _zones.near_rows(rows, _table.call())
-	sorted.sort()
-	return sorted
+	return _native.near_knives(_table.call(), knives, reach)

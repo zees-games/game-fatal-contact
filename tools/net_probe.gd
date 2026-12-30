@@ -274,7 +274,7 @@ func _wait_alive() -> void:
 	print("client sees %d players, match state %d; server match state %d" % [seen, live_state, int(_game.match_node.state)])
 	_net.stats.roll()
 	_cnet.stats.roll()
-	_module.call("_refresh_aoi")
+	_module.get("_native").refresh_rings(_module)
 
 
 func _install_fakes() -> void:

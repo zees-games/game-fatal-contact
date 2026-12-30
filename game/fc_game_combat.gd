@@ -3,12 +3,9 @@ extends "fc_game_unlag.gd"
 
 ## The deathmatch itself: a match, a combat manager, a map, and some players.
 
-const FcPlayerZones := preload("fc_player_zones.gd")
 const FcKnifeNear := preload("fc_knife_near.gd")
 
 
-## Who is near the jail's button ([method FcPlayerZones.near_box]).
-var _jail_zone := FcPlayerZones.new()
 
 ## The snapshot rate at [param rate] ticks a second: the rate nearest [param target] (default [constant NET_SNAPSHOT_RATE], or `sv_snapshot_rate` on a
 ## server) that is an EXACT divisor of the tick rate, so a snapshot lands on every n-th tick (64 and 128 give 32, 60 gives 30, 66 gives 33, 33 gives

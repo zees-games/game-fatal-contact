@@ -184,18 +184,6 @@ func _net_simulate(tick: int, delta: float) -> void:
 		_work.simulate(self, tick, delta)
 
 
-## Whether this tick's pull is read by anybody (see [member skip_idle_pull]).
-func _pulls_now() -> bool:
-	return not (skip_idle_pull and bridge != null and _server_owned() and not bridge.snapshot_due())
-
-
-## Whether [code]FcNetPullBatch.pull_all[/code] should pull this player for [param tick]: the server's copy, not yet pulled, read
-## by somebody ([param due]: the bridge's [code]snapshot_due[/code], asked once for all).
-func batch_wants(tick: int, due: bool) -> bool:
-	return player != null and _batched_tick != tick and identity != null and identity.is_authoritative \
-			and (due or not (skip_idle_pull and _server_owned()))
-
-
 ## One predicted tick, which may be a replay.
 ##
 ## [b]A replay is marked, and it never was.[/b] gs-net's predictor reconciles by calling
@@ -259,11 +247,6 @@ func pull() -> void:
 	_batched_tick = -1
 	if player != null:
 		var _done: bool = FcNetPullOwn.native.run(self, FcWeaponRoles.wire_ids(), hold_subquantum, GSFpsNetSync.timer_scale)
-
-
-## Whether this player belongs to the server itself (a bot): there is no client to send owner-only state to.
-func _server_owned() -> bool:
-	return identity != null and identity.is_authoritative and identity.owner_peer_id == 0
 
 
 ## The last snapshot applied left this player dead, so the next that leaves it alive is a respawn. gs-sim writes it.

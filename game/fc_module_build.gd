@@ -5,6 +5,7 @@ const FcPaths := preload("fc_paths.gd")
 
 const FcEmotePlace := preload("fc_emote_place.gd")
 const FcEvents := preload("fc_events.gd")
+const FcSideLoops := preload("fc_side_loops.gd")
 const GSGameRelevance := preload("res://addons/gs_game/net/gs_game_relevance.gd")
 const FcMode := preload("fc_mode.gd")
 const FcModule := preload("fc_module.gd")
@@ -32,9 +33,8 @@ var mod_commands: GSModToolCommands = null
 ## The authoritative tick. Counted here because the module is what drives it.
 var _tick: int = 0
 
-## Set by the sim host's report: each tick's [code]bridge.server_tick[/code] cost in usec, appended here until it reads and clears them.
+## Set by the sim host's report: each tick's [code]bridge.server_tick[/code] cost in usec, kept in gs-sim until it reads and clears them ([code]_native.costs()[/code]).
 var keep_tick_costs := false
-var tick_costs := PackedInt32Array()
 
 
 ## Binds gs-audio's sv_surf_* cvars with the `surf_*` profile values as their defaults, which every client follows.
@@ -466,18 +466,12 @@ func _build_vote() -> GSResult:
 	return GSResult.success(vote)
 
 
-## How often the bot count is put right, seconds. Not every tick: adding a player is a
-## spawn, a loadout and a JOIN to everybody, and nobody notices a bot arriving a second late.
-const BOT_CHECK_SEC := 1.0
-
-
 var _bot_quota: GSBotQuota = null
 var _bot_roster := GSBotRoster.new()
-var _since_bot_check := 0.0
 var _last_short := -1
 
 
-## Adds or removes bots until there are as many as the quota wants for the people here. Newest out first, so a person joining takes the place of the bot that came last and the longest-standing bots keep their scores.
+## Once a second, so a bot may arrive a second late (GSSimFcServerModule). Adds or removes bots until there are as many as the quota wants for the people here. Newest out first, so a person joining takes the place of the bot that came last and the longest-standing bots keep their scores.
 ## A bot an admin's map change or a mode change took out is simply counted again.
 func _keep_bots() -> void:
 	if _bot_quota == null or bridge == null or not is_instance_valid(game):
@@ -500,84 +494,29 @@ func _keep_bots() -> void:
 	_last_short = kept.size() if kept.size() < wanted else -1
 
 
-## One authoritative tick.
-func _physics_process(delta: float) -> void:
-	# A freed game (scene torn down before the module unloads) is not null: `!= null` passes on it.
-	if not loaded or bridge == null or not is_instance_valid(game):
-		return
+## The module's tick (gs-sim). It asks [member _tick], [member slow_tick_report] and [member keep_tick_costs], and calls [method _keep_bots] once a second.
+var _native: Object = FcSideLoops.make_native(&"GSSimFcServerModule", &"tick")
 
-	_tick += 1
-	# The slow-tick dump (the sim host's `--sim_slow_tick`): this whole call, the once-a-second work too, is one tick's record.
-	if FcFrameProbe.slow_tick_usec <= 0:
-		_server_frame(delta)
-		return
-	FcFrameProbe.tick_begin()
-	var objects := Performance.get_monitor(Performance.OBJECT_COUNT)
-	var t_frame := Time.get_ticks_usec()
-	_server_frame(delta)
-	var spent := Time.get_ticks_usec() - t_frame
-	if spent >= FcFrameProbe.slow_tick_usec and slow_tick_report.is_valid():
-		slow_tick_report.call(_tick, spent, int(Performance.get_monitor(Performance.OBJECT_COUNT) - objects))
+
+## One authoritative tick.
+# native-twin: GSSimFcServerModule.tick
+func _physics_process(delta: float) -> void:
+	_native.tick(self, delta)
 
 
 ## Where a tick over [member FcFrameProbe.slow_tick_usec] is told (the sim host's dump): tick, usec, objects made.
 var slow_tick_report := Callable()
 
 
-## The tick and what rides on it: the timed server tick, the once-a-second bot count and interest areas, the map and vote clocks.
-func _server_frame(delta: float) -> void:
-	if loading != null:
-		loading.poll_loading()
-	if keep_tick_costs:
-		var t_tick := Time.get_ticks_usec()
-		bridge.server_tick(_tick)
-		var _n := tick_costs.push_back(Time.get_ticks_usec() - t_tick)
-	else:
-		bridge.server_tick(_tick)
-
-	_since_bot_check += delta
-	if _since_bot_check >= BOT_CHECK_SEC:
-		_since_bot_check = 0.0
-		var t_slow := Time.get_ticks_usec()
-		_keep_bots()
-		FcFrameProbe.add(&"srv_keep_bots", t_slow)
-		t_slow = Time.get_ticks_usec()
-		_refresh_aoi()
-		FcFrameProbe.add(&"srv_aoi", t_slow)
-	_log_shot_rewinds(delta)
-	# The map clock and the vote clock, from the SIMULATED tick rather than from the frame: a server that stalls should not lose that time off its map, and a test must be able to run an hour of a map in a millisecond.
-	# [b]One clock, and it is the vote's when there is a vote.[/b] The map director's `GSMapTimeLimit` and the vote's `GSVoteClock` both ran here from boot and the first to expire won: the director's reached `_on_map_over`
-	# and opened a SECOND ballot over a winner already chosen. The map director's clock is the fallback for a server whose vote did not load, the only server that advances it.
-	if maps != null and vote == null:
-		maps.advance(delta)
-
-	if vote != null:
-		vote.advance(delta)
-
-	# The clock, once a second rather than once a state change. `match_state_changed` covers the transitions and nothing covers the time passing INSIDE one,
-	# so a client told the state at signon showed a frozen clock for the whole round (this family's most repeated shape: produced on the server and never sent).
-	# Once a second because it is displayed to whole seconds; at the tick rate it would be 64 reliable messages a second per client.
-	if not is_instance_valid(game):
-		return
-	if _tick % maxi(game.tick_rate, 1) == 0:
-		bridge.announce_match_state()
-
-	_follow_npc_lod(game.horde.spawner if is_instance_valid(game) and game.horde != null else null, delta)
-
-
 ## The NPC level of detail and sense workers follow the `npc_lod*` cvars (gs-game's GSGameNpcLod; all off by default). This module is a GSModule, so it holds the attachment itself.
 var _npc_lod: GSGameNpcLod = null
 
 
-func _follow_npc_lod(spawner: Object, delta: float) -> void:
-	if spawner == null or console == null:
-		return
-	if _npc_lod == null or _npc_lod.spawner != spawner:
-		if _npc_lod != null:
-			_npc_lod.release()
-		_npc_lod = GSGameNpcLod.attach(self, console, spawner, server.config if server != null else null)
+## A horde with a new spawner: its level of detail is attached to that one.
+func _attach_npc_lod(spawner: Object) -> void:
 	if _npc_lod != null:
-		_npc_lod.follow(delta)
+		_npc_lod.release()
+	_npc_lod = GSGameNpcLod.attach(self, console, spawner, server.config if server != null else null)
 
 
 ## So `changegame`, a vote and the server browser have something to name. Ships inside the build, so `client_scene` stays empty and the signon takes the "you already have it" path
