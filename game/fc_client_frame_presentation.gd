@@ -143,25 +143,6 @@ func _sync_tag_look() -> void:
 	TagRules.server_through_walls = game.rule("teammate_walls") != 0.0
 
 
-## Tells the name tags and health bars what this player picked, what the server allows and who is looking.
-## The settings, the server's rules and the team colours change seldom: they are re-read every [code]TAG_SYNC_FRAMES[/code]
-## frames (about 40 string lookups and an array walk each), while who is looking is read every frame.
-const TAG_SYNC_FRAMES := 15
-var _tag_sync_frame := -TAG_SYNC_FRAMES
-
-
-func sync_name_tags(world_mask: int) -> void:
-	var frame := Engine.get_process_frames()
-	if frame - _tag_sync_frame >= TAG_SYNC_FRAMES or frame < _tag_sync_frame:
-		_tag_sync_frame = frame
-		_sync_tag_settings()
-	TagRules.viewer_id = player.player_id if player != null else -1
-	var shown := game.displayed_mode()
-	var sided := shown != null and shown.is_team_mode() and not game.teams().is_empty()
-	TagRules.viewer_team = game.team_of(TagRules.viewer_id) if sided and player != null else -1
-	TagRules.occluder_mask = world_mask
-
-
 ## Seconds between two sweeps that keep a crowd's tags off each other (gs-ui's [code]GSTagDeclutter[/code]); the tags ease between them.
 ## On a [Timer], so a frame without a sweep runs no script for it.
 const TAG_SWEEP_SEC := 0.1

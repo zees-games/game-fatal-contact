@@ -77,7 +77,6 @@ game/fc_client_frame_presentation.gd::_watch_draw::hot_gdscript	5
 game/fc_client_frame_presentation.gd::_watching_other::hot_gdscript	3
 game/fc_client_frame_presentation.gd::muzzle_from_rig::hot_gdscript	1
 game/fc_client_frame_presentation.gd::own_body_mode::hot_gdscript	5
-game/fc_client_frame_presentation.gd::sync_name_tags::hot_gdscript	9
 game/fc_client_model_warm.gd::_late_groups_pending::hot_gdscript	1
 game/fc_client_model_warm.gd::_model_reads_threaded::hot_gdscript	1
 game/fc_client_model_warm.gd::_models_end::hot_gdscript	2

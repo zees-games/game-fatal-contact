@@ -479,12 +479,6 @@ func height_above(vehicle: Object) -> float:
 	return maxf(at.y - float(hit.position.y) + hull.position.y, 0.0)
 
 
-## [param shot_fx]'s drawn shots pass the sky walls while shots do.
-func draws_pass(shot_fx: Object) -> void:
-	if _air != null:
-		_air.draws_pass(shot_fx, sky_open)
-
-
 ## Whether [param vehicle] is flying far enough out to be told to turn back. A client learns the box here.
 func leaving(vehicle: Object) -> bool:
 	if game.map == null or vehicle.node == null or not _flies(vehicle) or not _air_space().prepare(game.map.collision_root):

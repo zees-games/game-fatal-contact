@@ -62,30 +62,6 @@ func _take_roof_layout(layout: GSPhysicsLayout) -> void:
 	_port_roof.take_roof_layout(self, layout)
 
 
-var _sky_drawn := false
-var _sky_wait := 0
-
-## Tracers and sparks pass the sky walls while an aircraft is out of the box: the player's own every call, the other
-## bodies' when that changes and now and then after (a body armed since).
-# hot-script: client frame, not tick: engine property writes on the local gun's effect node with nothing to compute (no aircraft map: one null check); the other bodies at most twice a second
-func _draw_past_the_sky(own: Object) -> void:
-	var vehicles: Node = game.vehicles if game != null else null
-	if vehicles == null:
-		return
-	vehicles.draws_pass(own)  # perf-lint: allow all one array lookup while an aircraft map is up; draws_pass returns at once elsewhere
-	_sky_wait -= 1
-	var open: bool = vehicles.sky_open
-	if open == _sky_drawn and (not open or _sky_wait > 0):
-		return
-	_sky_drawn = open
-	_sky_wait = 30
-	for other: FcPlayer in game.players():
-		if other == player or not is_instance_valid(other):
-			continue
-		# A remote gun's effects are its world model's, a node of its own under the body.
-		vehicles.draws_pass(other.find_child("ShotFx", true, false))  # perf-lint: allow all at most twice a second, and only while the sky is open
-
-
 # native-twin: GSSimFcClientLoop.frame
 func _process(delta: float) -> void:
 	_loop.frame(self, delta)

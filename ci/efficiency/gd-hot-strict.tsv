@@ -25,7 +25,6 @@ game/fc_body_fingers.gd::mend::unported_gdscript	13
 game/fc_body_fingers.gd::mend_mesh::unported_gdscript	26
 game/fc_body_glow.gd::strip::unported_gdscript	5
 game/fc_bots_world_nav.gd::_has_ride_cache::unported_gdscript	1
-game/fc_client.gd::_draw_past_the_sky::unported_gdscript	14
 game/fc_client.gd::cycle_scope_zoom::unported_gdscript	4
 game/fc_client_extras.gd::set_talking::unported_gdscript	7
 game/fc_client_frame_presentation.gd::_start_tag_sweep::unported_gdscript	9
