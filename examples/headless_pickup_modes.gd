@@ -158,7 +158,7 @@ func _pickup_case(game: FcGame, mode: FcMode, case: String, taker: FcPlayer, vic
 			var got: bool = _reserve(taker, cat, dropped) > reserve_before or (not taker.arsenal.weapons_in(slot).is_empty() and taker.arsenal.weapons_in(slot)[0].magazine > mag_before)
 			_check(got, "%s ammo: one tap on the gun already carried takes its rounds" % mode.id, detail)
 		"full":
-			var shown: Dictionary = Wiring.as_tapped(info)
+			var shown: Dictionary = GSSimFcPickupPanel.tapped(info, Wiring.tap_replaces_full)
 			_check(shown.get("mode", "") == "swap" and not bool(shown.get("hold", false)), "%s full: the prompt reads a plain Replace" % mode.id, str(shown))
 			var mag_now: int = taker.arsenal.weapons_in(slot)[0].magazine if not taker.arsenal.weapons_in(slot).is_empty() else -1
 			var left: int = int(drops.get("_entries")[drop_id]["state"].get("magazine", -1)) if drops.get("_entries").has(drop_id) else -1

@@ -30,13 +30,13 @@ func _run() -> void:
 	# stays every second: the client draws it from half the samples the server rewinds through.
 	var rings := FcNetAoi.new()
 	rings.min_players = 0
-	_check(_server_net.interest != null and rings.refresh(_server_net.interest, 3), "the relevance rings go on", str(_server_net.interest))
+	_check(_server_net.interest != null and GSSimFcNetRings.refresh(rings, _server_net.interest, 3), "the relevance rings go on", str(_server_net.interest))
 	for ping in SCOPE_PINGS:
 		_section("ping %d ms, scoped, at a player, relevance rings on" % ping)
 		_rounds(weapons, ping)
 		_done()
 	rings.min_players = 9999
-	var _off := rings.refresh(_server_net.interest, 3)
+	var _off := GSSimFcNetRings.refresh(rings, _server_net.interest, 3)
 
 	_section("a server bot joins")
 	# With its weapon styles on: a style crouches the bot, and the rewind carries the crouch it was drawn with

@@ -2,10 +2,7 @@ extends RefCounted
 
 ## Relevance tiers for a big server (arena-128-scale-1 / net-aoi-1): distance rings around each player that decide how often, and whether, another player is sent, built on gs-net's own GSNetInterestDistance (no new wire format).
 ## Defaults: every snapshot out to radius (120 m), nothing past it; on imported maps the PVS (net_visibility) cuts further. Past far_distance (15 m) a player is sent every far_every-th snapshot (2); each further band (far_tiers, 2: past 30 m every fourth) is twice as far and half as often, except inside aim_cone_deg (8) of the observer's aim, where it stays every far_every-th: a scoped shot at 60 m drawn from every fourth snapshot misses the rewind tolerance (headless_hitreg_scope), one drawn from every second does not. Measured with net_probe --control at 64 (docs/perf-64-players.md): with gs-net syncing a thinned entity's acks the rings save bytes, 560 B against 635 per client per snapshot on dm_atrium and 283 against 307 on cp-orange-x3 at the old 40 m / 2 tiers, 411 B on dm_atrium at 20 m / 1 tier with FcPlayerNet.hold_subquantum (fc-dmatrium-bytes-1), 326 B at 15 m / 2 tiers with the 8 degree aim cone (fc-dmatrium-bytes-2); before that sync they cost more than they saved (801-831 B on dm_atrium). The observer's own entity and a beaconed player (always_relevant) are never culled; scoreboard, kill feed and match state are not entity snapshots.
-## Off until the room is big (min_players, 32: the tiers start at the 33rd player, with OFF_MARGIN hysteresis); a player leaving the radius is hidden on the client once their states stop (fc_net_unsent.gd). Pinned by headless_netaoi.
-
-const OFF_MARGIN := 2
-const BASE_UNSET := -1.0
+## Off until the room is big (min_players, 32: the tiers start at the 33rd player, with two players of hysteresis; gs-sim's GSSimFcNetRings.refresh does the switching); a player leaving the radius is hidden on the client once their states stop (fc_net_unsent.gd). Pinned by headless_netaoi.
 
 var min_players: int = 32
 var radius: float = 120.0
@@ -51,67 +48,6 @@ static func _with_limits(cv: Variant, low: float, high: float) -> void:
 		var _c := (cv as GSConVar).with_min(low)
 		if not is_nan(high):
 			var _d := (cv as GSConVar).with_max(high)
-
-
-## Reads the cvars (when bound) into the fields.
-func pull_cvars() -> void:
-	if _cvars.is_empty():
-		return
-	min_players = (_cvars["min_players"] as GSConVar).get_int()
-	radius = (_cvars["radius"] as GSConVar).get_float()
-	far_distance = (_cvars["far_distance"] as GSConVar).get_float()
-	far_every = (_cvars["far_every"] as GSConVar).get_int()
-	far_tiers = (_cvars["far_tiers"] as GSConVar).get_int()
-	far_coherent = (_cvars["far_coherent"] as GSConVar).get_bool()
-	aim_cone_deg = (_cvars["aim_cone_deg"] as GSConVar).get_float()
-
-
-## Whether the tiers should be on for [param players] given the current state (with hysteresis).
-func wants_on(players: int) -> bool:
-	if active:
-		return players > min_players - OFF_MARGIN
-	return players > min_players
-
-
-## Applies (or lifts) the tiers on [param interest] for a room of [param players]. Safe to call
-## every second; returns true when the state changed.
-func refresh(interest: GSNetInterest, players: int) -> bool:
-	if interest == null:
-		return false
-	pull_cvars()
-	if _base.is_empty():
-		_base = {
-			"far_every": interest.far_every, "far_distance": interest.far_distance,
-			"far_tiers": interest.far_tiers, "far_coherent": interest.far_coherent,
-			"aim_cone_deg": interest.get(&"aim_cone_deg") if &"aim_cone_deg" in interest else 0.0,
-			"radius": (interest as GSNetInterestDistance).radius if interest is GSNetInterestDistance else BASE_UNSET,
-		}
-	var on := wants_on(players)
-	var changed := on != active
-	active = on
-	if on:
-		interest.far_every = far_every
-		interest.far_distance = far_distance
-		interest.far_tiers = far_tiers
-		interest.far_coherent = far_coherent
-		_set_cone(interest, aim_cone_deg)
-		if interest is GSNetInterestDistance:
-			(interest as GSNetInterestDistance).radius = radius
-	else:
-		interest.far_every = int(_base["far_every"])
-		interest.far_distance = float(_base["far_distance"])
-		interest.far_tiers = int(_base["far_tiers"])
-		interest.far_coherent = bool(_base["far_coherent"])
-		_set_cone(interest, float(_base["aim_cone_deg"]))
-		if interest is GSNetInterestDistance and float(_base["radius"]) != BASE_UNSET:
-			(interest as GSNetInterestDistance).radius = float(_base["radius"])
-	return changed
-
-
-## gs-net before API 22 has no aim cone: the rings then go without it.
-static func _set_cone(interest: GSNetInterest, degrees: float) -> void:
-	if &"aim_cone_deg" in interest:
-		interest.set(&"aim_cone_deg", degrees)
 
 
 ## The ring [param distance] metres out falls in: 0 inside far_distance, 1..far_tiers beyond it,

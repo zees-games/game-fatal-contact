@@ -3,8 +3,6 @@ extends Node
 ## Made by `fc_air.gd` only once disasters are on, or a server announces one, so a match without them loads nothing.
 ## The air steps this on the game tick; neither addon node runs a process of its own.
 
-const FcContent := preload("fc_content.gd")
-
 static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
 
 var game = null
@@ -25,10 +23,10 @@ func begin(owner: Node, authority: bool, send: Callable) -> void:
 	manager.authority = authority
 	manager.bounds_fn = _bounds
 	manager.players_fn = _living
-	manager.player_push_fn = _push
+	manager.player_push_fn = Callable(_side_bits, &"push")
 	if authority:
 		manager.send_fn = send
-		manager.damage_fn = _damage
+		manager.damage_fn = Callable(_side_bits, &"hurt").bind(game)
 	var world := Node3D.new()  # The manager's parent is where it draws; the game itself is no Node3D.
 	world.name = "World"
 	add_child(world)
@@ -67,19 +65,6 @@ func round_started() -> void:
 # native-twin: GSSimFcSideBits.living
 func _living() -> Array[Node3D]:
 	return _side_bits.living(game)
-
-
-func _damage(target: Object, amount: float, at: Vector3, _event: GSDisasterEvent) -> void:
-	if not (target is Node) or not (&"player_id" in target) or not target.is_alive():
-		return
-	var hit := GSDamage.make(0, target.player_id, amount, game.combat.damage_type(FcContent.DAMAGE_WORLD))
-	hit.point = at
-	game.combat.apply_damage(hit)
-
-
-func _push(player: Node3D, dv: Vector3, _event: GSDisasterEvent) -> void:
-	if &"controller" in player and player.controller != null:
-		player.controller.apply_external_velocity(dv)
 
 
 # native-twin: GSSimFcSideBits.bounds

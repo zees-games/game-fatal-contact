@@ -5,7 +5,6 @@ const FcContent := preload("fc_content.gd")
 ## How Fatal Contact feeds the shared dropped-weapon layer: building it, the drop key, and the drop on death.
 
 const FcFlagCarry := preload("fc_flag_carry.gd")
-const KillPovRules := preload("fc_kill_pov.gd")
 
 ## The [E] panel over a dropped weapon: the addon draws 1.6 (three lines of text as tall as the rifle); this is the size of the HUD's own prompt.
 const PANEL_TEXT_SCALE := 1.0
@@ -27,7 +26,7 @@ static var use_retry_sec := 0.8
 static var _looked: Dictionary = {}
 
 ## Cvar [code]fc_use_tap_full[/code]: 1 lets a tap on the gun already carried take that gun when none of its rounds fit
-## (gs-weapon's tap there moves rounds only, so it did nothing); 0 leaves it to the hold. See [method is_full_same_gun].
+## (gs-weapon's tap there moves rounds only, so it did nothing); 0 leaves it to the hold. See gs-sim's GSSimFcPickupPanel.tapped.
 static var tap_replaces_full := true
 
 ## The drop layer's generator seed (see [method build]).
@@ -180,43 +179,6 @@ static func teardown(game) -> void:
 		game.remove_meta(SWALLOWED)
 
 
-## Client, every frame: the panel over the dropped weapon looked at, and the circle while the use key is held.
-static func update_panel(client, pressed: bool, delta: float) -> void:
-	var game = client.game
-	var player = client.player
-	var view: GSWeaponPickupView = client.get_meta(&"pickup_view") if client.has_meta(&"pickup_view") else null
-	var hold: GSWeaponUseHold = client.get_meta(&"pickup_hold") if client.has_meta(&"pickup_hold") else null
-	if view == null:
-		view = GSWeaponPickupView.new()
-		view.text_scale = PANEL_TEXT_SCALE
-		view.name = "PickupView"
-		view.visible = false
-		game.add_child(view)
-		hold = GSWeaponUseHold.new()
-		client.set_meta(&"pickup_view", view)
-		client.set_meta(&"pickup_hold", hold)
-	var info := {}
-	# A replay (killcam) draws a past moment: the live "E to pickup" tag must not hang over its ground weapons.
-	var replaying: bool = client.is_inside_tree() and KillPovRules.is_replay_camera(client.get_viewport().get_camera_3d())
-	if not replaying and game.weapon_drops != null and player != null and player.is_alive() and player.arsenal != null and game.weapon_drops.count() > 0:
-		info = as_tapped(game.weapon_drops.prompt_for(player.arsenal, player.camera.global_position, -player.camera.global_basis.z, game.weapon_drop_class_of(player.player_id), _team_or_none(game, player.player_id)))
-	hold.hold_time = game.weapon_drops.rules.hold_time if game.weapon_drops != null else 0.6
-	var _event := hold.step(pressed, delta, not info.is_empty() and (info.get("mode", "") == "ammo" or bool(info.get("hold", false))))
-	var fill := hold.progress
-	if client.hud != null:
-		view.key_text = String(client.hud.keys.get(&"use", "E"))
-	# Bound once, not a new closure each frame; it reads the client's player at call time, so a respawn needs no rebind.
-	if not view.name_of.is_valid():
-		view.name_of = func(id: StringName) -> String:
-			var p = client.player
-			var def: Variant = p.arsenal.catalogue.get_def(id) if p != null and p.arsenal != null else null
-			return def.name_or_id() if def != null else String(id)
-	# One ring: the crosshair's. The panel's own world circle stays off (fill 0), or two rings fill at once.
-	view.show_prompt(info, 0.0)
-	if client.hud != null and client.hud.crosshair != null:
-		client.hud.crosshair.hold_progress = fill
-
-
 ## Lets every traced shot and splash push a dropped weapon (a splash not through a wall); idempotent, as the trace is built
 ## later than the layer. The server's tick calls it once a tick, before any player's input.
 static func hook_shots(game) -> void:
@@ -243,28 +205,6 @@ static func reset_drop_key(game, id: int) -> void:
 		(keys[id] as GSWeaponDropKey).reset()
 	if game.has_meta(SWALLOWED):
 		(game.get_meta(SWALLOWED) as Dictionary).erase(id)
-
-
-static func _team_or_none(game, id: int) -> int:
-	return game.team_of(id) if not game.teams().is_empty() else 0
-
-
-## Whether [param info] (a [method GSWeaponDrops.prompt_for] answer) is the gun already carried with no room for any of its
-## rounds. gs-weapon's tap there only moves rounds, so it did nothing and only a 0.6 s hold took the gun: in a mode where
-## everybody carries the same gun (FFA, dm_box) every body's drop was this case, and pickup read as broken there.
-static func is_full_same_gun(info: Dictionary) -> bool:
-	return tap_replaces_full and not info.is_empty() and bool(info.get("can_take", true)) \
-		and info.get("mode", "") == "ammo" and not bool(info.get("ammo_ok", true))
-
-
-## The prompt as this game's use key acts on it: [method is_full_same_gun] is a plain replace on a tap, no hold.
-static func as_tapped(info: Dictionary) -> Dictionary:
-	if not is_full_same_gun(info):
-		return info
-	var out := info.duplicate()
-	out["mode"] = "swap"
-	out["hold"] = false
-	return out
 
 
 static func class_def_of(game, id: int) -> GSPlayerClassDef:

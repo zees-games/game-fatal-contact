@@ -396,8 +396,8 @@ func _check_pickup_panel(game: FcGame, drops: GSWeaponDrops, player: FcPlayer, r
 	cam.global_position = eye
 	cam.look_at(eye + player.aim_direction())
 	player.camera = cam
-	WeaponDropWiring.update_panel(stub, true, 0.0)
-	WeaponDropWiring.update_panel(stub, true, held_for)
+	GSSimFcPickupPanel.step(stub, true, 0.0)
+	GSSimFcPickupPanel.step(stub, true, held_for)
 	var pv: GSWeaponPickupView = stub.get_meta(&"pickup_view")
 	var rings := int(pv._circle.visible) + int(stub.hud.crosshair.hold_progress > 0.0)
 	_check(stub.hud.crosshair.hold_progress > 0.0, "holding E fills the crosshair ring", str(stub.hud.crosshair.hold_progress))

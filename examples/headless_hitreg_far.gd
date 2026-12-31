@@ -68,11 +68,11 @@ func _run() -> void:
 		for rtt in FAR_RTTS:
 			_far_section(lossy, rtt, 8.0, [SCOPED_RANGE])
 		_aoi.min_players = 9999
-		var _off := _aoi.refresh(_server_net.interest, _server_game.players().size())
+		var _off := GSSimFcNetRings.refresh(_aoi, _server_net.interest, _server_game.players().size())
 		for rtt in FAR_RTTS:
 			_far_section(lossy, rtt, -1.0, [SCOPED_RANGE])
 		_aoi.min_players = 32
-		var _on := _aoi.refresh(_server_net.interest, _server_game.players().size())
+		var _on := GSSimFcNetRings.refresh(_aoi, _server_net.interest, _server_game.players().size())
 	_mode = ""
 	if not _far.is_empty():
 		_far_summary()
@@ -132,7 +132,7 @@ func _add_bots() -> void:
 	_wait_out_protection()
 	_aoi = FcNetAoi.new()
 	var players := _server_game.players().size()
-	var _changed := _aoi.refresh(_server_net.interest, players)
+	var _changed := GSSimFcNetRings.refresh(_aoi, _server_net.interest, players)
 	_check(_aoi.active, "the relevance rings go on by themselves at %d players (sv_net_aoi_players %d)" % [players, _aoi.min_players])
 
 
@@ -153,7 +153,7 @@ func _place(weapon_id: StringName, def: GSWeaponDef, distance: float) -> void:
 
 func _set_cone(degrees: float) -> void:
 	_aoi.aim_cone_deg = degrees
-	FcNetAoi._set_cone(_server_net.interest, degrees)
+	_server_net.interest.set(&"aim_cone_deg", degrees)
 
 
 # The far rounds.
