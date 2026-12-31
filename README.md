@@ -1,6 +1,6 @@
 ![Fatal Contact banner](https://raw.githubusercontent.com/zees-games/game-fatal-contact/main/docs/banner.png)
 
-A fast first-person shooter for [Godot 4](https://godotengine.org/), built on the [**GameSpice**](https://gamespice.net) platform and addon collection. It is also the reference game for GameSpice: new games are started from a copy of it.
+A fast first-person shooter for [Godot 4.7+](https://godotengine.org/), built on the [**GameSpice**](https://gamespice.net) platform and addon collection. It is also the reference game for GameSpice: new games are started from a copy of it.
 
 ![Preview](https://github.com/zees-games/game-fatal-contact/blob/main/images/preview.gif?raw=true)
 
@@ -27,7 +27,7 @@ Fatal Contact is one of Zee's Games, a collection of open source multiplayer gam
 
 Download the bundle from the [Releases page](https://github.com/zees-games/game-fatal-contact/releases). It needs nothing but Godot: every addon is already inside, copied at a pinned commit. Bundles are attached from the next release on; until the Releases page lists a `-bundle.zip`, use the developer path below.
 
-1. Install [Godot 4.7](https://godotengine.org/download).
+1. Install [Godot 4.7+](https://godotengine.org/download).
 2. Download `game-fatal-contact-<version>-bundle.zip` and unzip it.
 3. In Godot, choose Import, pick `project.godot` in the unzipped folder, and press play. The first open imports every asset, which takes a few minutes.
 
@@ -43,7 +43,7 @@ A plain `git clone` of this repository does not run on its own: the addons are s
 
 ### For developers: GameSpice bootstrap
 
-You need [Godot 4.7](https://godotengine.org/download). The game is built from GameSpice addons, each in its own repository. The easiest way to get everything is [gs-bootstrap](https://github.com/gamespice-platform/bootstrap), which clones every project and links the addons in:
+You need [Godot 4.7+](https://godotengine.org/download). The game is built from GameSpice addons, each in its own repository. The easiest way to get everything is [gs-bootstrap](https://github.com/gamespice-platform/bootstrap), which clones every project and links the addons in:
 
 ```bash
 git clone https://github.com/gamespice-platform/bootstrap.git gs-bootstrap
