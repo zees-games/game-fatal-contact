@@ -70,6 +70,7 @@ var _link_live: Variant = null
 
 func _init() -> void:
 	channel = CHANNEL
+	_fc_transport = true
 
 
 static func attached_to(
@@ -82,37 +83,6 @@ static func attached_to(
 	link.is_server = server
 	return link
 
-
-## Whether a send can go anywhere, with the change reported rather than every call.
-##
-## [b]On the edge, not per send.[/b] A snapshot goes out thirty-two times a second per
-## peer; a line per dropped one is a log nobody can read, and no line at all is a server
-## whose clients stopped hearing it without anything saying so. So one WARN when sends
-## start being dropped, and one INFO with the count when they stop.
-func _live() -> bool:
-	var live := loopback.is_valid() or (
-		is_inside_tree() and multiplayer != null and multiplayer.has_multiplayer_peer()
-	)
-
-	if _link_live == null or bool(_link_live) != live:
-		if not live:
-			GSLog.warn(CHANNEL, "sends are being dropped: there is no multiplayer peer", {
-				"server": is_server,
-			})
-		elif _link_live != null:
-			GSLog.info(CHANNEL, "the link is live again", {
-				"server": is_server, "dropped": dropped,
-			})
-
-		_link_live = live
-
-	if not live:
-		dropped += 1
-
-	return live
-
-
-# --- Sending ---------------------------------------------------------------
 
 ## One encoded voice frame, server to one listener.
 ##
