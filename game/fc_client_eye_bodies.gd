@@ -15,30 +15,16 @@ var _hurt_sway: FcHurtSway = null
 ## and only when it finds the kill and the killer in the sample. Until then the live figure drew around the lens for the first frame, a see-through
 ## pink and red wedge at the screen's edge (footage 1217 #20).
 func _hide_killview_killer(killer_id: int) -> void:
-	_killview_eye_killer = null
-	if game == null or killview == null or killview.kv == null or killview.kv.rules.camera != GSKillViewRules.Camera.EYE:
-		return
-	var killer := game.player_for(killer_id) if killer_id != 0 else null
-	if killer == null or killer == player:
-		return
-	_killview_eye_killer = killer
-	_keep_killview_killer_hidden()
+	GSSimFcRecoil.hide_killer(self, killer_id)
+
 
 func _keep_killview_killer_hidden() -> void:
-	if _killview_eye_killer == null:
-		return
-	if not is_instance_valid(_killview_eye_killer) or killview == null or not killview.is_active():
-		_show_killview_killer()
-		return
-	if _killview_eye_killer.body_mesh != null:
-		_killview_eye_killer.body_mesh.visible = false
+	GSSimFcRecoil.keep_killer(self)
+
 
 func _show_killview_killer() -> void:
-	var killer := _killview_eye_killer
-	_killview_eye_killer = null
-	if is_instance_valid(killer) and killer.is_alive() and killer.body_mesh != null:
-		killer.body_mesh.visible = true
-	_spectator.eye_body(self, true)
+	GSSimFcRecoil.show_killer(self)
+
 
 ## The player whose live body the death view hides because it looks out of their eye; null when none is.
 var _eye_view_body: FcPlayer = null

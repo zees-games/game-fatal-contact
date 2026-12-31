@@ -222,46 +222,8 @@ var _killview_turn := 0
 
 ## The server sent the replay of the view that killed this player. Not over the final killcam.
 func _on_killview(clip: Dictionary, info: Dictionary) -> void:
-	if killview == null or _final_killcam_due() or (killcam != null and killcam.is_playing()):
-		return
-	# A living body owns the camera: playing now would throw the view to the killer's eye
-	# for the snapshot interval before death is known here.
-	if player != null and player.is_alive():
-		_pending_killview = [clip, info]
-		return
-	_pending_killview = []
-	# Watch the body fall first (cl_killview_delay), then the replay; a respawn in between drops it.
-	_killview_turn += 1
-	# A press before the clip was ready found no respawn held yet: ask again now that one is.
-	if _respawn_asked_ms == _died_at_ms:
-		_ask_respawn()
-	var left := _death_watch_left()
-	if left > 0.0 and is_inside_tree():
-		var turn := _killview_turn
-		var id := player.player_id if player != null else 0
-		await get_tree().create_timer(left).timeout
-		if turn != _killview_turn or killview == null or player == null or player.player_id != id or player.is_alive():
-			return
-		if _final_killcam_due() or (killcam != null and killcam.is_playing()):
-			return
-	var shown := info.merged({})
-	shown["killer"] = String(info.get("killer", ""))
-	shown["victim_id"] = player.player_id if player != null else 0
-	var weapon := String(info.get("weapon", ""))
-	var def: GSWeaponDef = FcPlayer.weapon_catalogue().get_def(StringName(weapon)) if weapon != "" else null
-	shown["weapon"] = def.display_name if def != null and def.display_name != "" else weapon.capitalize()
-	# The gun the label names is the one drawn when the recording's own weapon reads unknown.
-	if is_instance_valid(_killer_arms_pov):
-		_killer_arms_pov.set(&"kill_weapon", StringName(weapon))
-	# Stamped before the play, so its watch holds the frame the play's own setup lands in.
-	FcLoadTimeline.first_use("killview")
-	# A board left up (the summary one, or a Tab whose release the death swallowed) would sit over the view.
-	if game_menu != null and game_menu.scoreboard != null and game_menu.scoreboard.visible and not Input.is_action_pressed(FcBindings.SCOREBOARD):
-		game_menu.scoreboard.close()
-		_summary_board_open = false
-	var started := killview.play(clip, shown)
-	if started:
-		_hide_killview_killer(int(clip.get("killer", 0)))
+	_weapon_listener.killview(clip, info, self)
+
 
 ## Where a roster row's player stands, for gs-game's look-to-gag key (J, K).
 func _look_position(row: Dictionary) -> Variant:
