@@ -135,7 +135,7 @@ func _test_muzzle_start(game: FcGame) -> void:
 	var launches: Array = []
 	view.launched.connect(func(at: Vector3, dir: Vector3, id: StringName) -> void: launches.append([at, dir, id]))
 	var nodes := {}
-	view.present()
+	view.present(1.0 / 60.0)
 	var before := view.drawn_count()
 
 	for id: StringName in [&"frag", &"launcher"]:
@@ -147,7 +147,7 @@ func _test_muzzle_start(game: FcGame) -> void:
 		spawn.owner_entity = 7
 		spawn.tick = game.current_tick()
 		game.projectiles.launch(spawn)
-		view.present()
+		view.present(1.0 / 60.0)
 		nodes[id] = view.get_child(view.get_child_count() - 1)
 
 	_check(view.drawn_count() - before == 2, "one node per projectile, so one grenade is drawn", str(view.drawn_count()))
@@ -521,7 +521,7 @@ func _test_view_and_menu(game: FcGame) -> void:
 		spawn.fuse_ticks = TICK_RATE * 10 if id in [&"grenade_launcher", &"frag"] else 0
 		spawn.tick = game.current_tick()
 		game.projectiles.launch(spawn)
-		view.present()
+		view.present(1.0 / 60.0)
 		drawn[id] = view.get_child(view.get_child_count() - 1)
 
 	var on_hands := _lights_on_hands(view)
@@ -536,7 +536,7 @@ func _test_view_and_menu(game: FcGame) -> void:
 	_check((drawn[&"frag"] as Node).get_node_or_null(^"Exhaust") == null, "a frag is still a grenade")
 	var trail_node := drawn[&"launcher"].get_node(^"Trail") as CPUParticles3D
 	drawn[&"launcher"].global_position -= Vector3(3.0, 0.0, 0.0)
-	view.present()
+	view.present(1.0 / 60.0)
 	var back := trail_node.position.z - trail_node.emission_box_extents.z
 	_check(trail_node.emission_box_extents.z >= 1.45 and back > 0.0 and back < 0.5,
 		"a frame that moves a rocket 3 m smokes along all of it, not in one clump", "half length %.2f, starts %.2f behind" % [trail_node.emission_box_extents.z, back])

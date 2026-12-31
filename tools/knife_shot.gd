@@ -301,8 +301,7 @@ func _loop_points(game, eye: Vector3, dir: Vector3) -> PackedVector3Array:
 	var k := GSWeaponKnives.Knife.new()
 	k.at = eye
 	k.velocity = dir * float(game.knives.rules.get("speed", 40.0))
-	game.knives.set("_throw_power", 1.0)
-	game.knives._launch_boomerang(k)
+	GSSimKnives.new().lay_path(game.knives, k, 1.0)
 	var out := PackedVector3Array()
 	if k.path_len <= 0.0:
 		return out

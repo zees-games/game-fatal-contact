@@ -64,16 +64,6 @@ func _hook(kv: Node) -> void:
 		var t0 := Time.get_ticks_usec()
 		pf.call(v)
 		_add("present", t0)
-	kv.kv.moment.disconnect(kv._on_moment)
-	kv.kv.moment.connect(func(sec: float) -> void:
-		var t0 := Time.get_ticks_usec()
-		kv._on_moment(sec)
-		_add("moment", t0))
-	kv.kv.view.disconnect(kv._on_view)
-	kv.kv.view.connect(func(x: Transform3D, fov: float, cur: Vector2, hc: bool) -> void:
-		var t0 := Time.get_ticks_usec()
-		kv._on_view(x, fov, cur, hc)
-		_add("view", t0))
 
 
 func _row(i: int, ms: float, kv_on: bool, steps: int) -> Dictionary:

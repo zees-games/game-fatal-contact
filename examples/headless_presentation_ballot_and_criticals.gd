@@ -16,7 +16,10 @@ func _test_hud_makes_room_for_a_ballot() -> void:
 	var carried: Array[Dictionary] = []
 	for slot in range(1, 6):
 		carried.append({"slot": slot, "id": &"", "name": "Gun %d" % slot, "key": str(slot)})
-	hud.slots.show_slots(carried, 3); hud.make_room()
+	hud.slots.rows = carried
+	hud.slots.current = 3
+	hud.slots.sync_weapon_slots()
+	hud.make_room()
 	var free_top: float = hud.footprints()["slots"].position.y
 
 	# Where the shell puts a seven-row ballot at 1280 wide, on a layer of its own.
@@ -44,7 +47,9 @@ func _test_hud_makes_room_for_a_ballot() -> void:
 	var many: Array[Dictionary] = []
 	for slot in range(1, 9):
 		many.append({"slot": slot, "id": &"", "name": "Gun %d" % slot, "key": str(slot)})
-	hud.slots.show_slots(many, 7)
+	hud.slots.rows = many
+	hud.slots.current = 7
+	hud.slots.sync_weapon_slots()
 	hud.make_room()
 	laid = hud.slots.layout()
 	var shown := (laid["rows"] as Array).map(func(r: Dictionary) -> int: return int(r["slot"]))
@@ -234,7 +239,7 @@ func _test_criticals_and_the_body() -> void:
 	_test_dead_body_hud(player, hud)
 	hud.note_kill({"killer_id": 6, "victim_id": 7, "weapon": "rifle"}, 6, "Broken")
 	hud.note_award({"killer_id": 6, "victim_id": 7, "medals": [FcAwards.Medal.REVENGE], "points": 150, "streak": 1}, 6, "Sniper", "Broken")
-	hud.medal_row.advance(0.05)
+	hud.advance_medals(0.05)
 	_check(hud.medal_row.labels().has("Revenge") and not hud.nemeses.has(7),
 		"killing them back is the server's Revenge medal, and they are nobody's nemesis now")
 	hud.notice("hello")

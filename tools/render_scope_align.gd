@@ -79,7 +79,7 @@ func _run() -> void:
 		var overlay := _overlay()
 		var row := "%s,%s" % [role, tag]
 		if overlay != null:
-			var lens: Dictionary = overlay._body_lens()
+			var lens: Dictionary = GSSimScopeLens.body_lens(overlay)
 			var centre: Vector2 = lens.get("centre", Vector2(-1, -1))
 			var off := centre - overlay.size * 0.5
 			row += ",%s,%s,%.1f,%.1f,%.3f" % [str(overlay.size), str(centre), float(lens.get("radius", -1.0)), off.length(), off.length() / overlay.size.y]

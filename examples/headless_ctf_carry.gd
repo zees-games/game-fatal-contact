@@ -194,7 +194,7 @@ func _test_carry_wire() -> void:
 		return
 	client.objectives.apply_ctf_text(JSON.stringify(wire))
 	_check(FcFlagCarry.flying(client, 2), "the client knows the flag is in flight")
-	_check(FcFlagCarry.try_drop(client, thief, server.player_for(thief)) == false, "and never drops a flag itself")
+	_check(not GSSimFcWho.new().drop_flag(FcFlagCarry, client, thief, server.player_for(thief)), "and never drops a flag itself")
 	await _free(client)
 	await _free(server)
 	_done()

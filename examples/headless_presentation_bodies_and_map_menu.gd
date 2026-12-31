@@ -512,16 +512,16 @@ func _test_feedback_from_the_wire() -> void:
 	_check(texts == ["+175", "Victim"], "an AWARD for your kill puts \"+points  Victim\" by the crosshair (%s)" % [texts])
 	_check(hud.medal_row.shown.size() == 2 and float(hud.medal_row.shown[1]["age"]) < 0.0,
 		"and its medals, the second waiting its turn")
-	hud.medal_row.advance(0.3)
+	hud.advance_medals(0.3)
 	_check(hud.medal_row.labels() == PackedStringArray(["First Blood", "Headshot"]) and float(hud.medal_row.shown[1]["age"]) > 0.0,
 		"then both, by name, in the order the server sent them")
 	hud.present_body()
 	_check(hud.vitals.streak == 4, "the streak row takes the server's streak (%d)" % hud.vitals.streak)
-	hud.medal_row.advance(3.5)
+	hud.advance_medals(3.5)
 	_check(hud.medal_row.shown.is_empty(), "and the medals fade out after a couple of seconds")
 
 	client._on_award({"killer_id": 7, "victim_id": 6, "medals": [M.HEADSHOT], "points": 125, "streak": 1})
-	hud.medal_row.advance(0.3)
+	hud.advance_medals(0.3)
 	_check(hud.medal_row.shown.is_empty() and hud._popups.size() == 1, "somebody else's medals are not drawn on your screen")
 
 	var catalogue := FcPresentation.sound_catalogue()

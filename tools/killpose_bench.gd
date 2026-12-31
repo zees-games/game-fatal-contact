@@ -174,28 +174,11 @@ func _run() -> void:
 	var tot := 0
 	var worst := 0
 	var kill_at: float = kv.get("_kill_at")
-	var moments := []
-	var cl: Node = kv
-	cl.kv.moment.disconnect(cl._on_moment)
-	cl.kv.moment.connect(func(sec: float) -> void:
-		var t0 := Time.get_ticks_usec()
-		cl._on_moment(sec)
-		moments.append(Time.get_ticks_usec() - t0)
-		if moments.size() <= 3:
-			var split := ""
-			for k: String in _acc:
-				split += " %s=%dus/%d" % [k, _acc[k][0], _acc[k][1]]
-			print("BENCH moment #%d: %d us (cumulative hooks:%s)" % [moments.size(), moments[-1], split]))
 	while kv.is_active():
 		await get_tree().process_frame
 		frames += 1
-	print("BENCH first _on_moment calls (us): %s" % str(moments.slice(0, 6)))
 	print("BENCH event_shot calls in order (us): %s" % str(_shots))
-	moments.sort()
-	var sum := 0
-	for m: int in moments:
-		sum += m
-	print("BENCH kill view %d frames, _on_moment n=%d avg %.3f ms median %.3f p90 %.3f max %.3f" % [frames, moments.size(), sum / 1000.0 / maxf(moments.size(), 1), moments[moments.size() / 2] / 1000.0, moments[moments.size() * 9 / 10] / 1000.0, moments[-1] / 1000.0])
+	print("BENCH kill view %d frames" % frames)
 	for k: String in _acc:
-		print("BENCH   %s: %.3f ms/frame (%d calls/frame)" % [k, _acc[k][0] / 1000.0 / maxf(moments.size(), 1), _acc[k][1] / maxi(moments.size(), 1)])
+		print("BENCH   %s: %.3f ms/frame (%d calls/frame)" % [k, _acc[k][0] / 1000.0 / maxf(frames, 1), _acc[k][1] / maxi(frames, 1)])
 	await _bodies_bench(host, kill_at)

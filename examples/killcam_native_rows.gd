@@ -68,7 +68,8 @@ static func _compare(players: Array, wrong: Array[String], what: String) -> int:
 		if left.has(i):
 			continue
 		var p: Object = players[i]
-		var row := Bodies.state_of(p as Node).slice(0, KillPov.WEAPON + Bodies.ROW_WEAPON)
+		var row: Array = Bodies.state_of(p as Node)
+		row = row.slice(0, row.size() - KillPov.SIZE)
 		KillPov.fill_aux(p)  # state_of's aux is the tick's first reading
 		row.append_array(Array(KillPov.aux_buf))
 		if ids[i] != p.player_id or not shot.has(ids[i]) or shot[ids[i]] != row:

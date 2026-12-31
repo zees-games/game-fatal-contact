@@ -451,8 +451,6 @@ class Board extends RefCounted:
 			var match_node: GSMatch = _game.get(&"match_node")
 			if match_node != null and match_node.scoreboard != null:
 				_records = match_node.scoreboard
-				if "native_rank" in _records:
-					_records.set(&"native_rank", FcHitchCvars.scoreboard_native)
 				_teams = match_node.teams
 
 	## Sets one player's row fields; a refresh touches only the ones that changed.

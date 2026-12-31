@@ -411,7 +411,7 @@ func _check_scoped_frames(hud: FcHud, frames: Array) -> void:
 		var after := hud.footprints()
 		if after["medals"] != hip["medals"] or after["prompt"] != hip["prompt"]:
 			stayed.append(str(frame))
-		hud._advance_popups(60.0)
+		hud.advance_popups(60.0)
 	_check(on_glass.is_empty(), "up a scope, no medal, score line or prompt lies on the lens or its housing", ", ".join(on_glass))
 	_check(met.is_empty(), "and the medals and the prompt stay in the frame, clear of every other piece", ", ".join(met))
 	_check(stayed.is_empty(), "and both go back when the scope comes down", ", ".join(stayed))
@@ -507,18 +507,20 @@ func _fill_hud(hud: FcHud) -> void:
 	var carried: Array[Dictionary] = []
 	for slot in range(1, 6):
 		carried.append({"slot": slot, "id": &"rifle", "name": "Rifle", "key": str(slot)})
-	hud.slots.show_slots(carried, 3)
+	hud.slots.rows = carried
+	hud.slots.current = 3
+	hud.slots.sync_weapon_slots()
 	var buttons: Array[Dictionary] = []
 	for b in [["slide", "C"], ["launch", "E"], ["dash", "Shift"], ["walljump", "Space"]]:
 		buttons.append({"id": StringName(b[0]), "label": b[0], "icon": null, "key": b[1],
 			"left": 0.0, "total": 1.0, "active": false, "pips": 2, "pips_max": 3 if b[0] == "walljump" else 0})
-	hud.abilities.show_buttons(buttons)
+	hud.abilities.present_buttons(buttons)
 	hud.hints.show_hints([["Scoreboard", "Tab"], ["Menu", "Esc"], ["Chat", "Y"], ["Slide", "C"]])
 	hud.slide_label.show_prompt("Cancel slide", "C")
 	hud.vitals.show_streak(3, FcHud.STREAK_FULL)
 	hud.medal_row.add(FcAwards.Medal.HEADSHOT, "Headshot")
 	hud.medal_row.add(FcAwards.Medal.DOUBLE_KILL, "Double Kill")
-	hud.medal_row.advance(1.0)
+	hud.advance_medals(1.0)
 
 
 func _test_chat_box() -> void:

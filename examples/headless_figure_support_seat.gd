@@ -129,7 +129,7 @@ func _round_in_hand(target: FcPlayer, fig: Node3D, held: AwWorldModel, sk: Skele
 				if gap > worst:
 					worst = gap
 					worst_at = "share %.2f, carry reload %.2f, handed %s, weight %.2f, sent point %.3f m off the round" % [held._reload_at(),
-						float(fig.carry.reload), fig._handed(), float(fig._support_weight), fig.support_point.distance_to(shell.global_transform * Vector3(0.0, mid, 0.0))]
+						float(fig.carry.reload), GSSimFigureSteps.figure_grip(fig)["handed"], float(fig._support_weight), fig.support_point.distance_to(shell.global_transform * Vector3(0.0, mid, 0.0))]
 			held.on_reloading(false)
 			print("  round in hand %s %s: worst %.3f m, mean %.3f, %d frames, fingers bent %.0f degrees least; %s" % [id, case[0], worst, sum / maxi(drawn, 1), drawn, curl_least, worst_at])
 			suite._check(drawn > 20 and worst < MAX_GAP_M, "%s %s reload: the round is in the support hand" % [id, case[0]],
@@ -186,27 +186,29 @@ func _measure(target: FcPlayer, fig: Node3D, held: AwWorldModel, case: Array) ->
 		await suite.get_tree().process_frame
 		if i < SETTLE:
 			continue
+		var grip: Dictionary = GSSimFigureSteps.figure_grip(fig)
+		var seat: Vector3 = grip["target"]
 		if not held._two_art:
 			# A sidearm's support hand cups under the gun hand at the carry's own point (gs-player-char CUP_REACH).
 			if fig.has_method(&"_cup") and fig._cup():
 				_m_cups += 1
-				_m_cup_worst = maxf(_m_cup_worst, FigureForeEnd.support_palm(sk).distance_to(sk.global_transform * fig._support_target()))
+				_m_cup_worst = maxf(_m_cup_worst, FigureForeEnd.support_palm(sk).distance_to(sk.global_transform * seat))
 			continue
 		_m_two += 1
 		if gap > _m_worst:
-			_m_worst_at = "frame %d, on node %s, reload %.2f, swap %.2f, own target %.3f, regrip %.2f, handed %s, wrap %.2f, eased %s, clip %s" % [i, fig._support_on_node().is_finite(), float(fig.carry.reload), float(fig.carry.swap), palm.distance_to(sk.global_transform * fig._support_target()), float(fig._regrip_blend), fig._handed(), float(fig._wrap_w), fig.carry.eased, fig.clip]
+			_m_worst_at = "frame %d, on node %s, reload %.2f, swap %.2f, own target %.3f, regrip %.2f, handed %s, wrap %.2f, eased %s, clip %s" % [i, grip["on_node"], float(fig.carry.reload), float(fig.carry.swap), palm.distance_to(sk.global_transform * seat), float(fig._regrip_blend), grip["handed"], float(fig._wrap_w), fig.carry.eased, fig.clip]
 		_m_worst = maxf(_m_worst, gap)
-		_m_aim_gap = maxf(_m_aim_gap, palm.distance_to(sk.global_transform * fig._support_target()))
+		_m_aim_gap = maxf(_m_aim_gap, palm.distance_to(sk.global_transform * seat))
 		_m_mark_gap = maxf(_m_mark_gap, palm.distance_to(FigureForeEnd._fore_end(held)))
 		_m_sw += float(fig._support_weight)
 		_m_wrap += float(fig._wrap_w)
-		_m_handed += 1 if fig._handed() else 0
-		_m_on_node += 1 if fig._support_on_node().is_finite() else 0
+		_m_handed += 1 if grip["handed"] else 0
+		_m_on_node += 1 if grip["on_node"] else 0
 		var p_s := sk.get_bone_global_pose(sk.find_bone("UpperArm.L")).origin
 		var p_e := sk.get_bone_global_pose(sk.find_bone("LowerArm.L")).origin
 		var p_w := sk.get_bone_global_pose(sk.find_bone("Middle1.L")).origin
-		_m_short = maxf(_m_short, fig._support_target().distance_to(p_s) - p_s.distance_to(p_e) - p_e.distance_to(p_w))
-		_m_wrist_gap = maxf(_m_wrist_gap, (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin.distance_to(sk.global_transform * fig._support_target()))
+		_m_short = maxf(_m_short, seat.distance_to(p_s) - p_s.distance_to(p_e) - p_e.distance_to(p_w))
+		_m_wrist_gap = maxf(_m_wrist_gap, (sk.global_transform * sk.get_bone_global_pose(sk.find_bone("Middle1.L"))).origin.distance_to(sk.global_transform * seat))
 		_m_sum += gap
 		_m_n += 1
 		var local := held._holder.global_transform.affine_inverse() * palm
@@ -231,8 +233,9 @@ func _gap_at_step(fig: Node3D, held: AwWorldModel, sk: Skeleton3D, palm: Vector3
 	var want: Vector3 = fig.support_point if fig.support_point.is_finite() else held._reachable(held._support_world(), fig)
 	var gap := palm.distance_to(want)
 	# Holding the gun's own drawn fore-end is on the gun too, as the reload eases out on fc-weapons' side.
-	if fig._support_on_node().is_finite():
-		gap = minf(gap, palm.distance_to(sk.global_transform * fig._support_on_node()))
+	var grip: Dictionary = GSSimFigureSteps.figure_grip(fig)
+	if grip["on_node"]:
+		gap = minf(gap, palm.distance_to(sk.global_transform * (grip["target"] as Vector3)))
 	return gap
 
 

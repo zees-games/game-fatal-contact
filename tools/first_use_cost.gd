@@ -29,8 +29,6 @@ func _ready() -> void:
 	if mode != "none":
 		for id in table:
 			spare.prewarm(table[id])
-			if mode == "both" and world.has_method(&"prewarm"):
-				world.call(&"prewarm", table[id])
 	print("FU prewarm(%s) took %.0f ms" % [mode, (Time.get_ticks_usec() - t_all) / 1000.0])
 	await get_tree().process_frame
 	if args.has("--rig"):

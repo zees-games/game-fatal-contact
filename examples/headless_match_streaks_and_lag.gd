@@ -1,7 +1,5 @@
 extends "headless_match_modes_and_drops.gd"
 
-const DropWiring := preload("../game/fc_weapon_drop_wiring.gd")
-
 # Weapon modes
 
 func _weapon_mode_game(mode: FcMode, ids: Array) -> FcGame:
@@ -757,14 +755,14 @@ func _test_gungame_drops() -> void:
 		"gungame_weapon_drops and gungame_drop_pickup_counts_level are both off by default")
 	_check(game.weapon_drop_rules.enabled and not game.weapon_drops_allowed(),
 		"in a gun game the server's sv_weapon_drop is on yet drops are not allowed")
-	DropWiring.drop_for_death(game, game.player_for(941))
+	GSSimFcWho.new().drop_for_death(game, game.player_for(941))
 	_check(game.weapon_drops.count() == 0, "a gun game death leaves no weapon on the floor by default (%d)" % game.weapon_drops.count())
 	_check(not game.drops_weapon_on_death(), "and the client keeps its look-alike prop")
 
 	game.gungame_weapon_drops = true
 	_revive(game, 941)
 	var before: int = game.match_node.scoreboard.find("940").score
-	DropWiring.drop_for_death(game, game.player_for(941))
+	GSSimFcWho.new().drop_for_death(game, game.player_for(941))
 	_kill_through_combat(game, 940, 941)
 	_check(game.weapon_drops.count() > 0, "with gungame_weapon_drops on, a death leaves a weapon (%d)" % game.weapon_drops.count())
 	_check(game.drops_weapon_on_death(), "and the client skips its look-alike prop")

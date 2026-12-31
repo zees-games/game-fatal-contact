@@ -80,7 +80,7 @@ func _run() -> void:
 			_added.clear()
 			var at := Transform3D(Basis.IDENTITY, Vector3(0.2, 1.5, -0.6))
 			var t0 := Time.get_ticks_usec()
-			fx.call(&"_flash", at, 1.0, weapon_class, &"", true)
+			GSSimShotFrame.flash(fx, at, 1.0, weapon_class)
 			var ms := (Time.get_ticks_usec() - t0) / 1000.0
 			worst_ms = maxf(worst_ms, ms)
 			var made := _added.size()

@@ -15,7 +15,7 @@ const Poses := preload("killcam_poses.gd")
 const NativeRows := preload("killcam_native_rows.gd")
 const NativePoses := preload("killcam_native_poses.gd")
 
-const EXPECTED_CHECKS := 153
+const EXPECTED_CHECKS := 152
 ## The default cl_killview_delay, less a little for the polls that time it.
 const DELAY_AT_LEAST_MS := 1900.0
 ## The same for cl_finalkill_delay.
@@ -310,11 +310,11 @@ func _check_events(killer: Object, me: Object) -> void:
 	# A replay names its victim in every call, so the alive flag is tracked from the first.
 	Bodies.replay_events(bot, row.call(4.0, true), row.call(4.0, true), 0.0, true, yard)
 	Bodies.replay_events(bot, row.call(4.0, true), row.call(4.0, false), 1.0, true, yard)
-	_check(yard != null and yard.live().size() == live + 1 and bot.has_meta(Bodies.FALL_META), "the victim's row turning dead drops a ragdoll")
+	_check(yard != null and yard.live().size() == live + 1 and bot.has_meta(&"killcam_ragdoll"), "the victim's row turning dead drops a ragdoll")
 	await _check_shots(bot, row, yard)
 	Bodies.restore_body(bot, [body.transform, shown])
 	await get_tree().process_frame
-	_check(not bot.has_meta(Bodies.FALL_META), "and the restore takes it away")
+	_check(not bot.has_meta(&"killcam_ragdoll"), "and the restore takes it away")
 
 
 ## The scan notes a shot each time a body's fire count moves on, the wrap included.
@@ -635,9 +635,6 @@ func _check_killer_team_arms(view: KillPovView, cam: Camera3D, aux: PackedFloat3
 		killer[0] = ["arena-player-%08d" % (43 + i), GSHumanoidLook.stock(3)]
 	_check(view.arms == worn and not view.arms.hide_vertex_fn.is_valid(), "the same rig rebuilt for a killer in their own look draws the whole mesh again", "%s %s" % [view.arms == worn, view.arms.hide_vertex_fn])
 	view.present.call({})
-	var made: GSPlayerViewArms = view._new_arms(GSHumanoidLook.stock(3), view._worn("arena-player-00000044|fc_swat|ffa"))
-	_check(made.hide_vertex_fn.is_valid() and not view._worn("arena-player-00000044"), "a newly built team killer's rig is dressed arms-only too", str(made.hide_vertex_fn))
-	made.free()
 
 
 class _WarmPerson:

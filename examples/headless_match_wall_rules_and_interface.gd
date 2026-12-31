@@ -596,7 +596,7 @@ func _test_interface() -> void:
 	# constant 75, which drew every gap 17% too wide). Two settings, since one could agree with a stale copy by coincidence.
 	var had_camera := subject.camera != null
 	subject.attach_camera(100.0)
-	hud.match_view()
+	hud.match_camera()
 	_check(
 		is_equal_approx(hud.crosshair.fov_degrees, subject.camera.fov)
 		and not is_equal_approx(subject.camera.fov, 75.0),
@@ -604,7 +604,7 @@ func _test_interface() -> void:
 		"crosshair %.2f, camera %.2f" % [hud.crosshair.fov_degrees, subject.camera.fov]
 	)
 	subject.attach_camera(120.0)
-	hud.match_view()
+	hud.match_camera()
 	_check(
 		is_equal_approx(hud.crosshair.fov_degrees, subject.camera.fov),
 		"and follows it when the player changes it",

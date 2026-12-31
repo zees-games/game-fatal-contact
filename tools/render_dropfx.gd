@@ -145,12 +145,12 @@ func _knife() -> void:
 	knives.is_authority = false
 	knives.mirror(1, 0, GSWeaponKnives.Phase.FLY, 0, at, Vector3(20.0, 0.0, 0.0))
 	var knife: GSWeaponKnives.Knife = knives.entries()[0]
-	knives._draw(knife, 0.0)
+	GSSimKnives.new().draw(knives, 0.0)
 	await _snap(knife.holder, "fly_knife", Vector3(0.0, 0.15, 1.0))
 	await _snap(knife.holder, "fly_knife_top", Vector3(0.0, 1.0, 0.05))
 	knife.phase = GSWeaponKnives.Phase.REST
 	knife.at = Vector3.ZERO
-	knives._draw(knife, 0.0)
+	GSSimKnives.new().draw(knives, 0.0)
 	await _snap(knife.holder, "fly_knife_lying", Vector3(0.0, 0.5, 1.0))
 	knives.free()
 

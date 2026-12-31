@@ -570,7 +570,7 @@ func _log_support(item: String, body: String, i: int, bot: Node) -> void:
 		hand = sk.get_bone_global_pose(hb) * (sk.get_bone_pose_position(knuckles[0]) * GSHumanoidFigure.PALM_SEAT)
 	var carry: Variant = fig.carry
 	var grip: Vector3 = carry.support_grip
-	var target: Variant = fig.call(&"_support_target") if grip.is_finite() or fig.support_point.is_finite() else null
+	var target: Variant = GSSimFigureSteps.figure_grip(fig)["target"] if grip.is_finite() or fig.support_point.is_finite() else null
 	# Only a gun in hand owes a two-hand hold: a bot holding a frag or a knife (thrown or melee slot) carries none by design.
 	var held_def: Variant = bot.arsenal.current_def() if bot.get(&"arsenal") != null else null
 	var gun_in_hand: bool = held_def != null and held_def.slot != AwWeaponIds.SLOT_MELEE and held_def.slot != AwWeaponIds.thrown_slot()
@@ -582,7 +582,7 @@ func _log_support(item: String, body: String, i: int, bot: Node) -> void:
 		_bad_reach.append(i)
 	print("AVATARSUP " + JSON.stringify({"item": item, "body": body, "i": i, "clip": str(fig.get(&"clip")), "seen": fig.get(&"_step_seen"),
 		"far": snappedf(float(fig.get(&"_step_distance")), 0.1), "step": fig.get(&"anim_step"), "sw": snappedf(float(fig.get(&"_support_weight")), 0.01),
-		"expl": carry.explicit, "two_h": (carry.style != null and carry.style.two_handed), "cid": (str(carry.style.id) if carry.style != null else ""), "rw": snappedf(float(fig.call(&"_reach_weight")), 0.01), "cw": snappedf(float(carry.weight), 0.01), "reload": snappedf(float(carry.reload), 0.01),
+		"expl": carry.explicit, "two_h": (carry.style != null and carry.style.two_handed), "cid": (str(carry.style.id) if carry.style != null else ""), "rw": snappedf(float(GSSimFigureSteps.figure_grip(fig)["reach"]), 0.01), "cw": snappedf(float(carry.weight), 0.01), "reload": snappedf(float(carry.reload), 0.01),
 		"sprint": snappedf(float(fig.get(&"_sprint")), 0.01), "aim": snappedf(float(carry.aim), 0.01), "wall": snappedf(float(carry.wall_pull), 0.01),
 		"wall_hit": fig.get(&"_wall_hit"), "state": fig.get(&"state"), "grip_ok": grip.is_finite(), "sp_ok": fig.support_point.is_finite(),
 		"eased": carry.eased, "hand_to_target": snappedf(hand.distance_to(target), 0.001) if target is Vector3 and hand.is_finite() and target.is_finite() else -1.0,

@@ -8,7 +8,6 @@ const FcGame := preload("../game/fc_game.gd")
 const FcPlayer := preload("../game/fc_player.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcMode := preload("../game/fc_mode.gd")
-const Wiring := preload("../game/fc_weapon_drop_wiring.gd")
 const TICK_RATE := 64
 const ME := 41
 const EXPECTED_CHECKS := 12
@@ -85,7 +84,7 @@ func _run() -> void:
 	var fuse := player.arsenal.ticks_for(def, int(def.params[&"fuse_ticks"]))
 
 	await _step(attack, 4)
-	_check(FcGrenadeCook.pin_tick(player) >= 0, "holding fire pulls the pin")
+	_check(GSSimFcWho.new().pin_held(player), "holding fire pulls the pin")
 	await _step(attack, fuse + 4)
 	_check(went_off.size() == 1 and _game.combat.health_of(ME).health <= 0.0, "held past the fuse it goes off and kills the holder",
 		"off %d, health %s" % [went_off.size(), _game.combat.health_of(ME).health])
@@ -94,7 +93,7 @@ func _run() -> void:
 	player = await _ready_hands()
 	await _step(attack, 4)
 	var drops_before: int = _game.weapon_drops.count()
-	Wiring.drop_for_death(_game, player)
+	GSSimFcWho.new().drop_for_death(_game, player)
 	_check(_game.projectiles.describe()["live"] == 1, "dying with the pin out leaves a live grenade", str(_game.projectiles.describe()))
 	_check(_game.weapon_drops.count() == drops_before, "and no empty grenade on the floor", "%d -> %d" % [drops_before, _game.weapon_drops.count()])
 	player.arsenal.set(&"_charge_started", -1)
@@ -105,14 +104,14 @@ func _run() -> void:
 	await _step(attack, 4)
 	player.arsenal.disabled = true
 	await _step(attack, 1)
-	_check(FcGrenadeCook.pin_tick(player) < 0, "a freeze puts the pin back")
+	_check(not GSSimFcWho.new().pin_held(player), "a freeze puts the pin back")
 	player.arsenal.disabled = false
 
 	player = await _ready_hands()
 	await _step(attack, 4)
 	drops_before = _game.weapon_drops.count()
 	await _step([GSWeaponCommand.BUTTON_ATTACK, GSWeaponCommand.BUTTON_DROP], 8)
-	_check(FcGrenadeCook.pin_tick(player) >= 0, "the drop key does not put a live grenade down")
+	_check(GSSimFcWho.new().pin_held(player), "the drop key does not put a live grenade down")
 	await _step([GSWeaponCommand.BUTTON_DROP], TICK_RATE)
 	_check(_game.weapon_drops.count() == drops_before, "and held through the throw it drops nothing after",
 		"%d -> %d" % [drops_before, _game.weapon_drops.count()])
@@ -125,7 +124,7 @@ func _run() -> void:
 	var slot := def.slot
 	player.hold(slot)
 	await _step(attack, TICK_RATE * 2)
-	_check(player.arsenal.current_def() != null and FcGrenadeCook.pin_tick(player) >= 0, "fire held through the cooldown pulls the next pin after it",
+	_check(player.arsenal.current_def() != null and GSSimFcWho.new().pin_held(player), "fire held through the cooldown pulls the next pin after it",
 		"next use %s, tick %d" % [player.arsenal.get(&"_next_use_tick"), _game.current_tick()])
 	var live: int = _game.projectiles.describe()["live"]
 	await _step([], 4)

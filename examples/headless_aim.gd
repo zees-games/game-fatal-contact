@@ -39,7 +39,7 @@ func _check(condition: bool, what: String, detail: String = "") -> void:
 
 
 func _now() -> int:
-	return _game.get_tick() if _game.has_method(&"get_tick") else 1
+	return _game.current_tick()
 
 
 func _boot() -> void:

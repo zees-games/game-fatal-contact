@@ -369,15 +369,15 @@ func _test_killcam() -> void:
 	r.rules = _feel.recoil
 	r.catalogue = FcContent.weapon_catalogue()
 	r.tick_rate = TICK_RATE
-	_check(r.shots(_aux(&"rifle", 10), 0.016).is_empty(), "the first frame only learns the fire count")
-	var burst := r.shots(_aux(&"rifle", 13), 0.016)
+	_check(GSSimFcKillScreen.recoil_shots(r, &"rifle", _aux(&"rifle", 10), 0.016).is_empty(), "the first frame only learns the fire count")
+	var burst: Array = GSSimFcKillScreen.recoil_shots(r, &"rifle", _aux(&"rifle", 13), 0.016)
 	_check(burst.size() == 3, "three rounds in one frame are three kicks", str(burst.size()))
 	var pitches := PackedFloat32Array()
 	for o in burst:
 		pitches.append(o.recoil.x)
 		r.kick(o)
 	for _i in 6:
-		for o in r.shots(_aux(&"rifle", (13 + _i + 1)), 6.0 / TICK_RATE):
+		for o in GSSimFcKillScreen.recoil_shots(r, &"rifle", _aux(&"rifle", (13 + _i + 1)), 6.0 / TICK_RATE):
 			pitches.append(o.recoil.x)
 			r.kick(o)
 	_check(pitches[0] > 0.0 and pitches[pitches.size() - 1] > pitches[0] and burst[0].recoil_signed, "a mirrored killer (no recorded kick) climbs by the weapon's own pattern", str(pitches))
@@ -402,11 +402,11 @@ func _test_killcam() -> void:
 	screen.queue_free()
 	cam.queue_free()
 	r.clear()
-	var _first := r.shots(_aux(&"rifle", 4095), 0.016)
-	_check(r.shots(_aux(&"rifle", 1), 0.016).size() == 2, "the fire count wraps at 4096")
-	_check(r.shots(_aux(&"rifle", 3000), 0.016).size() == KillPovRecoil.MAX_SHOTS, "a jump replays at most a few rounds")
+	var _first: Array = GSSimFcKillScreen.recoil_shots(r, &"rifle", _aux(&"rifle", 4095), 0.016)
+	_check(GSSimFcKillScreen.recoil_shots(r, &"rifle", _aux(&"rifle", 1), 0.016).size() == 2, "the fire count wraps at 4096")
+	_check(GSSimFcKillScreen.recoil_shots(r, &"rifle", _aux(&"rifle", 3000), 0.016).size() == KillPovRecoil.MAX_SHOTS, "a jump replays at most a few rounds")
 	var flat := KillPovRecoil.new()
-	var _f := flat.shots(_aux(&"rifle", 1, Vector2(0.9, -0.2)), 0.016)
-	var recorded := flat.shots(_aux(&"rifle", 2, Vector2(0.9, -0.2)), 0.016)
+	var _f: Array = GSSimFcKillScreen.recoil_shots(flat, &"rifle", _aux(&"rifle", 1, Vector2(0.9, -0.2)), 0.016)
+	var recorded: Array = GSSimFcKillScreen.recoil_shots(flat, &"rifle", _aux(&"rifle", 2, Vector2(0.9, -0.2)), 0.016)
 	_check(recorded.size() == 1 and recorded[0].recoil.is_equal_approx(Vector2(0.9, -0.2)), "with no rules the recorded kick is replayed as it was")
 	_finished += 1

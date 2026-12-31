@@ -82,7 +82,7 @@ func _check_side(drops: GSWeaponDrops, side: String, t: float) -> void:
 		if e.has("ground_in"):
 			continue
 		_checked[0 if side == "s" else 1] += 1
-		var fall: float = drops.call("_sweep_down", body, body.global_transform, 3.0).length()
+		var fall: float = drops.get("_rows").fall_of(body, 3.0)
 		var embed := _embedded(body, drops)
 		var key := "%s:%d" % [side, id]
 		if embed > 0.05 and not _seen.has(key + "e"):
@@ -167,7 +167,12 @@ func _embedded(body: RigidBody3D, drops: GSWeaponDrops) -> float:
 	q.motion = Vector3.ZERO
 	q.margin = 0.001
 	q.recovery_as_collision = true
-	q.exclude_bodies = drops.call("_drop_rids", body)
+	var others: Array[RID] = []
+	for e: Dictionary in drops.get("_entries").values():
+		var other: RigidBody3D = e["body"]
+		if other != body:
+			others.append(other.get_rid())
+	q.exclude_bodies = others
 	var r := PhysicsTestMotionResult3D.new()
 	if not PhysicsServer3D.body_test_motion(body.get_rid(), q, r):
 		return 0.0

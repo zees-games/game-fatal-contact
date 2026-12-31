@@ -195,7 +195,7 @@ func _touch(feet: Vector3) -> bool:
 		var n := _volumes[i]
 		if (_hits.has(i) or _tried.has(i)) and n.volume.kind != "hurt":
 			continue
-		if not n.active() or not n._touches(_info) or not n._admits(_io, _info):
+		if not GSSimMapVolumes.is_active(n) or not n._touches(_info) or not GSSimMapVolumes.admits(n, _io, _info):
 			continue
 		if n.volume.kind == "hurt":
 			return true

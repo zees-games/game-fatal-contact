@@ -9,16 +9,12 @@ func _init() -> void:
 	GSFrameCost.enabled = true
 	h.start(self)
 	for i in 200:
-		h._on_process()
+		h.on_process()
 	var n := 5000
 	var t0 := Time.get_ticks_usec()
 	for i in n:
-		h._on_process()
+		h.on_process()
 	var per := float(Time.get_ticks_usec() - t0) / n
-	var t1 := Time.get_ticks_usec()
-	for i in n:
-		var _r := h._read()
-	var rd := float(Time.get_ticks_usec() - t1) / n
-	print("HITCH_COST on_process_us=%.2f read_us=%.2f" % [per, rd])
+	print("HITCH_COST on_process_us=%.2f" % per)
 	h.stop()
 	quit()

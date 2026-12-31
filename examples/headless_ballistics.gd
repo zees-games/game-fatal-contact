@@ -109,7 +109,7 @@ func _run() -> void:
 	_game.bullet_bridge.bullet_hit.connect(func(_id: int, d: GSDamage) -> void:
 		info.hits.append(d)
 		info.point = d.point
-		info.ticks = _game.get_tick() if _game.has_method(&"get_tick") else 0)
+		info.ticks = _game.current_tick())
 	for _i in 80:
 		_game.tick({})
 		await get_tree().physics_frame

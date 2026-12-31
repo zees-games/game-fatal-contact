@@ -80,6 +80,6 @@ func _feed(event: InputEvent) -> void:
 
 
 func _heal(event: InputEvent, sampler: Object) -> void:
-	FcHeldRelease.heal_shift(event, sampler, null)
+	GSSimFcFireKeys.heal_shift(FcHeldRelease, event, sampler, null)
 	Input.flush_buffered_events()
 	await get_tree().process_frame

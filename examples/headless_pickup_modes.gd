@@ -114,7 +114,7 @@ func _pickup_case(game: FcGame, mode: FcMode, case: String, taker: FcPlayer, vic
 	var y: float = taker.controller.state.position.y
 	taker.controller.state.position = Vector3(0.0, y, 0.0)
 	victim.controller.state.position = Vector3(0.0, y, -AHEAD)
-	Wiring.drop_for_death(game, victim)
+	GSSimFcWho.new().drop_for_death(game, victim)
 	_check(drops.count() == 1, "%s %s: the kill leaves the gun lying" % [mode.id, case], "%d drops; victim alive %s slot %d carries %s disabled %s" % [
 		drops.count(), victim.is_alive(), victim.arsenal.current_slot(), victim.arsenal.carries(dropped), victim.arsenal.disabled])
 	if drops.count() != 1:

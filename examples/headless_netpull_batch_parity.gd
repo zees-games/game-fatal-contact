@@ -294,7 +294,7 @@ func _read(nets: Array) -> Array:
 			out.append(net.get(f))
 		out.append(net.identity.always_relevant)
 		out.append(net.identity.interest_aim)
-		out.append(net._encode(net.net_vars)[0])
+		out.append(GSNetSimCodec.create(net).encode_state(net, net.net_vars, 0)[0])
 	return out
 
 

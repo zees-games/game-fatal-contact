@@ -146,7 +146,7 @@ func _run_part3(game, me, view, enemy, f_mine: GSObjectiveFlag, f_enemy: GSObjec
 	# 3. The drop key: the flag leaves ahead of the aim, flies, and rests upright.
 	client.get("_sampler").look_at_angles(yaw, 10.0)
 	await _wait(0.3)
-	var dropped := FcFlagCarry.try_drop(game, me.player_id, me)
+	var dropped: bool = GSSimFcWho.new().drop_flag(FcFlagCarry, game, me.player_id, me)
 	_check(dropped and f_enemy.state == GSObjectiveFlag.State.DROPPED, "the drop key drops the flag")
 	await _wait(0.12)
 	_check(FcFlagCarry.flying(game, enemy), "it flies")

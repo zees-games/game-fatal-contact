@@ -5,7 +5,7 @@ extends Node
 
 const FcWeaponRoles := preload("../game/fc_weapon_roles.gd")
 ## Support-check period (a rest may be woken by it) and the ticks a forced rest is grounded for.
-const WAKE_EVERY_SEC := GSWeaponDrops.SUPPORT_EVERY
+const WAKE_EVERY_SEC := 0.5
 const GROUND_TICKS := 2
 const TICKS := 64
 ## Seconds each seed is watched: a drop still moving after this counts as never settling.

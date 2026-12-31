@@ -126,7 +126,7 @@ func _test_horde() -> void:
 			break
 
 	if shooter != null:
-		horde.note_fire(shooter.player_id, monster.position() + Vector3(6.0, 0.0, 0.0))
+		GSSimFcPosts.horde_hears(horde, shooter.player_id, monster.position() + Vector3(6.0, 0.0, 0.0))
 		horde.tick(1.0 / float(TICK_RATE))
 		_check(
 			brain.context.has_condition(GSNpcAiConditions.HEAR_COMBAT),

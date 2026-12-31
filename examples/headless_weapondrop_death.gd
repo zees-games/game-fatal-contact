@@ -70,7 +70,7 @@ func _note_gaps(e: int, drops: GSWeaponDrops, client: GSWeaponDrops, gap: Array,
 	for side in 2:
 		var layer: GSWeaponDrops = drops if side == 0 else client
 		var b: RigidBody3D = layer.get("_entries")[e]["body"]
-		var g: float = (layer.call("_sweep_down", b, b.global_transform, 3.0) as Vector3).length()
+		var g: float = layer.get("_rows").fall_of(b, 3.0)
 		if side == 1:
 			held = g
 		if g > gap[side]:
@@ -183,7 +183,7 @@ func _drop_deaths(game: FcGame, player: Object, drops: GSWeaponDrops, mask: int)
 			given += 1
 			player.controller.state.position = Vector3(sp.x, g, sp.y)
 			var before: Array = drops.get("_entries").keys()
-			Wiring.drop_for_death(game, player)
+			GSSimFcWho.new().drop_for_death(game, player)
 			for e: int in drops.get("_entries").keys():
 				if not before.has(e):
 					sent[e] = [id, Vector2(sp.x, sp.y)]
