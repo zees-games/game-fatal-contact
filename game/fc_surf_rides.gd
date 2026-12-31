@@ -151,32 +151,6 @@ func is_on() -> bool:
 
 # --- Recording -----------------------------------------------------------------------
 
-## Before any of [param ids] in [param players] simulates a tick [method begin_tick] answered true for: where each
-## stands, which is what its command is judged from.
-# native-twin: GSSimFcRides.before_all
-func before_all(ids: Array[int], players: Variant) -> void:
-	_native.before_all(self, ids, players)
-
-
-## Player [param id] left an island, from the standing state [param from]: whether its ride is being recorded.
-# native-twin: GSSimFcRides.ride_began
-func ride_began(id: int, from: GSFpsState) -> bool:
-	return _native.ride_began(self, id, from)
-
-
-## Player [param id]'s ride came to nothing.
-# native-twin: GSSimFcRides.ride_dropped
-func ride_dropped(id: int, reason: String) -> void:
-	_native.ride_dropped(self, id, reason)
-
-
-## Player [param id] came to rest on floor [param to] after a ride from floor [param from]; [param far] when it is
-## more than a hop between neighbouring floors.
-# native-twin: GSSimFcRides.ride_ended
-func ride_ended(id: int, from: int, to: int, far: bool) -> void:
-	_native.ride_ended(self, id, from, to, far)
-
-
 ## The island that names [param island]'s floor: a floor a kerb splits is one place to a rider.
 func canonical(island: int) -> int:
 	if island < 0:
@@ -386,15 +360,6 @@ func attach_surf(surf: Object) -> void:
 ## The key recordings of [param edge] are filed under.
 func edge_key(edge: FcSurf.Edge) -> String:
 	return "%d>%d" % [canonical(nav.island_at(edge.from, 2.0)), canonical(edge.course.landing_island)]
-
-
-## One of edge [param edge_id]'s rides if a recording is among them; otherwise empty, and the planned cache rides.
-func pick(edge_id: int) -> Dictionary:
-	var key: String = _edge_keys.get(edge_id, "")
-	if key == "" or book.recorded_count(key) == 0:
-		return {}
-	var entry := GSBotSurfRide.pick(book, key, rng)
-	return entry if entry.get("source", "") == GSBotRideBook.RECORDED else {}
 
 
 ## Writes one recorded action into a bot's intent.
