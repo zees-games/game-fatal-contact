@@ -205,16 +205,6 @@ func note_respawn(at: Vector3) -> void:
 	respawn_at = at
 	_respawn_since_ms = Time.get_ticks_msec()
 
-## Hides what is still showing of a body drawn before its respawn; [method _mend_body] draws it once it has arrived.
-func _hold_for_respawn() -> void:
-	if body_mesh == null or not body_mesh.visible:
-		return
-	body_mesh.visible = false
-	if held != null:
-		held.visible = false
-	_fell = true
-	_down_seen_dead = true
-
 func _went_down() -> void:
 	_down_at_ms = Time.get_ticks_msec()
 	_down_seen_dead = not is_alive()
