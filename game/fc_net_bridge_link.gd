@@ -402,26 +402,7 @@ func _on_jail_changed() -> void:
 
 ## Sends a request to the server. Client side.
 func send_request(kind: int, body: PackedByteArray = PackedByteArray()) -> void:
-	if net == null or net.is_server or link == null:
-		return
-
-	var writer := GSNetWriter.new()
-	var wrote := net.messages.encode(FcRequest.new(kind, body), writer)
-
-	if not wrote.ok:
-		return
-
-	_send_held(link.send_request, writer.to_bytes())
-
-
-func _send_held(sender: Callable, payload: PackedByteArray) -> void:
-	if net == null or not net.latency.delaying():
-		sender.call(payload)
-		return
-	var weak: WeakRef = weakref(link)
-	net.latency.hold(func() -> void:
-		if weak.get_ref() != null:
-			sender.call(payload))
+	_send_native.request(self, kind, body)
 
 
 ## A launch the server announced, flown here as a copy. Client side.

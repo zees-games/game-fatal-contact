@@ -84,53 +84,6 @@ static func attached_to(
 	return link
 
 
-## One encoded voice frame, server to one listener.
-##
-## [b]Never a broadcast, and the loop over listeners is deliberately not here.[/b]
-## [GSVoiceRouter] decides who hears a speaker — everybody, a team, or whoever is
-## within range — and a `send(bytes, 0)` convention here would quietly deliver a
-## proximity packet to the whole server. This family has shipped that exact bug once
-## already, through a bot registered as peer 0.
-func send_voice(peer_id: int, payload: PackedByteArray) -> void:
-	if peer_id <= 0 or not _live():
-		return
-
-	voice_sent += 1
-	_cost(&"voice", 1, payload)
-
-	if loopback.is_valid():
-		loopback.call(&"voice", peer_id, payload)
-	else:
-		_net_voice.rpc_id(peer_id, payload)
-
-
-
-# hot-script: hook of the transport, one packet to one peer
-## The physics props that moved, server to one client. A lost one is made good by the next.
-func send_props(peer_id: int, payload: PackedByteArray) -> void:
-	if peer_id <= 0 or not _live():
-		return
-	_cost(&"props", 1, payload)
-	if loopback.is_valid():
-		loopback.call(&"props", peer_id, payload)  # perf-lint: allow dynamic_call a test's loopback is a Callable
-	else:
-		_net_props.rpc_id(peer_id, payload)
-
-
-## One captured voice frame, client to server.
-func send_voice_frame(payload: PackedByteArray) -> void:
-	if not _live():
-		return
-
-	voice_sent += 1
-	_cost(&"voice", 1, payload)
-
-	if loopback.is_valid():
-		loopback.call(&"voice_frame", 1, payload)
-	else:
-		_net_voice_frame.rpc_id(1, payload)
-
-
 ## One gs-map protocol message, server to one peer.
 ##
 ## [b]A [Dictionary] rather than bytes, and it is the one thing on this link that is
@@ -195,18 +148,12 @@ func _net_event(payload: PackedByteArray) -> void:
 ## conceals, and a resent one arrives after the frames either side of it have played.
 @rpc("authority", "unreliable", "call_remote", CHANNEL_VOICE)
 func _net_voice(payload: PackedByteArray) -> void:
-	voice_received += 1
-	_cost(&"voice", 0, payload)
-
-	if bridge != null:
-		bridge.receive_voice(payload)
+	ingest(&"voice", payload)
 
 
 @rpc("authority", "unreliable", "call_remote", CHANNEL_STATE)
 func _net_props(payload: PackedByteArray) -> void:
-	_cost(&"props", 0, payload)
-	if bridge != null:
-		bridge.receive_props(payload)
+	ingest(&"props", payload)
 
 
 ## A client's captured audio. The speaker is stamped by the server from the transport's
@@ -214,11 +161,7 @@ func _net_props(payload: PackedByteArray) -> void:
 ## could put words in anybody's mouth, and the only symptom is exactly that.
 @rpc("any_peer", "unreliable", "call_remote", CHANNEL_VOICE)
 func _net_voice_frame(payload: PackedByteArray) -> void:
-	voice_received += 1
-	_cost(&"voice", 0, payload)
-
-	if bridge != null:
-		bridge.receive_voice_frame(multiplayer.get_remote_sender_id(), payload)
+	ingest(&"voice_frame", payload)
 
 
 ## A map-change announcement from the server.
@@ -251,26 +194,6 @@ func deliver_map(method: StringName, from_peer_id: int, payload: Dictionary) -> 
 		bridge.receive_map(payload)
 	else:
 		bridge.receive_map_report(from_peer_id, payload)
-
-
-## Hands a payload to this end as though it had arrived over the wire: the voice kinds this game
-## routes itself, every other kind through [method GSGameNetLink.deliver].
-func deliver(method: StringName, from_peer_id: int, payload: PackedByteArray) -> void:
-	match method:
-		&"voice":
-			if bridge != null:
-				voice_received += 1
-				_cost(&"voice", 0, payload)
-				bridge.receive_voice(payload)
-		&"props":
-			_net_props(payload)
-		&"voice_frame":
-			if bridge != null:
-				voice_received += 1
-				_cost(&"voice", 0, payload)
-				bridge.receive_voice_frame(from_peer_id, payload)
-		_:
-			super.deliver(method, from_peer_id, payload)
 
 
 func describe() -> Dictionary:
