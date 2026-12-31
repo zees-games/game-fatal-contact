@@ -50,50 +50,8 @@ func apply_loadout(id: int, at_spawn := false) -> void:
 ## takes the stored or default loadout) when no kit can be drawn. The difficulty filter reads the
 ## server's `bot_difficulty`.
 func _give_bot_loadout(player: FcPlayer) -> bool:
-	if loadouts == null:
-		return false
-	if bot_loadouts == null:
-		bot_loadouts = FcBotLoadouts.new()
-		GSLog.info(CHANNEL, "bot loadouts loaded", {"kits": bot_loadouts.load_from(), "sv_bot_loadouts": FcBotLoadouts.mode})
-	var difficulty := ""
-	if has_meta(GSBotSettings.META):
-		difficulty = GSBotSettings.of(self).difficulty()
-	# sl_* laps (--sim_sections 2): where a respawning bot's kit give spends its time.
-	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	var drawn := bot_loadouts.draw(loadouts, _loadout_key(player.player_id), player.player_id, difficulty)
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sl_draw", t_lap)
-	if drawn == null:
-		return false
-	if FcBotLoadouts.regive_supported:
-		# By name: the property exists only from gs-weapon API 56.
-		player.arsenal.set(&"reuse_behaviours", FcBotLoadouts.regive)
-	player.give_loadout(drawn.entries)
-	player.set_meta(&"bot_loadout", drawn.kit.id)
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sl_give", t_lap)
-	_fit_bot_attachments(player, drawn.kit)
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sl_fit", t_lap)
-	arm_for_mode(player)
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sl_arm", t_lap)
-	FcLoadoutGuard.ensure_armed(player)
-	if t_lap != 0: FcFrameProbe.lap(&"sl_guard", t_lap)
-	return true
+	return GSSimFcTickGame.give_bot_loadout(self, player)
 
-## Fits [param kit]'s attachments to the guns [param player] carries, through the arsenal's attachments catalogue.
-func _fit_bot_attachments(player: FcPlayer, kit: FcBotLoadouts.Kit) -> void:
-	if kit.attachments.is_empty() or player.arsenal.attachments == null:
-		return
-	for slot in player.arsenal.slots():
-		var held := player.arsenal.slot_at(slot)
-		if held == null or held.def == null or not kit.attachments.has(String(held.def.id)):
-			continue
-		var fitting := GSWeaponFitting.make(held.def.id)
-		var mounts: Variant = kit.attachments[String(held.def.id)]
-		if mounts is Dictionary:
-			for mount: Variant in mounts:
-				fitting.fit(StringName(str(mount)), StringName(str(mounts[mount])))
-		var res: GSResult = player.arsenal.fit(slot, fitting)
-		if not res.ok:
-			GSLog.debug(CHANNEL, "a bot attachment did not fit", {"kit": String(kit.id), "weapon": String(held.def.id), "error": str(res.error)})
 
 ## Why the B menu has nothing to choose right now, or "": a mode that decides what everybody
 ## carries (gun game) makes a loadout pointless, and the menu says so rather than

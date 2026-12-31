@@ -523,15 +523,6 @@ func _empty_hands() -> void:
 	chute.held_before = 0
 
 
-## An equipment item with no weapon behind it.
-# hot-script: once per loadout handed out, never per tick
-func _wear_gear(id: StringName) -> void:
-	if id == &"armour":
-		health.add_armour(100.0)
-	elif id == &"parachute":
-		chute_worn = true
-
-
 ## The shared weapon table, for anything else in the game that reads a definition.
 static func weapon_catalogue() -> GSWeaponCatalogue:
 	return _catalogue()
@@ -594,69 +585,17 @@ static func _better_hand(have: int, slot: int) -> int:
 ## Holds [param slot] at once. A spawn into a round's freeze has the arsenal disabled, where `select`
 ## refuses and a bot (which presses no slot key) would stay on the knife it was given first.
 func hold(slot: int) -> void:
-	if not arsenal.equip(slot):
-		var _selected := arsenal.select(slot, controller.state.tick)
+	GSSimFcTickGame.hold_slot(self, slot)
 
-# --- Loadout ---------------------------------------------------------------
 
-## Gives the weapons a resolved loadout names. [param entries] is what [method
-## GSLoadoutManager.resolve] returns: dictionaries of `slot`, `arsenal_slot`, `item` and `count`.
+## Gives a player the resolved loadout, including equipment and the melee fallback.
 func give_loadout(entries: Array[Dictionary]) -> void:
-	# sg_* laps (--sim_sections 2) split sl_give: clear, the item gives, the melee fallback, the hold.
-	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	_empty_hands()
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sg_clear", t_lap)
+	GSSimFcTickGame.give_loadout(self, entries)
 
-	var catalogue := arsenal.catalogue
-	var hand := 0
 
-	for entry in entries:
-		var item: GSItem = entry["item"]
-
-		if not catalogue.has(item.id):
-			# An equipment item with no weapon behind it. Armour goes through here.
-			_wear_gear(item.id)
-			continue
-
-		var res := arsenal.give(item.id)
-
-		if not res.ok:
-			# [b]`GSLog`, not `push_warning`.[/b] A loadout entry the arsenal refused is a RUNTIME
-			# condition an operator would want to see -- somebody spawned without the weapon they
-			# picked -- so it belongs in the log file, on a channel, with the item that caused it.
-			GSLog.warn(
-				CHANNEL,
-				"a loadout item could not be given",
-				{
-					"item": String(item.id),
-					"player": player_id,
-					"detail": res.error.message,
-				}
-			)
-			continue
-
-		hand = _better_hand(hand, catalogue.get_def(item.id).slot)
-
-	# Something under the 1 key whatever the document said. A loadout from before the
-	# melee slot names none, and a player whose last magazine runs dry should still have
-	# something to swing.
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sg_items", t_lap)
-	if not arsenal.has_slot(AwWeaponIds.SLOT_MELEE):
-		var _knife := arsenal.give(FcContent.melee_id())
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sg_melee", t_lap)
-
-	if hand > 0:
-		hold(hand)
-	if t_lap != 0: FcFrameProbe.lap(&"sg_hold", t_lap)
-
-## The default loadout, for a player who has not chosen one.
 func give_default_loadout() -> void:
-	_empty_hands()
+	GSSimFcTickGame.give_default_loadout(self)
 
-	for id in FcContent.default_loadout():
-		var _given := arsenal.give(id)
-
-	hold(FcContent.DEFAULT_SLOT)
 
 # --- Lifecycle -------------------------------------------------------------
 
