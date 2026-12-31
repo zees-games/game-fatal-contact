@@ -31,6 +31,8 @@ var game: Node = null
 ## The network side ([FcNetProps]), whose sends gs-sim paces after each of the authority's steps.
 var net_side: Object = null
 var _gather: Object = null
+var _native: Object = ClassDB.instantiate(&"GSSimFcSystems")
+var _roster_generation := -1
 var _players := []
 var _radii := PackedFloat64Array()
 var _heights := PackedFloat64Array([HEIGHT])
@@ -113,10 +115,9 @@ static func _make(p_game: Node):
 	f.prop_mask = layout.collision_mask(&"prop")
 	f.walls = layout.mask_of([&"world"] as Array[StringName])
 	f.rules = {"kill_y": map.floor_y - 40.0}
-	f.draw_blast = made._draw_blast
 	made.add_child(f)
 	made.field = f
-	var _on := f.exploded.connect(made._on_exploded)
+	made._native.attach_map_props(made)
 	return made
 
 
@@ -170,8 +171,6 @@ func _finish(rows: Array, drawn: Array) -> void:
 			unseen += 1
 	if unseen > 0:
 		GSLog.warn(CHANNEL, "physics props nobody can see: their models are not here", {"map": String(game.map.id), "props": unseen})
-	if field.authoritative:
-		var _on: int = game.match_state_changed.connect(_on_match_state)
 	carry_placed()
 	FcTraceMirror.hold(game.map.collision_root, field)
 	if field.authoritative and GSSim.has(&"contacts"):
@@ -180,8 +179,6 @@ func _finish(rows: Array, drawn: Array) -> void:
 			_gather = null
 		elif _gather != null and _gather.has_method(&"gather_stock"):
 			_gather.call(&"gather_stock", FcPlayer, GSFpsState, GSWeaponArsenal)
-		var _joins: int = game.player_added.connect(_on_people_changed.unbind(1))
-		_on_people_changed()
 	GSLog.info(CHANNEL, "physics props", {"map": String(game.map.id), "props": rows.size(), "authority": field.authoritative})
 
 
@@ -191,91 +188,9 @@ func carry_placed() -> void:
 		_carried = FcMapLayer.carry_phys(field, FcPropHulls.rows_on(game.map.collision_root), String(game.map.id), field.authoritative)
 
 
-## Somebody joined or left: who the gather reads, and who is told of a death.
-func _on_people_changed() -> void:
-	_players = []
-	for id: int in game.player_ids():
-		var player: FcPlayer = game.player_for(id)
-		if player == null:
-			continue
-		_players.append(player)
-		if not player.tree_exiting.is_connected(_on_people_changed):
-			var _on: int = player.tree_exiting.connect(_on_people_changed)
-			_on = player.health.alive_changed.connect(_on_alive_changed.unbind(1))
-	_on_alive_changed()
-
-
-## Somebody died or came back: the dead push nothing.
-func _on_alive_changed() -> void:
-	_radii.resize(_players.size())
-	for i in _players.size():
-		_radii[i] = RADIUS if (_players[i] as FcPlayer).is_alive() else NOBODY
-
-
 ## Every prop back where the map has it: a new round, on the authority.
 func reset() -> void:
 	field.reset()
 	was_reset.emit()
 
 
-func _on_match_state(_from: int, to: int) -> void:
-	if to == GSMatch.State.LIVE:
-		reset()
-
-
-## The game's own explosions push the props and set them off.
-func _on_detonated(at: Vector3, spawn: GSWeaponSpawn) -> void:
-	if spawn != null and spawn.splash_radius > 0.0 and spawn.splash_damage > 0.0:
-		field.blast(at, spawn.splash_radius, spawn.splash_damage, 12.0, spawn.owner_entity)
-
-
-## A prop went off: the game's own explosion, so walls stop it, armour and team rules count, and the kill is [param by]'s.
-func _on_exploded(_id: int, at: Vector3, damage: float, radius: float, _force: float, by: int) -> void:
-	if not field.authoritative or game.combat == null:
-		return
-	var combat: GSCombatManager = game.combat
-	var owner_player: Variant = game.player_for(by) if by > 0 else null
-	# gs-combat takes no shot from the dead, so a chain that outlives who began it is nobody's.
-	var from := by if owner_player != null and owner_player.is_alive() else 0
-	var spawn := _blast_spawn(at, damage, radius, from)
-	spawn.damage_type = combat.damage_type(FcContent.DAMAGE_BLAST)
-	var shot := GSShot.make(WEAPON, from, spawn.tick, 0)
-	shot.origin = at
-	shot.direction = Vector3.DOWN
-	shot.damage = 0.0
-	shot.damage_type = spawn.damage_type
-	shot.splash_type = spawn.damage_type
-	shot.splash_radius = radius
-	shot.splash_damage = damage
-	shot.splash_hurts_owner = true
-	shot.max_range = 0.0
-	shot.impacts = [at]
-	shot.pellets = [shot.direction]
-	# gs-combat moves a shot back to its shooter, so the shooter is said to stand here for this one (see FcProjectiles).
-	var eye: Variant = null
-	if from > 0 and game.projectiles != null and game.projectiles.origin_of.is_valid():
-		eye = game.projectiles.origin_of.call(from)
-	if eye is Vector3:
-		combat.set_authoritative_origin(from, at)
-	combat.resolve_shot(shot)
-	if eye is Vector3:
-		combat.set_authoritative_origin(from, eye)
-	if game.projectiles != null:
-		game.projectiles.detonated.emit(at, spawn)
-
-
-func _blast_spawn(at: Vector3, damage: float, radius: float, by: int) -> GSWeaponSpawn:
-	var spawn := GSWeaponSpawn.new()
-	spawn.id = WEAPON
-	spawn.origin = at
-	spawn.splash_radius = radius
-	spawn.splash_damage = damage
-	spawn.owner_entity = by
-	spawn.tick = maxi(0, game.current_tick())
-	return spawn
-
-
-## The look and the sound are the game's own explosion's. The authority's was played by [method _on_exploded].
-func _draw_blast(at: Vector3, _radius: float) -> void:
-	if not field.authoritative and game.projectiles != null:
-		game.projectiles.detonated.emit(at, _blast_spawn(at, 0.0, 0.0, 0))

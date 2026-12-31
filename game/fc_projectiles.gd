@@ -156,6 +156,7 @@ var catalogue: GSWeaponCatalogue = null
 ## Where an entity's shots really start, or null: the game's answer, for
 ## [method _detonate]. See there for why a projectile layer has to ask.
 var origin_of: Callable = Callable()
+var _origin_game: Node = null
 
 ## `sv_grenade_*`: how a fused grenade bounces, rolls and stops (fc-weapons' `GSGrenade` bounce helpers, level 27).
 ## Null, or an older fc-weapons, keeps gs-sim's own (GSSimFcWorld).

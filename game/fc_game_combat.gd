@@ -448,9 +448,7 @@ func _build_projectiles() -> void:
 	projectiles.setup(combat, 22.0)  # The gravity players fall under (FcPlayer's tunables); the two must not drift.
 	projectiles.gadgets.attach(self, projectiles)
 	projectiles.catalogue = FcPlayer.weapon_catalogue()
-	projectiles.origin_of = func(entity_id: int) -> Variant:
-		var thrower := player_for(entity_id)
-		return thrower.muzzle_position() if thrower != null else null
+	projectiles._origin_game = self
 	projectiles.grenade_rules = grenades_rules
 	projectiles.rocket_rules = rocket_rules
 	if rocket_rules != null:
