@@ -35,6 +35,7 @@ var _fight_until: Dictionary = {}
 var _map: Object = null
 var _roam_cache: Array = [0, PackedVector3Array()]
 var _hooked: bool = false
+var _hit_sink := Callable()
 ## Counted by the native tick (gs-sim's world_pass.rs), which also has the recorder write its queue.
 var _since_refresh: float = 0.0
 var _refreshing: bool = false
@@ -67,23 +68,27 @@ func setup(p_game: Object, p_config: GSBotDemoConfig, p_store: GSBotDemoStore, p
 	recorder = GSBotDemoRecorder.new(demo, store)
 	recorder.is_server = true
 	recorder.tick_rate = tick_rate
+	recorder._player_game = weakref(game)
 	recorder.include_fn = func(subject: Variant) -> bool:
 		var p: Object = game.call(&"player_for", (subject as Vector2i).x) if game != null else null
 		return p != null and not p.has_meta(&"bot")
+	recorder._include_stock = recorder.include_fn
 	for schema in [place_schema(), engage_schema()]:
 		var registered := recorder.register(schema)
 		if not registered.ok:
 			return registered
 	_fresh_folds()
 	if game.has_signal(&"hit_confirmed"):
-		game.connect(&"hit_confirmed", _on_hit)
+		_hit_sink = _on_hit if _extended else _plays.hit.bind(self)
+		game.connect(&"hit_confirmed", _hit_sink)
 		_hooked = true
 	return GSResult.success(self)
 
 
 func release() -> void:
-	if _hooked and game != null and game.is_connected(&"hit_confirmed", _on_hit):
-		game.disconnect(&"hit_confirmed", _on_hit)
+	if _hooked and game != null and game.is_connected(&"hit_confirmed", _hit_sink):
+		game.disconnect(&"hit_confirmed", _hit_sink)
+	_hit_sink = Callable()
 	_hooked = false
 	if recorder != null:
 		recorder.include_fn = Callable()
@@ -220,11 +225,5 @@ func _sync_map() -> void:
 
 
 func _on_hit(attacker: int, victim: int, _amount: float, _point: Vector3, _head: bool, lethal: bool) -> void:
-	if recorder == null:
-		return
-	var tick := int(game.call(&"current_tick"))
-	_fight_until[attacker] = tick + int(FIGHT_HOLD * tick_rate)
-	_fight_until[victim] = tick + int(FIGHT_HOLD * tick_rate)
-	if _plays == null or not _plays.struck(attacker, victim):
-		return
-	var _r := recorder.end(Vector2i(attacker, 1), "kill" if lethal else "hit")
+	if _plays != null:
+		_plays.hit(attacker, victim, _amount, _point, _head, lethal, self)
