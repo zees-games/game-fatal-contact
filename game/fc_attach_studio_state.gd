@@ -1,4 +1,4 @@
-extends Control
+extends GSSimFcAttachStudioNode
 
 const Dress := preload("res://addons/fc_weapons/view/aw_attachment_dress.gd")
 

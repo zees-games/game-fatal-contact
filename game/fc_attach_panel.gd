@@ -1,4 +1,4 @@
-extends CanvasLayer
+extends GSSimFcAttachPanelNode
 ## The attachments screen over the game (docs/client.md, the Attachments key): the gun in hand in a studio of its own, what fits each mount and what it does to the stats (fc_attach_studio.gd).
 ## A pick goes to the server as Ask.ATTACH through [member send_fn]; offline, it is served here by the same `FcAttach.serve`. The rows follow the arsenal, which takes the server's fitting from the snapshot.
 
@@ -59,18 +59,6 @@ func close() -> void:
 	menu.close()
 	set_process(false)
 	open_changed.emit(false)
-
-
-func _process(_delta: float) -> void:
-	var arsenal := _arsenal()
-	# A switch, a drop or a death takes the gun the rows were for.
-	if arsenal == null or arsenal.current() == null or arsenal.current_slot() != _slot:
-		close()
-		return
-	var code := FcAttach.held_code(arsenal)
-	if code != _code:
-		_code = code
-		menu.show_fitting(arsenal.fitting_at(_slot))
 
 
 func _on_requested(mount: StringName, id: StringName) -> void:
