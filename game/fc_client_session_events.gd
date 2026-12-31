@@ -92,13 +92,7 @@ func _adopt(candidate: FcPlayer) -> void:
 		# [b]A spawn faces the way its mapper faced it, and the look is the sampler's.[/b]
 		# `GSFpsController.teleport` turns the controller's OWN sampler, and this client samples
 		# with its own.
-		player.spawned.connect(func(at: Transform3D) -> void:
-			_stop_death_eyes()
-			if FcLoadTimeline.seen("death"):
-				FcLoadTimeline.first_use("respawn")
-			if _sampler != null:
-				_sampler.look_at_angles(rad_to_deg(at.basis.get_euler().y), 0.0)
-		)
+		player.spawned.connect(_on_local_spawn)
 
 	_hear_the_local_player()
 	if not _arm_after_adopt and not spread:

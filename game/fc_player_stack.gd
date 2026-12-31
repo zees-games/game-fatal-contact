@@ -38,6 +38,7 @@ signal physics_applied(profile: GSPhysicsProfile)
 
 
 var classes: GSPlayerClassManager = null
+var _spawn_events := GSSimFcTickGame.new()
 ## The class everybody has while no mode swaps the catalogue. It carries [member FcConfig.player_regen] ([FcGame] writes it
 ## as a player joins): a class's 0 would turn the server's regeneration off at every spawn.
 var only_class: GSPlayerClassDef = null
@@ -498,27 +499,7 @@ func _on_player_added(player: FcPlayer) -> void:
 
 
 func _on_player_spawned(player: FcPlayer) -> void:
-	if not game.is_authority:
-		return
-
-	var key := str(player.player_id)
-	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-
-	# Before the alive flag: a pending class change lands on the spawn, and anything
-	# reading the class in an `alive_changed` handler should read the new one.
-	var landed := classes.apply_pending(key)
-	apply_class_numbers(player)
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sg_class", t_lap)
-	class_applied.emit(player.player_id, landed)
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sg_class_emit", t_lap)
-
-	var _alive := roster.set_alive(key, true)
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sg_alive", t_lap)
-	spawns.cancel_respawn(key)
-
-	if spectate.is_spectating(key):
-		spectate.end(key)
-	if t_lap != 0: FcFrameProbe.lap(&"sg_cancel", t_lap)
+	_spawn_events.player_spawned(player, self)
 
 
 func _on_player_killed(entry: GSKillFeed.Entry) -> void:
