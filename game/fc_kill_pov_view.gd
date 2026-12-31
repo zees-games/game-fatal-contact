@@ -76,75 +76,11 @@ func _init() -> void:
 		_replay_hands = Callable(screen, &"replay_hands").bind(self)
 
 
-func _start(cam: Camera3D, weapon: StringName = &"") -> void:
-	var began := Time.get_ticks_usec()
-	var lap := FcFrameProbe.lap_start()
-	_end()
-	lap = FcFrameProbe.lap(&"kv_end", lap)
-	_camera = cam
-	_replay_killer = killer_of(_replay_target)
-	recoil.clear()
-	var took := Time.get_ticks_usec()
-	hands = _take_rig(weapon)
-	FcFrameProbe.add(&"killview_rig", took)
-	hands.process_mode = Node.PROCESS_MODE_INHERIT
-	hands.visible = true
-	hands.name = "KillerHands"
-	if feel_rules != null:
-		hands.feel_rules = feel_rules
-	# The same rules again would still clear the rig's equip cache (the setter always does): a parked rig keeps its built guns, so the kill-screen equip is a swap, not a build (kv_rig 13 ms in the slow frames).
-	if hands.ads_rules != ads_rules:
-		hands.ads_rules = ads_rules
-	if hands.get_parent() != null:
-		hands.get_parent().remove_child(hands)
-	lap = FcFrameProbe.lap(&"kv_rig", lap)
-	cam.add_child(hands)
-	hands.set_process(false)  # gs-sim's frame steps it, once a frame
-	lap = FcFrameProbe.lap(&"kv_attach", lap)
-	_mount_arms(cam)
-	lap = FcFrameProbe.lap(&"kv_arms", lap)
-	flashes = _spare_fx if _live(_spare_fx) else _new_fx()
-	_spare_fx = null
-	if flashes.get_parent() != null:
-		flashes.get_parent().remove_child(flashes)
-	cam.add_child(flashes)
-	lap = FcFrameProbe.lap(&"kv_fx", lap)
-	crosshair = _spare_crosshair if _live(_spare_crosshair) else _new_crosshair()
-	_spare_crosshair = null
-	crosshair.visible = true
-	label = _spare_label if _live(_spare_label) else _new_label()
-	_spare_label = null
-	label.text = ""
-	label.visible = true
-	# A frame or so on, not this one: the next kill finds it built.
-	get_tree().create_timer(0.5).timeout.connect(_prepare_spare)
-	FcFrameProbe.lap(&"kv_hud", lap)
-	FcFrameProbe.add(&"killview_start", began)
-
-
-## A parked view model already holding [param weapon]; else one holding nothing; else the oldest (an unknown weapon: never one holding a gun); else a new one.
-func _take_rig(weapon: StringName) -> AwViewModel:
-	var pick := -1
-	for i in _rigs.size():
-		if not _live(_rigs[i]):
-			continue
-		var held := _rigs[i].equipped()
-		# No known weapon: only an empty rig, never the last kill's gun.
-		if weapon == &"" and held != &"":
-			continue
-		if weapon != &"" and _holds_current(_rigs[i], weapon):
-			pick = i
-			break
-		if pick < 0 or (held == &"" and _rigs[pick].equipped() != &""):
-			pick = i
-	if pick < 0:
-		return _new_hands()
-	var rig := _rigs[pick]
-	_rigs.remove_at(pick)
-	return rig
-
-
 ## Parks [param rig] under this layer, hidden and stopped; past [constant RIGS] the oldest goes.
+func _start(cam: Camera3D, weapon: StringName = &"") -> void:
+	start_view(cam, weapon)
+
+
 func _park_rig(rig: AwViewModel) -> void:
 	rig.aim(false)
 	rig.on_reset()
@@ -413,12 +349,6 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 ## eye's ray lands, and the spent case, the same calls the live rig makes (a remote flash is a watcher's: depth-tested, no tracer origin, no brass).
 func _fire_fx(id: StringName, outcome: GSWeaponOutcome, cam: Camera3D) -> void:
 	GSSimRigHooks.replay_shot(self, id, outcome, cam)
-
-
-## Ends the killer's screen. Its nodes are parked for the next kill, not freed: the next one then makes nothing.
-# native-twin: GSSimFcClientBits.end_view
-func _end() -> void:
-	_client_bits.end_view(self, KillPov)
 
 
 ## Puts the killer's screen under [param parent] and hands it to a kill view or killcam host as its `present_fn`.
