@@ -30,8 +30,6 @@ var _watching_respawn_waits := false
 func _watch_knives() -> void:
 	if net == null or not net.is_server or game == null:
 		return
-	if game.vehicles_on or _vehicle_net != null:
-		_vehicles().watch()
 	var layer: Node = game.knives
 	if layer == _watched_knives:
 		return

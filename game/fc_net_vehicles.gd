@@ -1,4 +1,4 @@
-extends RefCounted
+extends GSSimVehicleTransport
 ## The bridge's vehicle half: on the server one [code]fc_vehicle_net.gd[/code] entity per pad and the
 ## VEHICLES event naming them; on a client the mirrors they pose. Made only once `fc_vehicles` has
 ## been on, so a game without vehicles carries none of it.
@@ -8,6 +8,7 @@ const FcKnifeEvents := preload("fc_knife_events.gd")
 const FcEvents := preload("fc_events.gd")
 
 const ROOT := "res://addons/gs_vehicle/"
+var _vehicle_log: Script = GSLog
 
 ## The FcNetBridge, untyped so this file does not preload the scripts that preload it.
 var bridge = null
@@ -23,50 +24,6 @@ var _wire: Object = ClassDB.instantiate(&"GSSimVehicleWire") if ClassDB.class_ex
 var _body := PackedByteArray()
 
 
-## Server, every tick: new entities when the vehicles, their pads or the map changed.
-func watch() -> void:
-	var game = bridge.game
-	var on: bool = game.vehicles_on and game.vehicles != null and game.vehicles.pads != null
-	var map_id: StringName = game.map.id if game.map != null else &""
-	# `revision` moves when the running match's pads are edited (gs-vehicle 12; null before).
-	var pads_id: int = game.vehicles.pads.get_instance_id() if on else 0
-	var revision: Variant = game.vehicles.pads.get(&"revision") if on else null
-	if on == _on and pads_id == _pads_id and map_id == _map_id and revision == _revision:
-		return
-	_on = on
-	_pads_id = pads_id
-	_map_id = map_id
-	_revision = revision
-	release()
-	var listed: Array = []
-	if on:
-		for pad: Dictionary in mirrored(game.vehicles.pads):
-			var def: Object = game.vehicles.catalogue.get_vehicle(StringName(str(pad.get("vehicle", ""))))
-			if def == null:
-				continue
-			var made := _entity(def, null, 0)
-			if made != null:
-				made.pads = game.vehicles.pads
-				made.pad_id = str(pad.get("id", ""))
-				made.owner_node = game.vehicles
-				listed.append([made.identity.net_id, def.id, def.seats.size(),
-					made.mounts.ids().size() if made.mounts != null else 0])
-	var w := GSNetWriter.new()
-	w.write_varint(FcKnifeEvents.More.VEHICLES)
-	w.write_string(String(map_id))
-	w.write_varint(listed.size())
-	for row: Array in listed:
-		w.write_varint(row[0])
-		w.write_string(String(row[1]))
-	# After the rows, so a build that predates it stops before them: each row's wire layout, which
-	# is all a client without the definition needs to step over that vehicle.
-	for row: Array in listed:
-		w.write_varint(row[2])
-		w.write_varint(row[3])
-	_body = w.to_bytes()
-	bridge._send_event(0, FcEvents.Kind.MORE, _body)
-
-
 ## The rows that get an entity: the pads, and the vehicles somebody was in when their pad was
 ## edited, which are on no pad and still driven (gs-vehicle 18; none before).
 # hot-script: runs when the pads change, never per tick
@@ -75,47 +32,6 @@ static func mirrored(pads: Node) -> Array:
 	if pads.has_method(&"strays"):
 		rows.append_array(pads.strays())
 	return rows
-
-
-func signon(peer_id: int) -> void:
-	if not _body.is_empty():
-		bridge._send_event(peer_id, FcEvents.Kind.MORE, _body)
-
-
-## Client, on VEHICLES: a mirror for every id at once, since gs-net stops reading a snapshot at the
-## first entity it does not know.
-func apply(reader: GSNetReader) -> void:
-	var game = bridge.game
-	var _map_id := reader.read_string()
-	var count := reader.read_varint()
-	if not reader.ok():
-		return
-	release()
-	if (count > 0) != game.vehicles_on:
-		game.vehicles_on = count > 0
-		game.sync_vehicles()
-	if count == 0:
-		return
-	if game.vehicles == null or not ResourceLoader.exists(ROOT + "core/gs_vehicle_providers.gd"):
-		GSLog.error("vehicle", "the server has vehicles and this build cannot show them", {"count": count})
-		return
-	if game.vehicles.catalogue == null:
-		game.vehicles.catalogue = load(ROOT + "core/gs_vehicle_providers.gd").catalogue()
-	var rows: Array = []
-	for i in count:
-		rows.append([reader.read_varint(), StringName(reader.read_string())])
-	for row: Array in rows:
-		row.append(reader.read_varint())
-		row.append(reader.read_varint())
-	var sized := reader.ok()
-	for row: Array in rows:
-		var def: Object = game.vehicles.catalogue.get_vehicle(row[1])
-		if def != null:
-			var _made := _entity(def, _mirror_node(def), row[0])
-			continue
-		GSLog.error("vehicle", "the server has a vehicle this build does not", {"id": row[1]})
-		if sized:
-			var _held := _entity(stand_in(row[1], row[2], row[3]), null, row[0])
 
 
 ## A definition with nothing but the wire layout of the server's: an entity that is read and never

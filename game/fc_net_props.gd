@@ -1,11 +1,8 @@
-extends RefCounted
+extends GSSimFcPropTransport
 ## The network side of a map's physics props: what happened and a joiner's state go reliably as the MAP_PROPS sub-kind of
 ## MORE, the props that moved go unreliably on their own call. A field has an epoch, because a client changes map on its own
 ## time: it keeps what was said about a map it has not built yet, and drops moves of a field it has no state for.
 
-const FcKnifeEvents := preload("fc_knife_events.gd")
-const FcEvent := preload("fc_event.gd")
-const FcEvents := preload("fc_events.gd")
 const FcMapLayer := preload("fc_map_layer.gd")
 const CHANNEL := "arena.map_props"
 
@@ -76,60 +73,6 @@ func _state(peer: int) -> void:
 	_tell(peer, Op.STATE, _field.snapshot() if _field != null else PackedByteArray())
 
 
-# hot-script: rules an event: a joiner's state, or a send in which something happened to a prop; moves skip this
-func _tell(peer: int, op: int, bytes: PackedByteArray) -> void:
-	var w := GSNetWriter.new()
-	w.write_varint(FcKnifeEvents.More.MAP_PROPS)
-	w.write_varint(op)
-	w.write_varint(_epoch)
-	w.write_string(String(bridge.game.map.id))
-	w.write_varint(bytes.size())
-	w.write_bytes(bytes)
-	var body := w.to_bytes()
-	if body.size() > FcEvent.MAX_BODY:
-		GSLog.error(CHANNEL, "physics props too large for one event, dropped", {"bytes": body.size()})
-		return
-	bridge.send_event(peer, FcEvents.Kind.MORE, body)
-
-
-func _send(bytes: PackedByteArray, reliable: bool) -> void:
-	if reliable:
-		_news += 1
-		_tell(0, Op.NEWS, bytes)
-		if _news == NEWS_MAX:
-			_refresh.call_deferred()  # not inside the field's own step
-		return
-	bytes.append(_epoch)
-	if bridge._bridge_native != null:
-		bridge._bridge_native.send_props(bridge, bytes)
-
-
-## Client: one MAP_PROPS event.
-func apply(reader: GSNetReader) -> void:
-	var op := reader.read_varint()
-	var epoch := reader.read_varint()
-	var map := reader.read_string()
-	var bytes := reader.read_bytes(reader.read_varint())
-	if not reader.ok():
-		return
-	if op == Op.STATE:
-		_told.clear()
-		_told_map = map
-		_told_epoch = epoch
-	elif epoch != _told_epoch:
-		return
-	_told.append(bytes)
-	var props: Node = _props_now()
-	if props == null or not _same_map():
-		return
-	if props.field != _field:
-		_catch_up()
-	elif op == Op.STATE:
-		_give_state(bytes)
-	else:
-		var _ok := _field.receive(bytes)
-
-
 func _give_state(bytes: PackedByteArray) -> void:
 	_field.reset()
 	if _field.receive(bytes) or bytes.is_empty():
@@ -154,12 +97,3 @@ func _catch_up() -> void:
 	_give_state(_told[0])
 	for i in range(1, _told.size()):
 		var _ok := _field.receive(_told[i])
-
-
-# hot-script: hook that hands one packet to the native field
-## Client: the props that moved. Late, or of a field this end has no state for, is nothing.
-func moved(bytes: PackedByteArray) -> void:
-	if _field == null or not is_instance_valid(_field) or bytes.size() < 2 or bytes[bytes.size() - 1] != _told_epoch or not _same_map():
-		return
-	bytes.resize(bytes.size() - 1)
-	var _ok := _field.receive(bytes)
