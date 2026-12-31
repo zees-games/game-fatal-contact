@@ -248,20 +248,14 @@ func receive(payload: Dictionary) -> void:
 
 ## Presses the usable thing a player looks at in reach; true when there was one (so the key is spent), even if it was cooling down. Host only.
 func press_for(player, id: int) -> bool:
-	if not is_authority or use == null:
-		return false
-	var info := aim_of(player)
-	if info.is_empty() or not bool(info["in_range"]):
-		return false
-	var _pressed := use.press_entity(int(info["index"]), id, id, info["at"], source_team_of(game.team_of(id)))
-	return true
+	return world != null and world.io._clock.fc_press(self, player, id)
 
 
 ## The use key of player [param id] came up: a charge half set or half taken off stays as it was. Host only.
 # hot-script: rules when a use key comes up
 func release_for(id: int) -> void:
-	if is_authority and use != null:
-		use.release(id)
+	if world != null:
+		world.io._clock.fc_release(self, id)
 
 
 ## A map that goes away lets go of every key held on it: a bomb target and its unfinished hold keep each other alive.
@@ -273,15 +267,12 @@ func _exit_tree() -> void:
 ## Whether player [param id] lives and is still near enough to [param entity] to finish what its use key began.
 # hot-script: rules asked when a held key's time is over
 func near_use(id: Variant, entity: GSMapEntity) -> bool:
-	var player = game.player_for(int(id))
-	return player != null and player.is_alive() and player.muzzle_position().distance_to(entity.origin(world.io)) <= use.reach + 0.5
+	return world != null and world.io._clock.fc_near(self, int(id), entity)
 
 
 ## The prompt info for an eye at [param from] looking along [param dir], or empty. [param id] is the looker, whose side a bomb target asks for.
 func aim_from(from: Vector3, dir: Vector3, id: int = 0) -> Dictionary:
-	if use == null or world == null or not is_inside_tree():
-		return {}
-	return use.aim(world.get_world_3d().direct_space_state, from, dir, [], source_team_of(game.team_of(id)) if id != 0 and game != null else 0)
+	return world.io._clock.fc_aim(self, from, dir, id) if world != null else {}
 
 
 func aim_of(player) -> Dictionary:
