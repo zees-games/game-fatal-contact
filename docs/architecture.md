@@ -37,7 +37,7 @@ Every join between two addons is a few lines, and each is a few lines because th
 | movement → combat | `arsenal.movement/airborne/crouched` pushed from `GSFpsState` |
 | match → ui | `FcHud._on_kill`, a `GSKillFeed.Entry` → coloured fragments |
 | game → server | `FcModule` and `FcServices`, the two files that name gs-server |
-| combat → stats | `FcProgress._on_shot_resolved` / `_on_killed` |
+| combat → stats | `GSSimStatFeed.shot` / `damage` (gs-sim), `FcProgress._on_killed` |
 | stats → achievements | `GSAchievementStatsLink`, which differences rather than connecting ([services](services.md#progression)) |
 | stats → leaderboard | `FcBoards.submit_session`, once per session rather than per kill |
 | map → game | `FcMapSession.change_to_map` → `FcGame.change_map` |

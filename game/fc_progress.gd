@@ -154,8 +154,9 @@ func bind_world() -> void:
 	if _game == null or _game.combat == null or _game.match_node == null:
 		return
 
-	_game.combat.shot_resolved.connect(_on_shot_resolved)
-	_game.combat.damage_applied.connect(_on_damage_applied)
+	if _kill_feed != null and _kill_feed.native != null:
+		_game.combat.shot_resolved.connect(Callable(_kill_feed.native, &"shot"))
+		_game.combat.damage_applied.connect(Callable(_kill_feed.native, &"damage"))
 	_game.match_node.round_started.connect(_on_round_started)
 	_game.match_node.round_ended.connect(_on_round_ended)
 	_game.match_node.match_ended.connect(_on_match_ended)
@@ -169,8 +170,9 @@ func unbind_world() -> void:
 		return
 
 	if _game.combat != null and is_instance_valid(_game.combat):
-		_game.combat.shot_resolved.disconnect(_on_shot_resolved)
-		_game.combat.damage_applied.disconnect(_on_damage_applied)
+		if _kill_feed != null and _kill_feed.native != null:
+			_game.combat.shot_resolved.disconnect(Callable(_kill_feed.native, &"shot"))
+			_game.combat.damage_applied.disconnect(Callable(_kill_feed.native, &"damage"))
 
 	if _game.match_node != null and is_instance_valid(_game.match_node):
 		_game.match_node.round_started.disconnect(_on_round_started)
@@ -245,6 +247,7 @@ func _build() -> GSResult:
 	points = GSStatsPoints.new()
 	points.stat_id = FcStats.POINTS
 	points.record_fn = func(who: Variant, stat: StringName, value: float) -> void: record(int(who), stat, value)
+	_follow_combat()
 	rank = GSStatsRank.new()
 	rank.stat_id = FcStats.RANK_SCORE
 	rank.terms = [
@@ -319,6 +322,16 @@ func _build_kill_feed() -> void:
 		"map": String(_game.map.id) if _game != null and _game.map != null else "",
 		"mode": String(_game.mode.id) if _game != null and _game.mode != null else "",
 	}
+
+
+## What a shot and a hit count for is `GSSimStatFeed.shot` and `damage`, connected in [method bind_world]. They count for
+## the players of the game's own table and nobody else: gs-combat carries entity ids, and a monster must get no row.
+func _follow_combat() -> void:
+	if _game == null or _kill_feed.native == null:
+		return
+	_kill_feed.native.call(&"follow",
+		_game._players, FcStats.SHOTS_FIRED, FcStats.SHOTS_HIT, FcStats.DAMAGE_DEALT, FcStats.DAMAGE_TAKEN)
+	_kill_feed.native.call(&"assist", points.assists)
 
 
 func _build_boards() -> GSResult:
@@ -586,59 +599,6 @@ func _report_kill(killer: int, victim: int, entry: GSKillFeed.Entry) -> void:
 	})
 
 
-func _on_shot_resolved(shot: GSShot) -> void:
-	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	_shot_resolved(shot)
-	if t_lap != 0: FcFrameProbe.lap(&"st_prog_shot", t_lap)
-
-
-func _shot_resolved(shot: GSShot) -> void:
-	if shot == null or _game == null or _game.player_for(shot.attacker) == null:
-		return
-
-	# One shot is one shot, whatever it fired. A shotgun's nine pellets are nine
-	# damage events and one trigger pull, and counting the damage events instead is
-	# what makes an accuracy figure that says a shotgun player is nine times as
-	# accurate as a rifle player.
-	record(shot.attacker, FcStats.SHOTS_FIRED)
-
-	if shot.hit_anyone():
-		record(shot.attacker, FcStats.SHOTS_HIT)
-	var _filed := GSStatsDamage.report_shot_outcome(_kill_feed, shot)
-
-	# Walls the round crossed, for the site's Penetration cost panel; the shape is gs-stats'.
-	if _kill_feed != null:
-		var _walls := GSStatsDamage.report_shot(_kill_feed, shot)
-
-
-func _on_damage_applied(damage: GSDamage) -> void:
-	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	_damage_applied(damage)
-	if t_lap != 0: FcFrameProbe.lap(&"st_prog_dmg", t_lap)
-
-
-func _damage_applied(damage: GSDamage) -> void:
-	if damage.health_lost <= 0.0 or _game == null:
-		return
-
-	# Players only. gs-combat carries entity ids and a game may register anything
-	# with it; filing a stat against a monster's id gives it a session, a lifetime
-	# progress row and, when it disconnects — which it never does — a leaderboard
-	# entry. The check is `player_for`, not an id range, so it is right for whatever
-	# else gets registered next.
-	if _game.player_for(damage.victim) != null:
-		record(damage.victim, FcStats.DAMAGE_TAKEN, damage.health_lost)
-
-	# Self damage is not damage dealt. Rocket jumping would otherwise be the fastest
-	# way onto the damage board, which is a board about fighting people.
-	if damage.attacker == damage.victim or _game.player_for(damage.attacker) == null:
-		return
-
-	record(damage.attacker, FcStats.DAMAGE_DEALT, damage.health_lost)
-	var _filed := GSStatsDamage.report(_kill_feed, damage)
-	points.note_damage(damage.attacker, damage.victim, damage.health_lost, Time.get_ticks_msec() / 1000.0)
-
-
 func _on_round_started(_round_number: int) -> void:
 	for id in _round_kills.keys():
 		_round_kills[id] = 0
@@ -696,8 +656,11 @@ func _won(player_id: int, winner: int) -> bool:
 
 func _on_stat_recorded(player: StringName, stat: StringName, _value: float) -> void:
 	var id: int = _ids.get(String(player), 0)
-	if id != 0:
-		_goals.wrote(id, stat)
+	if id == 0 or not _goals.stats.has(stat):
+		return
+	_goals.wrote(id, stat)
+	if id < BOT_SESSION_BASE:
+		refresh_challenge(id)
 
 
 func _on_unlocked(player: String, achievement: GSAchievement) -> void:

@@ -8,7 +8,7 @@ const CLASS := &"GSSimGoals"
 
 var _native: Object = FcSideLoops.make_native(CLASS, &"ticker")
 ## Stat name to its small number, the stats some goal counts and no others.
-var _stats: Dictionary[StringName, int] = {}
+var stats: Dictionary[StringName, int] = {}
 ## Player id to the progress object they were seated from; another object (a new session) seats them again.
 var _seats: Dictionary[int, GSAchievementProgress] = {}
 var _earnable: Dictionary[StringName, int] = {}
@@ -24,8 +24,8 @@ func nearest(id: int, catalogue: GSAchievementCatalogue, progress: GSAchievement
 
 ## A stat of a seated player was written.
 func wrote(id: int, stat: StringName) -> void:
-	if _seats.has(id) and _stats.has(stat):
-		_native.hold(id, _stats[stat], _seats[id].value_of(stat))
+	if _seats.has(id) and stats.has(stat):
+		_native.hold(id, stats[stat], _seats[id].value_of(stat))
 
 
 func earned(id: int, achievement: StringName) -> void:
@@ -58,8 +58,8 @@ func _seat(id: int, catalogue: GSAchievementCatalogue, progress: GSAchievementPr
 		_read(catalogue)
 	_native.seat(id)
 	_seats[id] = progress
-	for stat in _stats:
-		_native.hold(id, _stats[stat], progress.value_of(stat))
+	for stat in stats:
+		_native.hold(id, stats[stat], progress.value_of(stat))
 	for achievement in _earnable:
 		if progress.is_unlocked(achievement):
 			_native.earn(id, _earnable[achievement])
@@ -74,7 +74,7 @@ func _read(catalogue: GSAchievementCatalogue) -> void:
 		var rule: GSAchievementRule = a.requirements[0]
 		if rule.op != GSAchievementRule.Op.AT_LEAST or rule.value <= 1.0:
 			continue
-		if not _stats.has(rule.stat):
-			_stats[rule.stat] = _stats.size()
+		if not stats.has(rule.stat):
+			stats[rule.stat] = stats.size()
 		_earnable[a.id] = i
-		_native.add_goal(i, _stats[rule.stat], rule.value)
+		_native.add_goal(i, stats[rule.stat], rule.value)

@@ -13,7 +13,7 @@
 ## A non-player entity in gs-combat
 
 - **`_on_entity_killed` emits `non_player_killed` for anything that is not a player**, which `FcHorde` listens to; handing a monster's id to `GSMatch.report_kill` creates a scoreboard record for a player nobody has.
-- **`_on_damage_applied` filters the same way**, or `FcProgress` files stats, progress and leaderboard rows against a monster.
+- **`GSSimStatFeed` counts only the game's own players** (`FcProgress._follow_combat`), or it files stats, progress and leaderboard rows against a monster.
 
 ## Wiring traps in the NPC addons
 
