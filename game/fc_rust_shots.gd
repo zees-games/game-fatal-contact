@@ -89,17 +89,17 @@ func hear_standings() -> void:
 	var tells := _hear_loading()
 	_rate_seen = rate
 	if effects != _effects_heard:
-		if is_instance_valid(_effects_heard) and _effects_heard.is_connected(&"scales_changed", _on_scales_changed):
-			_effects_heard.disconnect(&"scales_changed", _on_scales_changed)
+		if is_instance_valid(_effects_heard) and _effects_heard.is_connected(&"scales_changed", Callable(rust, &"stand_moved")):
+			_effects_heard.disconnect(&"scales_changed", Callable(rust, &"stand_moved"))
 		_effects_heard = effects
 		if effects != null and effects.has_signal(&"scales_changed"):  # perf-lint: allow dynamic_call only when the game's effects were made anew
-			var _c := effects.connect(&"scales_changed", _on_scales_changed)
+			var _c := effects.connect(&"scales_changed", Callable(rust, &"stand_moved"))
 	if guard != _guard_heard:
-		if is_instance_valid(_guard_heard) and _guard_heard.is_connected(&"granted", _on_guard_granted):
-			_guard_heard.disconnect(&"granted", _on_guard_granted)
+		if is_instance_valid(_guard_heard) and _guard_heard.is_connected(&"granted", Callable(rust, &"guard_granted")):
+			_guard_heard.disconnect(&"granted", Callable(rust, &"guard_granted"))
 		_guard_heard = guard
 		if guard != null:
-			var _c := guard.granted.connect(_on_guard_granted)
+			var _c := guard.granted.connect(Callable(rust, &"guard_granted"))
 	var keeps: bool = (effects == null or (effects.get_script() == GSEffectManager and effects.has_signal(&"scales_changed"))) \
 			and (guard == null or guard.get_script() == GSSpawnProtection)
 	rust.stand_anew(keeps)
@@ -111,27 +111,15 @@ func hear_standings() -> void:
 ## Follows who is loading; false when the game's hook has no signal to say so. Only gs-game's roster is known to.
 func _hear_loading() -> bool:
 	var was: Object = _loading_heard.get_object()
-	if is_instance_valid(was) and was.has_signal(&"loading_changed") and was.is_connected(&"loading_changed", _on_loading_changed):
-		was.disconnect(&"loading_changed", _on_loading_changed)
+	if is_instance_valid(was) and was.has_signal(&"loading_changed") and was.is_connected(&"loading_changed", Callable(rust, &"loading_changed")):
+		was.disconnect(&"loading_changed", Callable(rust, &"loading_changed"))
 	_loading_heard = _game.loading_fn
 	if not _loading_heard.is_valid():
 		return true
 	var roster := _loading_heard.get_object() as GSGameRoster
 	if roster == null or roster.get_script() != GSGameRoster or _loading_heard != roster.is_loading:
 		return false
-	return roster.loading_changed.connect(_on_loading_changed) == OK
-
-
-func _on_loading_changed(entity: int, _loading: bool) -> void:
-	rust.stand_moved(entity)
-
-
-func _on_scales_changed(entity: int) -> void:
-	rust.stand_moved(entity)
-
-
-func _on_guard_granted(key: String, _until_tick: int) -> void:
-	rust.stand_moved(key.to_int())
+	return roster.loading_changed.connect(Callable(rust, &"loading_changed")) == OK
 
 
 ## Where [param shooter] was last shown the others this tick, empty for a shot traced unrewound or in script.
