@@ -62,6 +62,7 @@ var _chores: Object = null
 ## What the native vehicle tick makes seat commands of, and launches a seat gun's rounds with.
 var _command_script: Script = null
 var _launcher: Callable
+var _blast: Callable
 var _natives_probed := false
 ## A jet's virtual stick: what a degree of mouse travel adds, what is left of it a tick later (a mouse only reports
 ## movement, so a pull has to be remembered or the jet never rotates off the runway), and the travel in degrees
@@ -96,8 +97,8 @@ func clear() -> void:
 	asks.clear()
 	people = null
 	_last_hit.clear()
-	if game.projectiles != null and game.projectiles.detonated.is_connected(_on_detonated):
-		game.projectiles.detonated.disconnect(_on_detonated)
+	if game.projectiles != null and game.projectiles.detonated.is_connected(_blast):
+		game.projectiles.detonated.disconnect(_blast)
 	_open_shots(false)
 	for node: Node in [pads, spawner, _ground, _air]:
 		if node != null and is_instance_valid(node):
@@ -139,7 +140,8 @@ func build() -> void:
 	people = People.new(self)
 	_add_pads()
 	if game.projectiles != null:
-		game.projectiles.detonated.connect(_on_detonated)
+		_blast = _walk.blast.bind(self)
+		game.projectiles.detonated.connect(_blast)
 
 
 ## Something for the wheels to stand on. A machine that draws the level has its bodies, an imported
@@ -470,67 +472,5 @@ func _probe_natives() -> void:
 	_rides.setup([_command_script, GSFpsCommand, GSWeaponCommand], keys, PackedFloat64Array(JET_STICK))
 
 
-func _struck(shot: GSShot, collider: Object) -> void:
-	var vehicle = spawner.vehicle_for_node(collider)
-	if vehicle == null or seated.get(shot.attacker, {}).get("vehicle", 0) == vehicle.instance_id:
-		return
-	var scale := float(vehicle.def.meta.get("bullet_scale", TANK_BULLET_SCALE if vehicle.def.id == &"tank" else BULLET_SCALE))
-	hurt(vehicle, shot.damage * scale, shot.attacker, shot.weapon_id)
-
-
-func hurt(vehicle: Object, amount: float, attacker: int, weapon: StringName) -> void:
-	if _is_friendly(vehicle, attacker):
-		return
-	_last_hit[vehicle.instance_id] = [attacker, weapon]
-	spawner.damage(vehicle.instance_id, amount, StringName(str(attacker)))
-
-
-## Whether the attacker's own side is aboard and the rules spare it. Their own vehicle they can hurt.
-func _is_friendly(vehicle: Object, attacker: int) -> bool:
-	var side: int = game.team_of(attacker)
-	if side <= 0 or game.combat.rules.friendly_fire:
-		return false
-	for rider: StringName in vehicle.occupants.values():
-		var id := String(rider).to_int()
-		if id == attacker:
-			return false
-		if game.team_of(id) == side:
-			return true
-	return false
-
-
-## A blast near a vehicle hurts it, falling off to nothing at the splash radius. A wall in between stops
-## it, as it stops the splash on a player.
 func _on_detonated(at: Vector3, spawn: GSWeaponSpawn) -> void:
-	if spawner == null or spawn == null or spawn.splash_radius <= 0.0:
-		return
-	for vehicle in all_vehicles():
-		var hull: bool = vehicle.has_method(&"distance_to")
-		var reach: float = spawn.splash_radius if hull else spawn.splash_radius + 1.5
-		var d := hull_distance(vehicle, at)
-		if d < reach and _blast_reaches(at, vehicle):
-			hurt(vehicle, maxf(spawn.splash_damage, spawn.damage) * (1.0 - d / reach), spawn.owner_entity, spawn.id)
-
-
-## Whether a blast at [param at] can see the near side or the middle of [param vehicle], by the match's
-## own trace. Vehicles' bodies do not hide each other (or themselves) from it, as players do not.
-func _blast_reaches(at: Vector3, vehicle: Object) -> bool:
-	if game.combat == null or game.combat.trace == null:
-		return true
-	var trace: GSTrace = game.combat.trace
-	var kept := trace.exclude_rids
-	var bodies: Array[RID] = kept.duplicate()
-	for other: Object in all_vehicles():
-		if other.body() != null:
-			bodies.append(other.body().get_rid())
-	trace.exclude_rids = bodies
-	var centre: Vector3 = vehicle.position()
-	var near := centre
-	if vehicle.has_method(&"hull_centre"):
-		centre = vehicle.hull_centre()
-		var box: AABB = vehicle.hull()
-		var frame: Transform3D = vehicle.node.global_transform
-		near = frame * (frame.affine_inverse() * at).clamp(box.position, box.end)
-	var reached := trace.line_of_sight(at, near) or trace.line_of_sight(at, centre)
-	trace.exclude_rids = kept
-	return reached
+	_walk.blast(at, spawn, self)
