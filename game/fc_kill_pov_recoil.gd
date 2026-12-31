@@ -26,62 +26,9 @@ var _clock := 0.0
 var on_weapon := Callable()
 
 
-## The rounds fired since the last frame, one outcome each, in order; advances the replay clock by [param delta].
-func shots(aux: PackedFloat32Array, delta: float) -> Array[GSWeaponOutcome]:
-	_clock += maxf(delta, 0.0)
-	var out: Array[GSWeaponOutcome] = []
-	var id := KillPov.weapon_of(aux[KillPov.WEAPON])
-	if id != _id:
-		_id = id
-		_new_weapon(id)
-	var seq := aux[KillPov.FIRE_SEQ]
-	if _seq < 0.0 or seq == _seq:
-		_seq = seq
-		return out
-	var n := mini((int(seq) - int(_seq) + 4096) % 4096, MAX_SHOTS)
-	_seq = seq
-	var b := _ballistics(id)
-	var interval := _interval(id)
-	var now := int(_clock * tick_rate)
-	for i in n:
-		out.append(_one(aux, id, b, now - (n - 1 - i) * interval))
-	return out
-
-
-# hot-script: hook once per weapon change in a replay.
-func _new_weapon(id: StringName) -> void:
-	_state.clear()
-	if on_weapon.is_valid():
-		on_weapon.call(id)
-
-
-func _one(aux: PackedFloat32Array, id: StringName, b: GSWeaponBallistics, tick: int) -> GSWeaponOutcome:
-	var outcome := GSWeaponOutcome.new()
-	outcome.used = true
-	outcome.kind = GSWeaponOutcome.KIND_SHOT
-	var flags := int(aux[KillPov.FLAGS])
-	var recorded := Vector2(aux[KillPov.KICK_PITCH], aux[KillPov.KICK_YAW])
-	if rules != null and b != null:
-		var ctx := GSWeaponContext.new()
-		ctx.tick = tick
-		ctx.aiming = aux[KillPov.ADS] > 0.5
-		ctx.crouched = flags & KillPov.CROUCHED != 0
-		ctx.airborne = flags & KillPov.GROUNDED == 0 and aux[KillPov.SPEED] != 0.0
-		ctx.speed = aux[KillPov.SPEED]
-		var _bullet := rules.apply(outcome, b, _state, ctx, id, tick_rate)
-		# The killer's own kick, when it was recorded, already holds the weapon's posture.
-		if recorded != Vector2.ZERO and flags & KillPov.SIGNED != 0:
-			outcome.recoil = recorded
-	elif recorded != Vector2.ZERO:
-		outcome.recoil = recorded
-		outcome.recoil_signed = flags & KillPov.SIGNED != 0
-	elif b != null:
-		outcome.recoil = Vector2(b.recoil_pitch, b.recoil_yaw)
-		outcome.recoil_recovery = b.recoil_recovery
-	else:
-		outcome.recoil = Vector2(0.5, 0.1)
-	return outcome
-
+var _outcome_type: Script = GSWeaponOutcome
+var _context_type: Script = GSWeaponContext
+var _shot_kind := GSWeaponOutcome.KIND_SHOT
 
 ## Adds one round's kick to the camera's share. gs-sim's frame settles it and turns the replay camera by all of it times
 ## [member scale], so the replayed crosshair is where the killer's bullets went.
@@ -99,17 +46,3 @@ func clear() -> void:
 	_id = &""
 	_seq = -1.0
 	_clock = 0.0
-
-
-func _ballistics(id: StringName) -> GSWeaponBallistics:
-	if catalogue == null or id == &"" or not catalogue.has(id):
-		return null
-	var def := catalogue.get_def(id)
-	return def.tuning as GSWeaponBallistics if def != null else null
-
-
-func _interval(id: StringName) -> int:
-	if catalogue == null or id == &"" or not catalogue.has(id):
-		return 6
-	var def := catalogue.get_def(id)
-	return maxi(def.use_interval_ticks, 1) if def != null else 6

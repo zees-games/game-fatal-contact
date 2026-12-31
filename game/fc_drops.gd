@@ -1,4 +1,4 @@
-extends Node3D
+extends GSSimFcDropsNode
 
 ## What comes out of a body on a critical kill: points, and maybe a health pack.
 ##
@@ -279,27 +279,6 @@ func resync_expiry() -> void:
 
 
 # --- Drawing ----------------------------------------------------------------
-
-## A drop the server announced, drawn here. Client side (and a listen server's).
-func mirror_drop(id: int, kind: int, at: Vector3, from: Vector3, value: int) -> void:
-	_known[id] = {"kind": kind, "value": value}
-
-	if not draws or _drawn.has(id):
-		return
-
-	var node := _take_model(kind)
-	if _native() != null:
-		_tick_native.show(self, node, id >= PACK_ID_BASE, from)
-	_drawn[id] = {"node": node, "kind": kind, "value": value, "from": from, "at": at, "age": 0.0, "taker": 0}
-	if _rows != null:
-		_rows.add(id, node, from, at)
-
-
-## A drop the server says is gone: flown to its taker and counted, or simply gone (gs-sim's [code]GSSimFcDrops[/code]).
-func mirror_taken(id: int, taker: int) -> void:
-	if _native() != null:
-		_tick_native.mirror_taken(self, id, taker)
-
 
 static var _port_drops: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
 

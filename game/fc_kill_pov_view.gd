@@ -59,6 +59,9 @@ static var _client_bits: Object = ClassDB.instantiate(&"GSSimFcClientBits")
 ## Draws one frame of the killer's screen; {} ends it. gs-sim's: the lens, hands, arms, recoil and HUD, calling back
 ## [method _start], [method _end], [method _hold_gun], [method _fire] and [method _say_ammo] when one of them changes.
 var present := Callable()
+var _replay_names := GSSimFcWeaponNames.new()
+var _replay_roles: Script = KillPov.Roles
+var _replay_art: Script = AwWeaponArtTable
 
 
 func _init() -> void:
@@ -265,17 +268,6 @@ func prepare_killer_arms(killer_id: int) -> void:
 	# Staged, a stage a frame (_process): one whole build in one frame was the kill view's 230-310 ms hitch (owner's win-native profiles).
 	_begin_arms(String(who[0]), who[1])
 	set_process(_building_arms != null)
-
-
-## Steps the killer's arm rig the beat after a kill began, a stage a frame, until it is parked.
-func _process(_delta: float) -> void:
-	if _building_arms != null:
-		_step_arms()
-	if _building_arms == null:
-		var next := _next_killer
-		_next_killer = 0
-		set_process(false)
-		prepare_killer_arms(next)
 
 
 ## Builds, under a loading cover, everything a kill would otherwise make on its first frame: a parked view model holding each of [param weapons] (at
@@ -581,51 +573,6 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 		_grip.support = fore
 	_grip.bounds = AABB() if pose == &"melee" else FcViewArms.weapon_bounds(hands, _boxes)
 	FcViewArms.fit_fingers(arms, _grip, pose, hands, AwWeaponArtTable.table().get(hands.equipped()))
-
-
-## [member kill_weapon], else the weapon the recorded aux hash names.
-func _weapon_in(hash_value: float) -> StringName:
-	return kill_weapon if kill_weapon != &"" else KillPov.weapon_of(hash_value)
-
-
-## Puts the gun the recording names ([param handle], its aux hash) into the killer's hands.
-# hot-script: hook gs-sim's frame calls it on a change of gun and twice a second
-func _hold_gun(handle: float) -> void:
-	_gun_id = _weapon_in(handle)
-	var recorded := KillPov.weapon_of(handle) if kill_weapon != &"" else &""
-	_gun_other = recorded != &"" and recorded != kill_weapon
-	if hands == null or _gun_id == &"" or _holds_current(hands, _gun_id):
-		return
-	var art: Variant = AwWeaponArtTable.table().get(_gun_id)
-	if not art is AwWeaponVisual:
-		return
-	var began := Time.get_ticks_usec()
-	if _swap_rig(_gun_id):
-		FcFrameProbe.add(&"killview_swap", began)
-	else:
-		var _drawn := hands.equip(art as AwWeaponVisual)
-		FcFrameProbe.add(&"killview_equip", began)
-
-
-## The rounds fired since the last frame.
-# hot-script: hook gs-sim's frame calls it only when the recorded fire count moved
-# native-twin: GSSimFcClientBits.fire
-func _fire(aux: PackedFloat32Array, cam: Camera3D, delta: float) -> void:
-	_client_bits.fire(self, aux, cam, delta)
-
-
-## The ammunition line, empty without [param any].
-# hot-script: hud written only when a count changes
-func _say_ammo(mag: int, reserve: int, any: bool) -> void:
-	label.text = "%d / %d" % [mag, reserve] if any else ""  # perf-lint: allow all only when a count changes
-
-
-## A round in the replay: its kick through the view model's spring and the camera's share, and the muzzle flash.
-func _fired(id: StringName, outcome: GSWeaponOutcome, cam: Camera3D) -> void:
-	hands.on_used(outcome)
-	recoil.kick(outcome)
-	if flashes != null:
-		_fire_fx(id, outcome, cam)
 
 
 ## The killer's round drawn as the killer saw it: the first-person flash (additive, riding the kicking muzzle), the tracer from the muzzle to where the

@@ -1,4 +1,4 @@
-extends CanvasLayer
+extends GSSimFcKillViewNode
 
 ## The kill view's pool of killers' arm rigs, split out of fc_kill_pov_view.gd: built ahead (in stages where
 ## gs-player-char has GSPlayerViewArms.build_step), parked outside the tree, and taken by the kill that needs one.
