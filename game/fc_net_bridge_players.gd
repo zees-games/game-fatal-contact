@@ -25,6 +25,9 @@ signal bots_due(tick: int)
 static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
 ## The bridge's own tick.
 var _bridge_native := GSSimFcBridge.new()
+var _identity_type: Script = GSNetIdentity
+var _seat_type: Script = FcPlayerNet
+var _avatar_type: Script = GSAvatar
 var _signon_roles: Script = FcContent.Roles
 
 ## Tools only (tools/motion_course/driver.gd), never set by the game: no bot thinks, [signal bots_due] writes their commands.
@@ -99,71 +102,6 @@ var killview: FcKillViewServer = null
 var _pending_hits: Dictionary = {}
 
 
-## Adds a player and makes them a replicated entity. Server side. [param session_id] is the id everything downstream uses: the scoreboard key, combat entity id, damage attribution and loadout key.
-## [b]It is not the peer id[/b]: a peer id is reassigned when someone reconnects, and everything keyed by one would go to the next player to join.
-func add_player(peer_id: int, session_id: int, display_name: String) -> GSResult:
-	if net == null or not net.is_server:
-		return GSResult.fail(GSError.CODE_FORBIDDEN, "Only the server adds players.")
-
-	var added := game.add_player(session_id, display_name)
-
-	if not added.ok:
-		return added
-
-	# Before registering, not after: the manager only builds snapshots and input buffers for peers it knows, so an entity registered to an unknown peer is one nothing is sent about and nothing can drive. It is silent.
-	net.add_peer(peer_id)
-
-	var identity := _build_identity(added.value as FcPlayer, peer_id)
-	var registered := net.registry.register(identity, 0, net.clock.tick, net.config)
-
-	if not registered.ok:
-		net.remove_peer(peer_id)
-		game.remove_player(session_id)
-		return registered
-
-	_players_by_peer[peer_id] = session_id
-
-	var player := added.value as FcPlayer
-
-	if player.avatar == null and avatar_fn.is_valid():
-		var avatar: Variant = avatar_fn.call(session_id)
-		player.avatar = avatar as GSAvatar if avatar is GSAvatar else null
-
-	var payload := join_payload(session_id)
-	player_announced.emit(payload)
-
-	# [b]To everybody already in, not only to the next to arrive.[/b] A peer is sent every player when it says READY and nothing else sent a JOIN, so a client never learned of anybody who joined after it.
-	# Ready peers only: one that is not ready yet gets the whole roster when it is.
-	send_event(0, FcEvents.Kind.JOIN, payload)
-
-	if _ready_unseated.has(peer_id):
-		_ready_unseated.erase(peer_id)
-		mark_ready(peer_id)
-	return GSResult.success(identity)
-
-
-## Builds the identity and behaviour that make an [FcPlayer] replicate. The behaviour is added before the identity on purpose: [GSNetIdentity] collects its behaviours in [code]_ready[/code] by walking the entity's subtree,
-## and one added afterwards would never be found, so the entity would register with nothing to replicate and never move on any other machine.
-func _build_identity(player: FcPlayer, peer_id: int) -> GSNetIdentity:
-	var behaviour := FcPlayerNet.new()
-	behaviour.name = "Net"
-	behaviour.player = player
-	behaviour.bridge = self
-	player.add_child(behaviour)
-
-	var identity := GSNetIdentity.new()
-	identity.name = "Identity"
-	identity.owner_peer_id = peer_id
-	# SHARED, not SERVER: the server stays authoritative and corrects, and the owning client predicts.
-	# `GSNetIdentity.is_predicted()` is false for any other authority, so SERVER would mean a client that
-	# sees its own movement a full round trip late — noticeable at 80 ms and unplayable at 150.
-	identity.authority = GSNetIdentity.Authority.SHARED
-	player.add_child(identity)
-
-	_behaviours[player.player_id] = behaviour
-	return identity
-
-
 ## Rounds a position the way `net_position` reaches a client, or an invalid Callable.
 func _position_wire(other_id: int) -> Callable:
 	var other: FcPlayerNet = _behaviours.get(other_id)
@@ -200,46 +138,6 @@ func _trace_feet(other_id: int, mover: FcPlayerNet, tick: int, lag: float, at: V
 	print("SOLIDTRACE %s t=%d mover=%d other=%d lag=%.2f raw=%.2f null=%d feet=%.3f,%.3f,%.3f mover_at=%.3f,%.3f,%.3f newest=%d near=%s" % [
 		"S" if net.is_server else "C", tick, mover.player.player_id, other_id, lag, mover.last_view_lag,
 		1 if at == null else 0, feet.x, feet.y, feet.z, from.x, from.y, from.z, newest, near])
-
-
-## Drops a peer's player from the game and from replication.
-func remove_peer(peer_id: int) -> void:
-	# A peer that said READY and left before its seat: a peer id is reused, and a stale entry
-	# would answer the next owner's seat with a signon before it has asked.
-	_ready_unseated.erase(peer_id)
-	_tick_asks = _tick_asks.filter(func(ask: Array) -> bool: return int(ask[0]) != peer_id)
-
-	if not _players_by_peer.has(peer_id):
-		return
-
-	var session_id := int(_players_by_peer[peer_id])
-	_players_by_peer.erase(peer_id)
-	_behaviours.erase(session_id)
-	_ready_peers.erase(peer_id)
-	if quiet_peers != null:
-		quiet_peers.forget(peer_id)
-	if game != null and game.map_io != null:
-		game.map_io.remove_peer(peer_id)
-	if killview != null:
-		killview.forget(session_id)
-
-	# Announced BEFORE the entity is unregistered, and to everybody still here. A client that is only told
-	# an entity stopped arriving in snapshots has no way to tell that from a player who walked out of its
-	# interest rectangle, so it would leave a body standing in Fatal Contact for ever.
-	if net != null and net.is_server:
-		send_event(0, FcEvents.Kind.LEAVE, FcEvents.write_leave(session_id))
-
-	if net != null:
-		if net.is_server:
-			# Releases the peer's entities, its input buffer and its acknowledgement
-			# record in one place, so nothing is left keyed by a peer id that the
-			# next player to connect will be given.
-			net.remove_peer(peer_id)
-		else:
-			for identity in net.registry.take_owned_by(peer_id):
-				net.registry.unregister(identity.net_id)
-
-	game.remove_player(session_id)
 
 
 ## Where a bot's session id starts. Far above any userid gs-server hands out (they count up
