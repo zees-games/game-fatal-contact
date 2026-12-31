@@ -203,10 +203,12 @@ static func warm_catalogue_step(step: int, held: Array) -> bool:
 	held.clear()
 	return false
 
+var _weapon_listener := GSSimFcRecoil.new()
+var _weapon_used := _weapon_listener.player_used.bind(self)
+
 func _on_used(outcome: GSWeaponOutcome) -> void:
-	if camera != null:
-		recoil_view.kick(outcome)
-	used.emit(outcome)
+	GSSimFcRecoil.player_stock(outcome, self)
+
 
 ## Puts a [AwWeaponRig] over [member arsenal], replacing any rig that was there. [b]The rig is
 ## handed THIS player's arsenal rather than building its own[/b] (`arsenal_ref`), and that is what
@@ -246,7 +248,7 @@ func _build_rig(role: AwWeaponRig.Role, authority: bool, view_model: Node3D) -> 
 	# The rig's signal rather than the arsenal's: it carries the bash too, and it is
 	# silent during a reconciliation replay, so a corrected client does not hear the
 	# same shot once per replayed tick.
-	weapons.used.connect(_on_used)
+	weapons.used.connect(_weapon_used)
 
 func _build_arsenal() -> void:
 	arsenal = GSWeaponArsenal.new()

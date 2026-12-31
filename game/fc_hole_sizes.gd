@@ -29,8 +29,6 @@ static func size_of(weapon_id: StringName) -> float:
 ## Resizes [param hole] (the bullet_hole scene, a Node3D holding a Decal) for [param weapon_id].
 ## Depth is left as the scene has it: that is how far the projection reaches, not how big the hole is.
 static func fit(hole: Node, weapon_id: StringName) -> void:
-	var decal := hole.get_node_or_null(^"Decal") as Decal if hole != null else null
-	if decal == null:
-		return
-	var across := size_of(weapon_id)
-	decal.size = Vector3(across, decal.size.y, across)
+	GSSimFcRecoil.fit_hole(hole, weapon_id, sizes)
+
+

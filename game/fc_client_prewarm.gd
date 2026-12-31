@@ -6,10 +6,8 @@ extends "fc_client_model_warm.gd"
 ## Whether the local weapon draws its own shot: true on a client shell carrying a fc-weapons with `AwShotFx`. Through
 ## `has_method`, because an older shell's copy of the rig has no `shot_fx` and a call by name would not compile there.
 func weapon_draws_shots() -> bool:
-	if player == null or player.weapons == null or not player.weapons.has_method(&"shot_fx"):
-		return false
+	return GSSimFcRecoil.draws_shots(self)
 
-	return player.weapons.call(&"shot_fx") != null
 
 const FcNewerApi := preload("fc_newer_api.gd")
 const FcBodyGlow := preload("fc_body_glow.gd")

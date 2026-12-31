@@ -37,42 +37,18 @@ static func facing(at: Vector3, direction: Vector3) -> Transform3D:
 	return Transform3D(Basis.looking_at(forward, up), at)
 
 
+var _first_shot := true
+var _hole_sizes: Dictionary = FcHoleSizes.sizes
+
+func _record_first_shot() -> void:
+	FcLoadTimeline.first_use("shot")
+
+
 ## One tick of the local player's weapon use: a flash per shot, a spark and a hole per impact, and
 ## the hit marker. [b]The flash is pushed out in front of the eye.[/b] A shot starts at the view,
 ## and a flash drawn there is drawn around the camera.
 func on_used(outcome: GSWeaponOutcome, weapon_draws: bool = false) -> void:
-	if outcome == null or not outcome.used:
-		return
-	FcLoadTimeline.first_use("shot")
-
-	for shot in outcome.shots:
-		if not weapon_draws:
-			var aim := facing(shot.origin, shot.direction)
-			var muzzle := aim.translated_local(MUZZLE_OFFSET)
-			# The weapon's id rather than a slot number. A slot is where a player put
-			# something; an id is what it is, and a sound catalogue keyed on a slot would
-			# play the rifle whenever anybody put a shotgun in slot one.
-			var weapon_id: StringName = shot.weapon_id if shot.weapon_id != &"" else &"rifle"
-			on_fired(weapon_id, muzzle, true)
-
-		# Impacts are a list because a shotgun is one shot with several of them, and one impact sound for eight pellets sounds like a rifle. Each faces along the aim, not along its own pellet (the pellet directions are not kept per impact).
-		# [b]With the weapon drawing its own shot, only the hole is this layer's:[/b] fc-weapons' `AwShotFx` draws the flash, tracer, spark and report.
-		# An impact on a sky brush is open sky to the player: no hole, spark or sound (cp-orange-x3's specks in the clouds). Hit results are untouched.
-		var space := _space()
-		for at in shot.impacts:
-			if FcBspMap.on_sky(space, at, shot.direction):
-				continue
-			if weapon_draws:
-				FcHoleSizes.fit(fx.spawn_decal(&"bullet_hole", facing(at, shot.direction)), shot.weapon_id)
-			else:
-				on_impact(facing(at, shot.direction), false, shot.weapon_id)
-
-		fx.spawn_penetration_decals(without_sky(space, shot.penetrations, shot.direction))
-		fx.spawn_ricochet_decals(without_sky(space, shot.ricochets, shot.direction))
-
-		# No hit marker here. `shot.damages` is this client's PREDICTION of what its shot
-		# did, and the server may refuse it (a lag-compensated miss, a protected spawn);
-		# the marker and its sound wait for the server's HIT ([method on_hit_confirmed]).
+	GSSimFcRecoil.present(self, outcome, weapon_draws)
 
 
 ## [param marks] (a shot's penetrations or ricochets) without the entries that touch a sky brush: a wall's exit face or a bounce on the sky takes no mark either.
@@ -98,14 +74,7 @@ func _space() -> PhysicsDirectSpaceState3D:
 
 
 func on_fired(weapon_id: StringName, muzzle: Transform3D, mine: bool) -> void:
-	var layered := shots != null and SHOT_CLASS.has(weapon_id) and shots.fire(StringName("shot_%s" % SHOT_CLASS[weapon_id]), muzzle.origin).ok
-	if not layered:
-		audio.play_at(StringName("fire_%s" % weapon_id), muzzle.origin)
-	fx.spawn(&"muzzle_flash", muzzle)
-	if mine:
-		# Only your own weapon kicks the camera. Somebody else's rifle going off beside
-		# you is a sound and a flash; shaking for it would make a crowded room unplayable.
-		fx.shake.add(0.08)
+	GSSimFcRecoil.fired(self, weapon_id, muzzle, mine)
 
 
 ## The sound id of [param weapon_id]'s detonation; the stock blast here, a grenade's own recording in the sound layer below.
@@ -149,19 +118,7 @@ func on_backblast(muzzle: Transform3D) -> void:
 
 
 func on_impact(at: Transform3D, on_player: bool, weapon_id: StringName = &"") -> void:
-	# Checked decal first: a miss's endpoint is open air, and a spark there floats too.
-	if not on_player:
-		var hole := fx.spawn_decal(&"bullet_hole", at)
-		if hole == null:
-			return
-		FcHoleSizes.fit(hole, weapon_id)
-	audio.play_at(&"impact", at.origin)
-	# On a moving body (a prop, a platform) the spark rides along; on the world it is a plain spawn.
-	# (spawn_on_surface is gs_fx level 11; a shell pinned lower keeps the plain spawn.)
-	if on_player or not fx.has_method(&"spawn_on_surface"):
-		var _plain := fx.spawn(&"impact_spark", at)
-	else:
-		var _spark := fx.spawn_on_surface(&"impact_spark", at)
+	GSSimFcRecoil.impact(self, at, on_player, weapon_id)
 
 
 ## A map-vote cue from the server. Empty is silence, and an id this catalogue does not

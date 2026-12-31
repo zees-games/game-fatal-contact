@@ -458,11 +458,12 @@ func _prewarm_weapons_next_frame() -> void:
 ## One tick of weapon use, predicted. An outcome rather than a shot, because a use is
 ## not always one: a rocket produces a spawn and no shot at all, and a burst produces
 ## several shots that are all one trigger pull.
-func _on_local_used(outcome: GSWeaponOutcome) -> void:
-	if presentation == null or outcome == null or not outcome.used:
-		return
+var _weapon_listener := GSSimFcRecoil.new()
+var _weapon_used := _weapon_listener.client_used.bind(self)
 
-	presentation.on_used(outcome, weapon_draws_shots())
+func _on_local_used(outcome: GSWeaponOutcome) -> void:
+	GSSimFcRecoil.client_stock(outcome, self)
+
 
 func _on_local_wall_run(running: bool) -> void:
 	if presentation != null:
@@ -540,7 +541,7 @@ func _hear_the_local_player() -> void:
 		controller.wall_jumped.connect(_on_local_wall_jumped)
 		controller.view_turned.connect(_on_local_view_turned)
 
-	if not player.used.is_connected(_on_local_used):
+	if not player.used.is_connected(_weapon_used):
 		# The PREDICTED use, on the client that made it. Waiting for the server's
 		# confirmation would put the bang a round trip after the click, which is the one
 		# piece of feedback a player judges the whole game's responsiveness by -- and it
@@ -551,7 +552,7 @@ func _hear_the_local_player() -> void:
 		# it and is the one node this client is handed. Going through the arsenal means
 		# reaching two levels into somebody else's addon for a signal the player above it
 		# re-emits unchanged.
-		player.used.connect(_on_local_used)
+		player.used.connect(_weapon_used)
 
 func _on_beacon_pulsed(at: Vector3) -> void:
 	if presentation != null:

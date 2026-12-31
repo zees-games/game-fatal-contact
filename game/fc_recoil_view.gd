@@ -20,10 +20,7 @@ func _init() -> void:
 
 ## One shot's outcome; a melee swing or a beam without recoil leaves the view alone.
 func kick(outcome: GSWeaponOutcome) -> void:
-	if outcome == null:
-		return
-	_recoil.max_pitch = max_pitch
-	_recoil.kick_outcome(outcome)
+	GSSimFcRecoil.kick(self, outcome)
 
 
 func offset() -> Vector2:
