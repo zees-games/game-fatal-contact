@@ -21,7 +21,6 @@ const KIND_BITS := 5
 const MAX_BODY := 1 << 20
 
 var _kind_limit: int = FcEvents.Kind.size()
-static var _ports := GSSimNetPackets.new()
 var kind: int = 0
 var body: PackedByteArray = PackedByteArray()
 
@@ -41,31 +40,10 @@ func _init(p_kind: int = 0, p_body: PackedByteArray = PackedByteArray()) -> void
 func _type_name() -> StringName:
 	return NAME
 
-
-func _write(writer: GSNetWriter) -> void:
-	_ports.write_body(self, writer)
-
-
-func _read(reader: GSNetReader) -> void:
-	_ports.read_body(self, reader, MAX_BODY)
-
-
-func _validate() -> GSResult:
-	if kind < 0 or kind >= FcEvents.Kind.size():
-		return GSResult.fail(GSError.CODE_INVALID, "Unknown event kind %d." % kind)
-
-	return GSResult.success(true)
-
-
 ## Whether every [enum FcEvents.Kind] fits in [constant KIND_BITS]. What a check reads: the writer
 ## masks a value to its field, so a kind past it goes out as a smaller one and nothing errors.
 static func fits() -> bool:
 	return int(FcEvents.Kind.values().max()) < (1 << KIND_BITS)
-
-
-func reader() -> GSNetReader:
-	return GSNetReader.new(body)
-
 
 func _to_string() -> String:
 	return "FcEvent(%s, %d bytes)" % [FcEvents.kind_name(kind), body.size()]
