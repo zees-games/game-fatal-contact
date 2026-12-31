@@ -6,7 +6,6 @@ extends RefCounted
 
 const SelfScript := preload("fc_touch.gd")
 const TagRules := preload("fc_name_tag_rules.gd")
-const FcSideLoops := preload("fc_side_loops.gd")
 
 ## Offsets are from the bottom-right corner (see [GSTouchButtons]). Every radius is at least 24 so a
 ## button is 48 px across, thumb size, and the cluster still sits above the ammunition plate.
@@ -20,10 +19,6 @@ const LAYOUT: Array[Dictionary] = [
 
 ## How far in from the right edge the cluster reaches, in design units, for HUD pieces that must clear it.
 const CLUSTER_WIDTH := 370.0
-
-## Aim assist's candidates: within this many degrees of the crosshair and metres, each checked for a wall.
-const ASSIST_CONE_DEG := 10.0
-const ASSIST_RANGE := 80.0
 
 var controls: GSMobileControls = null
 ## gs-ui's buttons inside the overlay, for the shell's DPI fit.
@@ -49,13 +44,13 @@ func _setup(client: Node, host: Control, sampler: GSFpsSampler, rules: GSMobileR
 	if rules != null:
 		controls.rules = rules
 	if menu_button != null:
-		controls.ignore_fn = func(at: Vector2) -> bool:
-			return menu_button.visible and menu_button.get_global_rect().has_point(at)
+		controls.ignore_fn = GSSimMobileControls.menu_hit.bind(menu_button)
 	controls.setup(sampler, LAYOUT)
-	controls.live_fn = _client_bool.bind(&"touch_live")
-	controls.crosshair_fn = _crosshair
-	controls.targets_fn = _assist_targets
-	controls.eye_fn = _eye
+	# Asked every frame, so gs-sim answers. A client's own `touch_live() -> bool` still decides whether they may act.
+	controls.live_fn = GSSimFcTouch.live.bind(client)
+	controls.crosshair_fn = GSSimFcTouch.crosshair.bind(client, TagRules)
+	controls.targets_fn = GSSimFcTouch.targets.bind(client, TagRules)
+	controls.eye_fn = GSSimFcTouch.eye.bind(client)
 	controls.button_pressed.connect(_pressed)
 	host.add_child(controls)
 
@@ -84,78 +79,3 @@ func describe() -> Dictionary:
 func _pressed(id: StringName) -> void:
 	if id == &"next":
 		_client.call(&"touch_next_weapon")
-
-
-func _client_bool(method: StringName) -> bool:
-	return is_instance_valid(_client) and _client.has_method(method) and bool(_client.call(method))
-
-
-func _camera() -> Camera3D:
-	return _client.get_viewport().get_camera_3d() if is_instance_valid(_client) and _client.is_inside_tree() else null
-
-
-func _me() -> Node:
-	return _client.get(&"player") if is_instance_valid(_client) else null
-
-
-func _others() -> Array:
-	var game: Object = _client.get(&"game") if is_instance_valid(_client) else null
-	return game.call(&"players") if game != null else []
-
-
-func _eye() -> Vector3:
-	var cam := _camera()
-	return cam.global_position if cam != null else Vector3.ZERO
-
-
-func _crosshair() -> int:
-	var cam := _camera()
-	var me := _me()
-	if cam == null or me == null:
-		return GSMobileAutoFire.TARGET_NONE
-	return crosshair_kind(cam.global_position, -cam.global_basis.z, me, _others(), cam.get_world_3d().direct_space_state,
-		TagRules.occluder_mask)
-
-
-func _assist_targets() -> PackedVector3Array:
-	var cam := _camera()
-	var me := _me()
-	if cam == null or me == null:
-		return PackedVector3Array()
-	return assist_targets(cam.global_position, -cam.global_basis.z, me, _others(), cam.get_world_3d().direct_space_state,
-		TagRules.occluder_mask)
-
-
-## What the crosshair is on: the nearest body the camera's ray passes through (the name tags' own test), ENEMY for a
-## living opponent, FRIEND for a team-mate or the dead (never shot), NONE when nothing is or a wall is in front.
-static func crosshair_kind(eye: Vector3, forward: Vector3, me: Node3D, others: Array, space: PhysicsDirectSpaceState3D,
-		mask: int) -> int:
-	var native := _judge()
-	if native == null:
-		return GSMobileAutoFire.TARGET_NONE
-	return native.call(&"crosshair_kind", eye, forward, me, others, space, mask)
-
-
-## The chests of living opponents near the crosshair with no wall between, for aim assist.
-# native-twin: GSSimFcTouch.assist_targets
-static func assist_targets(eye: Vector3, forward: Vector3, me: Node3D, others: Array, space: PhysicsDirectSpaceState3D,
-		mask: int) -> PackedVector3Array:
-	var native := _judge()
-	if native == null:
-		return PackedVector3Array()
-	return native.assist_targets(eye, forward, me, others, space, mask, ASSIST_CONE_DEG, ASSIST_RANGE)
-
-
-## gs-sim's judge, told who looks; null (logged once) without it, and then nothing is under the crosshair.
-# native-twin: GSSimFcTouch.set_viewer
-static func _judge() -> Object:
-	if not _judge_asked:
-		_judge_asked = true
-		_native = FcSideLoops.make_native(&"GSSimFcTouch", &"crosshair_kind")
-	if _native != null:
-		_native.set_viewer(TagRules.viewer_id, TagRules.viewer_team)
-	return _native
-
-
-static var _native: Object = null
-static var _judge_asked := false

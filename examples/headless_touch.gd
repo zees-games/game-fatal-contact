@@ -124,25 +124,28 @@ func _crosshair() -> void:
 	var none := GSMobileAutoFire.TARGET_NONE
 	var foe := GSMobileAutoFire.TARGET_ENEMY
 	var friend := GSMobileAutoFire.TARGET_FRIEND
-	_check(FcTouch.crosshair_kind(eye, ahead, me, [me, enemy], null, 0) == foe, "the crosshair on a living opponent is an enemy")
-	_check(FcTouch.crosshair_kind(eye, Vector3(1, 0, 0), me, [me, enemy], null, 0) == none, "looking away is nothing")
+	var judge := GSSimFcTouch.new()
+	judge.set_viewer(TagRules.viewer_id, TagRules.viewer_team)
+	_check(judge.crosshair_kind(eye, ahead, me, [me, enemy], null, 0) == foe, "the crosshair on a living opponent is an enemy")
+	_check(judge.crosshair_kind(eye, Vector3(1, 0, 0), me, [me, enemy], null, 0) == none, "looking away is nothing")
 	var mate := _body(4, 2, Vector3(0, 0, -5))
-	_check(FcTouch.crosshair_kind(eye, ahead, me, [me, enemy, mate], null, 0) == friend, "a team-mate in front holds fire")
+	_check(judge.crosshair_kind(eye, ahead, me, [me, enemy, mate], null, 0) == friend, "a team-mate in front holds fire")
 	mate.free()
 	enemy.alive = false
-	_check(FcTouch.crosshair_kind(eye, ahead, me, [me, enemy], null, 0) == friend, "the dead are never shot")
+	_check(judge.crosshair_kind(eye, ahead, me, [me, enemy], null, 0) == friend, "the dead are never shot")
 	enemy.alive = true
 	TagRules.viewer_team = -1
+	judge.set_viewer(TagRules.viewer_id, TagRules.viewer_team)
 	var other := _body(9, 2, Vector3(0, 0, -5))
-	_check(FcTouch.crosshair_kind(eye, ahead, me, [me, enemy, other], null, 0) == foe, "without teams the nearest body is an enemy")
-	_check(FcTouch.assist_targets(eye, ahead, me, [me, enemy, other], null, 0).size() == 2, "aim assist sees the living opponents near the crosshair")
+	_check(judge.crosshair_kind(eye, ahead, me, [me, enemy, other], null, 0) == foe, "without teams the nearest body is an enemy")
+	_check(judge.assist_targets(eye, ahead, me, [me, enemy, other], null, 0, 10.0, 80.0).size() == 2, "aim assist sees the living opponents near the crosshair")
 	var crowd: Array = [me]
 	for i in 31:
 		crowd.append(_body(10 + i, 3, Vector3(float(i % 8) - 4.0, 0, -6.0 - float(i))))
 	var reps := 200
 	var t := Time.get_ticks_usec()
 	for _r in reps:
-		var _k := FcTouch.crosshair_kind(eye, ahead, me, crowd, null, 0)
+		var _k := judge.crosshair_kind(eye, ahead, me, crowd, null, 0)
 	var each_ms := float(Time.get_ticks_usec() - t) / reps / 1000.0
 	_check(each_ms < 0.1, "the crosshair query over 32 players is under 0.1 ms", "%.4f ms" % each_ms)
 	for b: Node in crowd:

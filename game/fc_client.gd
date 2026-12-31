@@ -58,10 +58,6 @@ func _take_roof_layout(layout: GSPhysicsLayout) -> void:
 func touch_next_weapon() -> void:
 	_wanted_slot = _cycled_slot(1)
 
-## Whether auto-fire and aim assist may act: alive, playing, and the pointer is the aim.
-func touch_live() -> bool:
-	return player != null and player.is_alive() and mouse_drives_view() and not is_roaming() and not _watching_other()
-
 ## Alt-tabbing away leaves a captured pointer on a window nobody is looking at; give the cursor
 ## back and ask for a click on return, which also re-arms browser pointer lock.
 func _exit_tree() -> void:
