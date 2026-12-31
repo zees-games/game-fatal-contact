@@ -578,17 +578,7 @@ func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -
 ## The killer's round drawn as the killer saw it: the first-person flash (additive, riding the kicking muzzle), the tracer from the muzzle to where the
 ## eye's ray lands, and the spent case, the same calls the live rig makes (a remote flash is a watcher's: depth-tested, no tracer origin, no brass).
 func _fire_fx(id: StringName, outcome: GSWeaponOutcome, cam: Camera3D) -> void:
-	var shot := GSShot.new()
-	shot.origin = cam.global_position
-	shot.direction = -cam.global_basis.z
-	shot.max_range = 200.0
-	outcome.shots.clear()
-	outcome.shots.append(shot)
-	flashes.first_person_flash_scale = hands.flash_scale()
-	flashes.first_person_layer = hands.view_layer
-	flashes.play_use(outcome, hands.muzzle_transform(), id, hands.muzzle_transform)
-	if hands.ejects():
-		flashes.play_eject(hands.eject_transform(), id, hands.eject_speed(), hands.eject_scale())
+	GSSimRigHooks.replay_shot(self, id, outcome, cam)
 
 
 ## Ends the killer's screen. Its nodes are parked for the next kill, not freed: the next one then makes nothing.
