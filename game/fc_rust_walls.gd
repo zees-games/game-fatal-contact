@@ -28,18 +28,6 @@ func open(world: Object) -> void:
 	_world.call(&"set_wall_rules", _space, _bound)  # perf-lint: allow dynamic_call once a match; gs-sim is reached by name
 
 
-## Before the turns: where walls are looked for, sent when it or a switch changed.
-func prepare(p: Node3D) -> void:
-	if _world == null:
-		return
-	var space: World3D = p.get_world_3d() if p.is_inside_tree() else null
-	if space == _space and AwWallSlam.bound_first == _bound:
-		return
-	_space = space
-	_bound = AwWallSlam.bound_first
-	_world.call(&"set_wall_rules", _space, _bound)  # perf-lint: allow dynamic_call when a rule changed; gs-sim is reached by name
-
-
 ## The gun's numbers for a definition row, empty where gs-sim takes none (it refuses a key it does not know).
 func row(ads: AwAdsRules, id: StringName) -> PackedFloat64Array:
 	if _world == null:
