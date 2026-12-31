@@ -428,7 +428,7 @@ func _replay_clip(item: String, clip: String) -> void:
 		host.winner = null
 		var _started := host.match_ended()
 	var waited := 0.0
-	while waited < REPLAY_WAIT and client._replay_lens() == null:
+	while waited < REPLAY_WAIT and GSSimCrowdLook.replay_lens(client) == null:
 		await _seconds(0.05)
 		waited += 0.05
 	var dir := "%s/%s/_frames/%s" % [out_dir, item, clip]
@@ -439,7 +439,7 @@ func _replay_clip(item: String, clip: String) -> void:
 	var filmed := 0
 	for i in REPLAY_FRAMES:
 		await RenderingServer.frame_post_draw
-		if client._replay_lens() == null:
+		if GSSimCrowdLook.replay_lens(client) == null:
 			break
 		filmed += 1
 		_save(dir, "f", i, root)

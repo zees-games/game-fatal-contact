@@ -1,6 +1,5 @@
 extends "fc_client_eye_bodies.gd"
 
-const CrowdLook := preload("fc_crowd_look.gd")
 const FcProfilerContext := preload("fc_profiler_context.gd")
 const FcObjectives := preload("fc_objectives.gd")
 const FcFlagView := preload("fc_flag_view.gd")
@@ -227,21 +226,6 @@ func _level_mask() -> int:
 		return stack.physics.layout.mask_of([&"world", &"prop"])
 	return 1
 
-var _crowd_look: Object = CrowdLook.make()
-
-## Everybody else's drawn figure, for the camera fade. In a replay our own body is posed like theirs and can stand at its lens.
-# native-twin: GSSimCrowdLook.others
-func _other_figures() -> Array:
-	return [] if game == null or _crowd_look == null else _crowd_look.others(game, null if _replay_lens() != null else player)
-
-## The camera a kill view or final killcam is drawing through, or null when neither plays.
-func _replay_lens() -> Camera3D:
-	if killview != null and killview.is_active() and killview.camera != null and killview.camera.current:
-		return killview.camera
-	if killcam != null and killcam.is_playing() and killcam.camera != null and killcam.camera.current:
-		return killcam.camera
-	return null
-
 ## Kill events the killcam keeps per player (see [method _scale_killcam_events]); a tool may raise it.
 static var killcam_events_per_player := 4
 
@@ -289,7 +273,7 @@ func _guard_camera(p: FcPlayer) -> void:
 	if p.camera.get_node_or_null(^"Fade") == null:
 		var fade := GSCameraFade.new()
 		fade.name = "Fade"
-		fade.bodies_fn = _other_figures
+		fade.bodies_fn = GSSimCrowdLook.fade_figures.bind(self)
 		p.camera.add_child(fade)
 	if not game.view_rules.changed.is_connected(_on_view_rules_changed):
 		game.view_rules.changed.connect(_on_view_rules_changed)

@@ -220,7 +220,7 @@ func _fade_detail(cg: Node, body: Node3D) -> String:
 	var tr := -1.0
 	for g in body.find_children("*", "GeometryInstance3D", true, false):
 		tr = maxf(tr, (g as GeometryInstance3D).transparency)
-	var lens: Variant = cg.call("_replay_lens")
+	var lens: Variant = GSSimCrowdLook.replay_lens(cg)
 	return "cam_d=%.2f cam_current=%s lens=%s fade_entry=%s amount=%s target=%s max_tr=%.2f fade_proc=%s" % [cam.global_position.distance_to(body.global_position + Vector3.UP),
 		cam.current, lens != null, not entry.is_empty(), entry.get("amount", "-"), entry.get("target", "-"), tr, fade.is_processing() if fade != null else false]
 
