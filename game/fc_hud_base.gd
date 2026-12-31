@@ -460,11 +460,6 @@ func _init() -> void:
 const SLOW_PERIOD := 0.1
 
 
-## The slow parts; `FcHud` fills it in.
-func _present_slow() -> void:
-	pass
-
-
 ## The radar fades under a ballot; `FcHudBuild` has it.
 func _dim_radar(_cover: Rect2) -> void:
 	pass

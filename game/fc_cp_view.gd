@@ -25,34 +25,10 @@ var _marks: Array[Array] = []
 
 ## Makes, updates or removes the markers under [param objectives] as its layout says.
 # hot-script: HUD slow refresh; a control point game compares a handful of rows, any other one name.
-static func follow(objectives: Node) -> void:
-	if objectives == null:
-		return
-	var view := objectives.get_node_or_null(NODE_NAME)  # perf-lint: allow node_lookup off the frame path, ten times a second
-	if objectives.get(&"layout") != &"cp" or objectives.get(&"manager") == null:  # perf-lint: allow dynamic_call objectives is any mode's node; off the frame path
-		if view != null:
-			view.name = "CpViewGone"
-			view.queue_free()
-		return
-	if view == null:
-		view = (load("res://game/fc_cp_view.gd") as GDScript).new()  # perf-lint: allow alloc once a match
-		view.name = NODE_NAME
-		objectives.add_child(view)
-	view.present(objectives.get(&"manager"))  # perf-lint: allow dynamic_call off the frame path
-
-
-## Rebuilds the markers when the line's points are new (a new map), and repaints those whose state changed.
-# hot-script: with [method follow].
-func present(manager: GSObjectiveManager) -> void:
-	var line := FcControlPoints.line_of(manager)
-	if line != _line:
-		_build(line)
-	for i in _marks.size():
-		var obj := _line[i]
-		var state := Vector3(obj.owner_team, obj.progressing_team(), obj.progress())
-		if state != _marks[i][4]:
-			_marks[i][4] = state
-			_paint(_marks[i], state)
+func _build_native_line(points: Array) -> void:
+	var line: Array[GSObjective] = []
+	line.assign(points)
+	_build(line)
 
 
 # hot-script: a new map or a new match only.
@@ -103,11 +79,3 @@ static func _quad(shape: QuadMesh, look: ShaderMaterial) -> MeshInstance3D:
 
 
 # hot-script: a point changed hands or its capture moved.
-func _paint(mark: Array, state: Vector3) -> void:  # perf-lint: allow untyped_array one marker's mixed row
-	var colour := FcFlagView.color_of(int(state.x)) if state.x > 0.0 else NEUTRAL
-	(mark[1] as Label3D).modulate = colour.lightened(0.6)
-	var emblem := mark[2] as ShaderMaterial
-	emblem.set_shader_parameter(&"tint", colour)
-	emblem.set_shader_parameter(&"capture_tint", FcFlagView.color_of(int(state.y)) if state.y > 0.0 else colour)
-	emblem.set_shader_parameter(&"progress", state.z if state.y > 0.0 else 0.0)
-	(mark[3] as ShaderMaterial).set_shader_parameter(&"tint", colour)

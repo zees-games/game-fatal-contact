@@ -110,106 +110,6 @@ func catch_up(since_tick: int = -1) -> int:
 	return entries.size()
 
 
-## Everything the strip, the portrait row and the text lines show, off the frame path ([constant SLOW_PERIOD]).
-func _present_slow() -> void:
-	if Engine.is_editor_hint() or game == null or strip == null:
-		return
-	present_scores()
-	# No ranked portrait row at the top any more (owner): the ranking is the Tab board's.
-	# [method present_portraits] stays for a suite or tool that draws the row on purpose.
-
-	if objective_label != null:
-		objective_label.text = _objective_line()
-	if control_points != null:
-		control_points.present(control_point_rows())
-	FcCpView.follow(game.objectives)
-	if carry_label != null:
-		var carrying := carrying_flag_text()
-		carry_label.text = carrying
-		carry_label.visible = carrying != ""
-
-
-## One row per control point in line order (owner, capturing side, progress, locked), or
-## none outside that layout. Public so a suite can read what the row draws.
-func control_point_rows() -> Array[Dictionary]:
-	var rows := FcControlPoints.rows_of(game.objectives)
-	if _setup_left() > 0.0:
-		for row in rows:
-			row["locked"] = true
-	return rows
-
-
-## Seconds until the map lets its gates go, 0 outside a setup phase.
-func _setup_left() -> float:
-	return game.map_io.rounds.setup_left() if game.map_io != null else 0.0
-
-
-## The clock, the two scores, the target and the mode, into the strip. Public so a render
-## tool or a suite can put it up without a frame.
-func present_scores() -> void:
-	# The override first, when there is one.
-	#
-	# [b]A networked client's own `GSMatch` never runs.[/b] Nothing ticks it, so
-	# `seconds_remaining()` is derived from `_ticks_in_state` against a `_current_tick`
-	# that is still 0 — a number nothing ever wrote, not a stale one. A connected
-	# browser client showed "IDLE" for ever while the server was playing a round.
-	# `FcClient` writes the server's figure here from the MATCH event.
-	var remaining := (
-		remaining_override if not is_nan(remaining_override)
-		else game.match_node.seconds_remaining()
-	)
-	var clock := (
-		String(GSMatch.State.keys()[game.match_node.state]).capitalize() if remaining < 0.0
-		# Rounded up, so the clock never says 0:00 with time left (gs-ui's; Fatal Contact's own
-		# rounded down until).
-		else GSScoreStrip.clock_text(remaining)
-	)
-	var mode := game.displayed_mode()
-	# The target and the mode are not drawn under the strip (owner): the Tab board's header
-	# carries them ([method FcMenus.Board.match_facts]).
-	var setup := _setup_left()
-	if setup > 0.0:
-		strip.show_clock(GSScoreStrip.clock_text(setup), setup <= 10.0, "Setup", "")
-	else:
-		strip.show_clock(clock, remaining >= 0.0 and remaining <= 30.0, "", "")
-
-	var board := game.match_node.scoreboard
-	var me := str(player.player_id) if _live() else ""
-	var mine_record: GSPlayerScore = board.find(me) if me != "" else null
-	# The sides from the game, not the match: a client's own match (solo's too) never has teams; the server's arrive as TEAM events.
-	if mode != null and mode.is_team_mode():
-		var sides: Array[GSTeam] = []
-		for side in game.teams():
-			if not side.is_spectator:
-				sides.append(side)
-		if sides.size() >= 2:
-			# Your side first: on the left, next to the clock, as the genre has it.
-			var mine := game.team_of(player.player_id) if _live() else 0
-			for i in sides.size():
-				if sides[i].id == mine:
-					sides.push_front(sides.pop_at(i))
-					break
-			var rows: Array[Dictionary] = []
-			for side in sides:
-				rows.append({"tag": _side_tag(side), "score": _side_score(side), "colour": side.colour})
-			if rows.size() == 2:
-				_show_scores(int(rows[0]["score"]), int(rows[1]["score"]), rows[0]["tag"], rows[1]["tag"], rows[0]["colour"], rows[1]["colour"])
-			else:
-				strip.show_teams(rows)
-			return
-	# A free-for-all: you, and whoever is ahead of you (behind you, when you lead).
-	var other: GSPlayerScore = null
-	for record in board.ranked():
-		if record.present and record != mine_record:
-			other = record
-			break
-	var leading := mine_record != null and (other == null or mine_record.score >= other.score)
-	_show_scores(
-		mine_record.score if mine_record != null else 0, other.score if other != null else 0,
-		"YOU", "%s  %s" % ["2ND" if leading else "1ST", other.display_name.to_upper() if other != null else "-"],
-		FcHudGlance.BLUE, FcHudGlance.RED)
-
-
 ## The ranked row under the strip: a portrait, rank and kill count per player; in a mode scored by objectives ranked by captures, then kills, and
 ## showing both. Yours is kept in the last place when you rank below what is shown. A scoreboard record's head: their own avatar, or the stock one
 ## their key picks; null headless or before the cache is built. The ranked row and the winner's podium both draw these.
@@ -306,24 +206,6 @@ func _prepare_death_label() -> void:
 	death_label.add_theme_font_size_override(&"font_size", 22)
 
 
-func _prepare_points() -> void:
-	if points_label == null:
-		# Top left: a count, not something to watch.
-		points_label = _make_label("Points", Control.PRESET_TOP_LEFT, Vector2(0.0, 8.0))
-		points_label.grow_horizontal = Control.GROW_DIRECTION_END
-		points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		points_label.offset_left = 8.0
-		points_label.add_theme_color_override(&"font_color", Color(1.0, 0.82, 0.25))
-		_place_points()
-	if app_points_label == null:
-		app_points_label = _make_label("AppPoints", Control.PRESET_TOP_LEFT, FcHudAppPoints.OFFSET)
-		app_points_label.grow_horizontal = Control.GROW_DIRECTION_END
-		app_points_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		app_points_label.offset_left = 8.0
-		app_points_label.add_theme_color_override(&"font_color", FcHudAppPoints.INK)
-		_place_points()
-
-
 func _place_points() -> void:
 	if points_label != null:
 		points_label.offset_left = 8.0 + _points_shift.x
@@ -348,18 +230,3 @@ func _ability_icon(id: StringName) -> Texture2D:
 	if not _ability_icons.has(id):
 		_ability_icons[id] = FcHudGlance.warm_hud_icon(id)  # once per id; a missing icon caches null too
 	return _ability_icons[id]
-
-
-## What the followed player carries, as a line for the screen: "YOU HAVE THE RED FLAG - TAKE IT TO YOUR BASE", or "" when they carry nothing.
-func carrying_flag_text() -> String:
-	if game == null or game.objectives == null or game.objectives.ctf == null or not _live():
-		return ""
-	var ctf: GSObjectiveCtf = game.objectives.ctf
-	var me := str(player.player_id)
-	for flag in ctf.flags():
-		if flag.state == GSObjectiveFlag.State.CARRIED and flag.carrier == me:
-			return "YOU HAVE THE %s FLAG - TAKE IT TO YOUR BASE" % FcFlagView.name_of(flag.home_team())
-	return ""
-
-
-

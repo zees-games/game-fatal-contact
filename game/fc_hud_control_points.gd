@@ -1,4 +1,4 @@
-extends Control
+extends GSSimHudPiece
 ## The control point row under the score strip: one holographic emblem per point in line order, lit in
 ## its owner's side colour, an arc of the capturing side's colour for its progress, greyed
 ## and hatched where neither side may start. Draws handed rows (`present`), reads no game state.
@@ -23,11 +23,7 @@ var _emblems: Array[ColorRect] = []
 
 
 func present(p_rows: Array[Dictionary]) -> void:
-	if p_rows == rows:
-		return
-	rows = p_rows
-	visible = not rows.is_empty()
-	_show_rows()
+	present_control_points(p_rows)
 
 
 func _notification(what: int) -> void:
@@ -41,35 +37,6 @@ func footprint() -> Rect2:
 		return Rect2()
 	var w := float(rows.size() - 1) * SPACING + (RADIUS + 4.0) * 2.0
 	return Rect2(size.x * 0.5 - w * 0.5, 0.0, w, (RADIUS + 4.0) * 2.0)
-
-
-static func _side(team: int) -> Color:
-	return FcHudGlance.RED if team == RED else FcHudGlance.BLUE
-
-
-# hot-script: a row changed (a capture moving, a point changing hands).
-func _show_rows() -> void:
-	while _emblems.size() < rows.size():
-		_emblems.append(_new_emblem())
-	for i in _emblems.size():
-		var emblem := _emblems[i]
-		emblem.visible = i < rows.size()
-		if not emblem.visible:
-			continue
-		var row: Dictionary = rows[i]  # perf-lint: allow untyped_array a control point row from the objective's own list
-		var at := Vector2(size.x * 0.5 + (float(i) - float(rows.size() - 1) * 0.5) * SPACING, RADIUS + 4.0)
-		emblem.position = at - emblem.size * 0.5
-		var owner := int(row.get("owner", 0))
-		var by := int(row.get("capturing", 0))
-		var tint := _side(owner) if owner > 0 else NEUTRAL
-		var look := emblem.material as ShaderMaterial
-		look.set_shader_parameter(&"tint", tint)
-		look.set_shader_parameter(&"capture_tint", _side(by).lightened(0.25) if by > 0 else tint)
-		look.set_shader_parameter(&"progress", clampf(float(row.get("progress", 0.0)), 0.0, 1.0) if by > 0 else 0.0)
-		look.set_shader_parameter(&"locked", 1.0 if bool(row.get("locked", false)) else 0.0)
-		var label := emblem.get_child(0) as Label
-		label.text = String(row.get("label", ""))
-		label.add_theme_color_override(&"font_color", tint.lightened(0.7))
 
 
 # hot-script: as many times as the map has points.

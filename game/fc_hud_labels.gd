@@ -1,36 +1,6 @@
 @tool
 extends "fc_hud_objective.gd"
 
-## A side's name over its score, with what became of its flag in capture the flag: "RED", "RED · TAKEN", "RED · 12s" to its return.
-func _side_tag(side: GSTeam) -> String:
-	var tag := side.display_name.to_upper()
-	var flag := game.objectives.ctf.flag_of(side.id) if game.objectives != null and game.objectives.ctf != null else null
-	if flag == null:
-		return tag
-	match flag.state:
-		GSObjectiveFlag.State.CARRIED:
-			return "%s · TAKEN" % tag
-		GSObjectiveFlag.State.DROPPED:
-			var returns_in := ceili(float(flag.return_left) / float(maxi(game.objectives.ctf.tick_rate, 1)))
-			return "%s · %ds" % [tag, returns_in] if returns_in > 0 else "%s · DROPPED" % tag
-	return tag
-
-
-## A side's score for the strip: captures in capture the flag (the CTF state every client mirrors at once), else the scoreboard's.
-func _side_score(side: GSTeam) -> int:
-	if game.objectives != null and game.objectives.ctf != null:
-		return int(game.objectives.ctf.scores.get(side.id, 0))
-	return game.match_node.scoreboard.team_score(side.id)
-
-
-## `strip.show_scores` only when something it shows changed: it queues a redraw on every call, and this runs every frame.
-func _show_scores(p_left: int, p_right: int, p_left_tag: String, p_right_tag: String, p_left_colour: Color, p_right_colour: Color) -> void:
-	if strip.sides and strip.left_score == p_left and strip.right_score == p_right and strip.left_tag == p_left_tag \
-			and strip.right_tag == p_right_tag and strip.left_colour == p_left_colour and strip.right_colour == p_right_colour:
-		return
-	strip.show_scores(p_left, p_right, p_left_tag, p_right_tag, p_left_colour, p_right_colour)
-
-
 func _live() -> bool:
 	return player != null and is_instance_valid(player)
 
