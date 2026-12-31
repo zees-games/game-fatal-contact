@@ -228,24 +228,6 @@ class TeamStrip extends GSScoreStrip:
 		var left := minf(size.x * 0.5 - half, base.position.x)
 		return Rect2(left, 0.0, size.x - 2.0 * left, H + 28.0)
 
-	func _draw() -> void:
-		if teams.size() <= 2:
-			super()
-			return
-		var narrow := plate_width() < TAG_PLATE_W
-		for i in teams.size():
-			var t: Dictionary = teams[i]
-			_side(plate_rect(i), t["colour"], "" if narrow else str(t["tag"]), int(t["score"]))
-		var keep := sides
-		# The clock and the line under it are gs-ui's: drawn with the two plates switched off.
-		sides = false
-		super()
-		sides = keep
-		if clock == "":
-			var clock_rect := Rect2(size.x * 0.5 - CLOCK_W * 0.5, 0.0, CLOCK_W, H)
-			var plate := colour(&"plate")
-			ink_plate(clock_rect, Color(plate, minf(plate.a + 0.2, 1.0)), 8, colour(&"plate_edge"), 1)
-
 	func describe() -> Dictionary:
 		var out := super()
 		if teams.size() > 2:
@@ -261,7 +243,8 @@ class TeamStrip extends GSScoreStrip:
 ## In a mode scored by objectives each face has two smaller numbers under it, an icon left of
 ## each: captures (a flag) over kills (a skull). Faces that do not fit the screen are dropped
 ## from the end, yours last.
-class Portraits extends Control:
+class Portraits extends GSSimFcPortraitRow:
+	var _native_ink := Ink
 	const MAX_SHOWN := 10
 	const SPACING := 50.0
 	const RADIUS := 19.0
@@ -312,55 +295,12 @@ class Portraits extends Control:
 		var first := size.x * 0.5 - SPACING * float(count - 1) * 0.5
 		return Rect2(first - 30.0, 0.0, SPACING * float(count - 1) + 60.0, _height())
 
-	func _draw() -> void:
-		var drawn := shown()
-		var count := drawn.size()
-		if count == 0:
-			return
-		var first := size.x * 0.5 - SPACING * float(count - 1) * 0.5
-		for i in range(count):
-			var e: Dictionary = drawn[i]
-			var c := Vector2(first + SPACING * float(i), 14.0 + RADIUS)
-			var me := bool(e.get("me", false))
-			var ring: Color = Ink.c(self, &"highlight") if me else e.get("ring", Color(1, 1, 1, 0.85))
-			Ink.text(self, Vector2(c.x - 30.0, 11.0), "#%d" % int(e.get("rank", i + 1)), 11,
-				Ink.c(self, &"highlight") if me else Color(Ink.c(self, &"text"), 0.95), HORIZONTAL_ALIGNMENT_CENTER, 60.0, 3)
-			draw_circle(c + Vector2(0.0, 2.0), RADIUS + 3.0, Color(0, 0, 0, 0.35))
-			draw_circle(c, RADIUS + 2.5, ring)
-			var back: Color = e.get("colour", Color(0.3, 0.34, 0.45))
-			draw_circle(c, RADIUS, back.darkened(0.25))
-			var tex: Texture2D = e.get("texture", null)
-			if tex != null:
-				var side := RADIUS * 2.0
-				draw_texture_rect(tex, Rect2(c - Vector2(side, side) * 0.5, Vector2(side, side)), false)
-			else:
-				var initials := str(e.get("name", "?")).substr(0, 2).to_upper()
-				Ink.text(self, c + Vector2(-RADIUS, 6.0), initials, 15, Ink.c(self, &"text"), HORIZONTAL_ALIGNMENT_CENTER, RADIUS * 2.0, 4)
-			var ink: Color = Ink.c(self, &"highlight") if me else Ink.c(self, &"text")
-			if objective:
-				_stat(Vector2(c.x, c.y + RADIUS + 9.0), Ink.texture(FLAG_ICON), int(e.get("objectives", 0)), ink)
-				_stat(Vector2(c.x, c.y + RADIUS + 20.0), Ink.texture(KILL_ICON), int(e.get("kills", 0)), Color(ink, 0.85))
-			else:
-				Ink.text(self, Vector2(c.x - 30.0, c.y + RADIUS + 17.0), str(int(e.get("kills", 0))), 14,
-					ink, HORIZONTAL_ALIGNMENT_CENTER, 60.0, 4)
-
-	## A small icon and its number, centred together on [param mid].x with [param mid].y the middle of the line.
-	func _stat(mid: Vector2, tex: Texture2D, value: int, ink: Color) -> void:
-		const ICON_H := 10.0
-		var words := str(value)
-		var w := ICON_H + 3.0 + Ink.width(words, 11)
-		var x := mid.x - w * 0.5
-		if tex != null:
-			# A dark copy a pixel down and right: a white icon over a pale wall.
-			draw_texture_rect(tex, Rect2(x + 1.0, mid.y - ICON_H * 0.5 + 1.0, ICON_H, ICON_H), false, Color(0, 0, 0, 0.7 * ink.a))
-			Ink.icon(self, tex, Vector2(x, mid.y), ICON_H, Color(1, 1, 1, ink.a))
-		Ink.text(self, Vector2(x + ICON_H + 3.0, mid.y + 4.0), words, 11, ink, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 3)
-
-
 ## Top right: who killed whom, with the weapon's silhouette between the names, on a plate
 ## per line. A line you are in has a gold edge. Newest at the top; each fades after
 ## [member lifetime_sec].
-class KillFeed extends Control:
+class KillFeed extends GSSimFcFeedRow:
+	var _native_ink := Ink
+	var _native_icons := FcWeaponIcons
 	# 28 + 3, not 30 + 4: three rows from a 16 px inset end at 106, above the client shell's
 	# column at 110 (`FcHud.feed_lines_clear`); at 34 a row the third ran 4 px under it.
 	const ROW_H := 28.0
@@ -395,14 +335,6 @@ class KillFeed extends Control:
 		entries.clear()
 		queue_redraw()
 
-	func _draw() -> void:
-		FcWeaponIcons.shared.filter(self)
-		var y := 0.0
-		for e in entries:
-			var fade := 1.0 if lifetime_sec <= 0.0 else clampf((lifetime_sec - float(e["age"])) / FADE_SEC, 0.0, 1.0)
-			_row(e, y, fade)
-			y += ROW_H + ROW_GAP
-
 	## Names longer than this are cut with an ellipsis, so a line never reaches the portraits
 	## at the top centre on a 1280-wide screen.
 	const NAME_MAX := 14
@@ -436,36 +368,6 @@ class KillFeed extends Control:
 			icon_w = Ink.width("[%s]" % str(e["weapon_text"]), 13)
 		var head_w := 22.0 if bool(e["headshot"]) else 0.0
 		return killer_w + (10.0 if killer != "" else 0.0) + icon_w + head_w + 10.0 + victim_w
-
-	func _row(e: Dictionary, y: float, fade: float) -> void:
-		var tex := Ink.weapon_icon(e["weapon"])
-		var killer := _short(str(e["killer"]))
-		var victim := _short(str(e["victim"]))
-		var killer_w := Ink.width(killer, NAME_SIZE) if killer != "" else 0.0
-		var head := Ink.texture("res://assets/medals/target.png") if bool(e["headshot"]) else null
-		var pad := PAD
-		var inner := _inner(e)
-		var rect := Rect2(0.0 if align_left else size.x - inner - pad * 2.0, y, inner + pad * 2.0, ROW_H)
-		var involved := bool(e["involved"])
-		Ink.plate(self, rect, Color(Ink.c(self, &"plate"), Ink.c(self, &"plate").a * fade), 6,
-			Color(Ink.c(self, &"highlight"), 0.95 * fade) if involved else Color(Ink.c(self, &"plate_edge"), Ink.c(self, &"plate_edge").a * fade), 2 if involved else 1)
-		var x := rect.position.x + pad
-		var base := y + ROW_H * 0.5 + NAME_SIZE * 0.36
-		if killer != "":
-			Ink.text(self, Vector2(x, base), killer, NAME_SIZE, Color(e["killer_colour"], fade), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 4)
-			x += killer_w + 10.0
-		if tex != null:
-			FcWeaponIcons.shared.halo(self, e["weapon"], Vector2(x, y + ROW_H * 0.5), ICON_H, fade, 64.0)
-			x += Ink.icon(self, tex, Vector2(x, y + ROW_H * 0.5), ICON_H, Color(1, 1, 1, fade), 64.0)
-		else:
-			Ink.text(self, Vector2(x, base), "[%s]" % str(e["weapon_text"]), 13, Color(Ink.c(self, &"dim"), fade), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 3)
-			x += Ink.width("[%s]" % str(e["weapon_text"]), 13)
-		if head != null:
-			draw_texture_rect(head, Rect2(x + 4.0, y + ROW_H * 0.5 - 8.0, 16.0, 16.0), false, Color(1.0, 0.45, 0.3, fade))
-			x += 22.0
-		x += 10.0
-		Ink.text(self, Vector2(x, base), victim, NAME_SIZE, Color(e["victim_colour"], fade), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 4)
-
 
 ## One picture per weapon carried, with the number that selects it: a horizontal row above the ammunition counter with each
 ## weapon's rendered model (the default), or a stack of silhouettes up the right edge (`hud_slot_layout`).

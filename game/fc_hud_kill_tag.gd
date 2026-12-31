@@ -1,4 +1,4 @@
-extends HBoxContainer
+extends GSSimFcKillTag
 ## One "+points  Victim" line by the crosshair, in the HUD theme's look. A dark theme draws a readout: a slim plate that
 ## wipes in, an accent edge and tracked type, the name typing on. The bright theme ("Arcade") keeps bold outlined gold.
 ## The words are child Labels; the plate is drawn behind them.
@@ -55,36 +55,3 @@ func _dress(label: Label, colour: Color, font_size: int, tracking: int) -> void:
 
 
 ## [param age] seconds since the line appeared.
-func _draw() -> void:
-	if _bright or _points == null or _reveal <= 0.0:
-		return
-	var accent := Look.tech_accent(self)
-	var plate := FcHudGlance.Ink.c(self, &"plate")
-	var last: Label = _name if _name != null else _points
-	var full := last.position.x + last.size.x + PAD * 2.0
-	var width := full * (1.0 - pow(1.0 - _reveal, 3.0))
-	var left := -PAD
-	var top := (size.y - HEIGHT) * 0.5
-	var right := left + width
-	var bottom := top + HEIGHT
-	var cut := minf(CUT, width)
-	var shape := PackedVector2Array([ # perf-lint: allow alloc redrawn only during the wipe-in
-		Vector2(left, top), Vector2(right, top), Vector2(right, bottom - cut),
-		Vector2(right - cut, bottom), Vector2(left, bottom),
-	])
-	var solid := Color(plate, plate.a * 0.85)
-	var thin := Color(plate, plate.a * 0.35)
-	if width > cut:
-		draw_polygon(shape, PackedColorArray([solid, thin, thin, thin, solid])) # perf-lint: allow alloc redrawn only during the wipe-in
-	# The accent edge, a hairline under the plate fading out, and the cut corner.
-	draw_rect(Rect2(left, top, 2.0, HEIGHT), accent)
-	draw_polyline_colors(
-		PackedVector2Array([Vector2(left, bottom), Vector2(right - cut, bottom)]), # perf-lint: allow alloc redrawn only during the wipe-in
-		PackedColorArray([Color(accent, 0.6), Color(accent, 0.05)]), 1.0 # perf-lint: allow alloc redrawn only during the wipe-in
-	)
-	draw_line(Vector2(right - cut, bottom), Vector2(right, bottom - cut), Color(accent, 0.7), 1.0, true)
-	if _name != null and _reveal >= 1.0:
-		var x := _name.position.x - 11.0
-		draw_line(Vector2(x - 3.0, bottom - 8.0), Vector2(x + 3.0, top + 8.0), Color(accent, 0.45), 1.0, true)
-	if _reveal < 1.0:
-		draw_rect(Rect2(right - 2.0, top, 2.0, HEIGHT - cut), Color(accent.lightened(0.5), 0.9))

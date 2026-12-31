@@ -25,13 +25,3 @@ func _ready() -> void:
 	set_anchors_preset(PRESET_FULL_RECT)
 	_seeker = ClassDB.instantiate(FcGadgets.CLASS) if ClassDB.class_exists(FcGadgets.CLASS) else null
 	set_physics_process(_seeker != null)
-
-
-func _draw() -> void:
-	if _progress <= 0.0:
-		return
-	var centre := size * 0.5
-	var colour := Color(1.0, 0.25, 0.2) if _locked != 0 else Color(1.0, 0.85, 0.3)
-	draw_arc(centre, 34.0, -PI * 0.5, -PI * 0.5 + TAU * _progress, 48, colour, 3.0, true)
-	var font := get_theme_default_font()
-	draw_string(font, centre + Vector2(-60.0, 58.0), "LOCKED" if _locked != 0 else "LOCKING", HORIZONTAL_ALIGNMENT_CENTER, 120.0, 16, colour)
