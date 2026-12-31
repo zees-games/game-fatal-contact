@@ -135,7 +135,7 @@ func build() -> void:
 	spawner.spawned.connect(_on_spawned)
 	spawner.destroyed.connect(_on_destroyed)
 	spawner.removed.connect(_on_removed)
-	spawner.ride.exited.connect(func(_v: Object, _rider: StringName, _seat: Object, at: Vector3) -> void: _put_out = at)
+	spawner.ride.exited.connect(_on_vehicle_exit)
 	crew = _make_crew()
 	people = People.new(self)
 	_add_pads()
@@ -264,29 +264,6 @@ func water_surface(x: float, z: float) -> float:
 	return _rides.water_surface(game.map.mechanics.water, x, z)
 
 
-func _on_removed(vehicle: Object, _reason: StringName) -> void:
-	mounts.erase(vehicle.instance_id)
-	_last_hit.erase(vehicle.instance_id)
-	if crew != null:
-		crew.forget(vehicle.instance_id)
-
-
-## A wreck takes its crew with it.
-func _on_destroyed(vehicle: Object, by: StringName) -> void:
-	var hit: Array = _last_hit.get(vehicle.instance_id, [String(by).to_int(), vehicle.def.id])
-	for id: int in seated.keys():
-		if seated[id].vehicle != vehicle.instance_id:
-			continue
-		_unseat(id)
-		var player = game.player_for(id)
-		if player == null or not player.is_alive():
-			continue
-		var damage := GSDamage.make(int(hit[0]), id, 10000.0, game.combat.damage_type(FcContent.DAMAGE_WORLD))
-		damage.weapon_id = hit[1]
-		damage.tick = game.current_tick()
-		game.combat.apply_damage(damage)
-
-
 func vehicle_of_player(id: int) -> Object:
 	var held: Dictionary = seated.get(id, {})
 	return find(held.vehicle) if not held.is_empty() else null
@@ -355,7 +332,7 @@ func _probe_natives() -> void:
 	_rides = Input_.native(&"GSSimVehicleMatch")
 	_chores = Input_.native(&"GSSimFcChores")
 	_command_script = load(Input_.COMMAND)
-	_launcher = Input_._launch.bind(self)
+	_launcher = _launch
 	if _rides == null:
 		FcNativePhases.warn_off("vehicles", "GSSimVehicleMatch")
 		return
