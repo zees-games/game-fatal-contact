@@ -55,23 +55,6 @@ func _take_roof_layout(layout: GSPhysicsLayout) -> void:
 	_port_roof.take_roof_layout(self, layout)
 
 
-## The free-roam key: into a free camera while spectating, and back onto a player from it.
-## A line when the server has roaming off (`mp_freeroam 0`) or a restricted camera
-## (`mp_forcecamera`). Local: this game's client manager is authoritative over its own camera.
-func toggle_roam() -> void:
-	if game == null or game.spectate == null or player == null:
-		return
-	var id := player.player_id
-	if not game.spectate.is_spectating(str(id)):
-		return
-	var res := game.spectate.toggle_roam(str(id))
-	if not res.ok:
-		if hud != null:
-			hud.notice("Free roam is off on this server.")
-		return
-	_free_cam = null
-	_roam_look = Vector2.ZERO
-
 ## The touch NEXT button: the carried slot after the one in hand.
 func touch_next_weapon() -> void:
 	_wanted_slot = _cycled_slot(1)

@@ -114,11 +114,7 @@ static func muzzle_from_rig(mine: bool, third_person: bool) -> bool:
 
 ## Starts a free camera where the spectator looked (the first frame of a roam).
 # hot-script: hook gs-spectate's script object is made once per roam, not per frame.
-func _new_free_cam(current: Transform3D) -> void:
-	_free_cam = GSSpectatorFreeCam.new()
-	_free_cam.rules = game.spectate_rules
-	_free_cam.seed_from(current)
-
+var _free_cam_script: Script = GSSpectatorFreeCam
 ## Hands the local player this frame's view ([member FcPlayer.view_now]), its prediction correction and the clock's fraction.
 # native-twin: GSSimFcView.look
 func _fold_look() -> void:
@@ -212,11 +208,6 @@ func own_body_mode() -> int:
 
 ## Whether the camera shows somebody else's view (a spectator, a death or kill cam). The eye light is
 ## then not ours to switch: the watched player's own beam is drawn by the crowd from their head.
-func _watching_other() -> bool:
-	if player == null or game == null:
-		return false
-	return not player.is_alive() or (game.spectate != null and game.spectate.is_spectating(str(player.player_id)))
-
 ## The sound manager the flashlight clicks play through, or null before audio is up.
 func _flash_audio_ref() -> GSNodeRef:
 	if presentation == null or presentation.audio == null or not presentation.audio.is_inside_tree():

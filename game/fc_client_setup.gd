@@ -494,16 +494,6 @@ var _roam_id := -1
 var _roam_key := ""
 
 
-## Whether the local player flies the spectator's camera.
-# hot-script: hook for a developer's own client; the stock client reads this in gs-sim
-func is_roaming() -> bool:
-	if game == null or game.spectate == null or player == null:
-		return false
-	if _roam_id != player.player_id:
-		_roam_id = player.player_id
-		_roam_key = String.num_int64(_roam_id)
-	return game.spectate.is_roaming(_roam_key)
-
 static var _port_touch: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
 
 ## The overlay is up. Godot then turns every touch into a left click too, which must not read as the Fire key.
