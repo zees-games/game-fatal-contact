@@ -854,7 +854,6 @@ addons/fc_weapons/view/aw_shot_fx_flash.gd
 addons/fc_weapons/view/aw_shot_fx_materials.gd
 addons/fc_weapons/view/aw_shot_fx_surface.gd
 addons/fc_weapons/view/aw_sight_cut.gd
-addons/fc_weapons/view/aw_sight_cut_job.gd
 addons/fc_weapons/view/aw_sight_fit.gd
 addons/fc_weapons/view/aw_view_arms_colour.gd
 addons/fc_weapons/view/aw_view_describe.gd

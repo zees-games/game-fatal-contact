@@ -1,6 +1,7 @@
 extends GSMatchRules
 
-## Gun game's match rules: the level is a player's own score whether or not there are teams.
+## Gun game's match rules: the level is a player's own score whether or not there are teams. gs-sim's
+## `match_tick/modes.rs` judges the round by it every live tick.
 
 
 ## A copy of [param from]'s settings under these rules, or under [param into] when another mode's own rules are given.
@@ -10,14 +11,6 @@ static func from_rules(from: GSMatchRules, into: GSMatchRules = null) -> GSMatch
 		if int(prop["usage"]) & PROPERTY_USAGE_STORAGE and String(prop["name"]) != "script":
 			rules.set(prop["name"], from.get(prop["name"]))
 	return rules
-
-
-func _round_outcome(scoreboard: GSScoreboard, _teams: GSTeamManager, elapsed_sec: float) -> Outcome:
-	if score_limit > 0 and scoreboard.best_score() >= score_limit:
-		return Outcome.SCORE
-	if time_limit_sec > 0.0 and elapsed_sec >= time_limit_sec:
-		return Outcome.TIME
-	return Outcome.NONE
 
 
 ## In a team game the side of the player furthest through the list; 0 (a free-for-all, whose winner is the

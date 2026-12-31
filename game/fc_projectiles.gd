@@ -172,10 +172,6 @@ var rocket_rules: RefCounted = null
 ## authority, so a missile knows it carries the Rocketjump warhead.
 var def_of: Callable = Callable()
 
-## Throws a shooter off their own blast, `func(entity_id, def, at) -> void`, or invalid. Called on the authority
-## after a launcher's missile has resolved its splash.
-var launch_owner: Callable = Callable()
-
 ## Emitted where a projectile went off, for an effect and a sound.
 signal detonated(at: Vector3, spawn: GSWeaponSpawn)
 
@@ -231,24 +227,11 @@ func tick(delta: float) -> void:
 		_world.fly(self, delta)
 
 
-## A client ends its copy of the mine the server blew: [param owner]'s of [param id] nearest [param at].
-func blow(id: StringName, owner: int, at: Vector3) -> void:
-	var best: Flying = null
-	for f in _live:
-		if f.spawn.id == id and f.spawn.owner_entity == owner and (best == null or f.position.distance_squared_to(at) < best.position.distance_squared_to(at)):
-			best = f
-	if best != null:
-		best.position = at
-		_live.erase(best)
-		_detonate(best, at)
-		_world.leave(best)
-
-
 ## Turns an arrival into an ordinary [GSShot] with a splash, and lets gs-combat do
 ## the rest — the same falloff, friendly fire and armour rules as every other hit.
 func _detonate(f: Flying, at: Vector3) -> void:
 	if _world != null:
-		_world.detonate(self, f, at, GSShot, GSDamage, FcRocketJump, FcGrenadeCook.IN_HAND_DAMAGE)
+		_world.detonate(self, f, at, GSShot, GSDamage, FcGrenadeCook.IN_HAND_DAMAGE)
 
 
 func describe() -> Dictionary:

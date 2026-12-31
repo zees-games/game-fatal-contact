@@ -37,30 +37,6 @@ var rate_now := 0
 var _native: Object = FcSideLoops.make_native(&"GSSimFcRetier", &"step")
 
 
-## The rate `spec` names for [param players], [param default_rate] when it is off or names a rate the game cannot run. Silent, unlike [method FcSimServer.solo_tick_rate].
-static func tier_rate(spec: String, players: int, default_rate: int) -> int:
-	var tiers := GSTickTiers.parse(spec)
-	if tiers.error != "" or tiers.is_off():
-		return default_rate
-	var rate := tiers.rate_for(players, default_rate)
-	return rate if rate >= FcGame.MIN_TICK_RATE and rate <= FcGame.MAX_TICK_RATE else default_rate
-
-
-## The next lower rate the table names under [param current], or [param current] when there is none.
-static func lower_rate(spec: String, current: int) -> int:
-	var tiers := GSTickTiers.parse(spec)
-	if tiers.error != "" or tiers.is_off():
-		return current
-	var best := 0
-	var rates: Array[int] = [tiers.fallback]
-	for row: Array in tiers.tiers:
-		rates.append(int(row[1]))
-	for r in rates:
-		if r < current and r >= FcGame.MIN_TICK_RATE and r > best:
-			best = r
-	return best if best > 0 else current
-
-
 # native-twin: GSSimFcRetier.note_usec
 ## Records one tick's cost in microseconds.
 func note_usec(usec: int) -> void:

@@ -5,7 +5,6 @@ const FcThermalHud := preload("fc_thermal_hud.gd")
 const FcLockHud := preload("fc_lock_hud.gd")
 
 const FcPlayerFigure := preload("fc_player_figure.gd")
-const FcPlayerTunables := preload("fc_player_tunables.gd")
 
 ## The native node owns the frame and physics callbacks. Give it the game resources once.
 func _init() -> void:
@@ -16,7 +15,7 @@ func _init() -> void:
 		"figure": FcPlayerFigure, "shot_class": FcWeaponCommand, "team_bodies": FcTeamBodies, "icons": FcWeaponIcons,
 		"sprite": FcSpriteWeapon, "vehicles": FcVehicleFollow, "glow": FcBodyGlow, "presentation": FcPresentation,
 		"move_command": GSFpsCommand, "fire_command": GSWeaponCommand, "tag_rules": TagRules,
-		"tunables": FcPlayerTunables, "weapon_ids": AwWeaponIds, "own_body_key": GSOwnBodySetting.KEY,
+		"weapon_ids": AwWeaponIds, "own_body_key": GSOwnBodySetting.KEY,
 		"own_body_default": GSOwnBodySetting.DEFAULT, "dash": FcBindings.DASH, "launch": FcBindings.LAUNCH,
 		"launch_props": FcBindings.LAUNCH_PROPS, "match_end": GSMatch.State.MATCH_END, "face_reach": SPAWN_FACE_REACH,
 		"glow_ready": GSAddonApi.build_level("gs_ui") >= FcBodyGlow.GLOW_LEVEL,

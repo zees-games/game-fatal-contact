@@ -106,7 +106,7 @@ func _test_rules(game: FcGame) -> void:
 	game.apply_rocket_rules()
 
 	var fitted := _rocketjump_def()
-	_check(FcRocketJump.is_rocketjump(fitted), "the fitted launcher carries the warhead")
+	_check(bool(fitted.params.get(FcRocketJump.PARAM, false)), "the fitted launcher carries the warhead")
 	var base_splash := (single.tuning as GSWeaponBallistics).splash_damage
 	var cut_splash := (fitted.tuning as GSWeaponBallistics).splash_damage
 	_check(is_equal_approx(cut_splash, base_splash * 0.4), "and its blast does 0.4 of the plain one", "%s of %s" % [cut_splash, base_splash])
@@ -401,7 +401,7 @@ func _test_rocketjump(game: FcGame, shooter: int, other: int) -> void:
 	var fitting := GSWeaponFitting.make(&"launcher")
 	fitting.fit(&"warhead", FcRocketJump.ATTACHMENT)
 	var fitted := arsenal.fit(def.slot, fitting)
-	_check(fitted.ok and FcRocketJump.is_rocketjump(arsenal.current_def()), "and fits the Rocketjump warhead", str(fitted.error))
+	_check(fitted.ok and bool(arsenal.current_def().params.get(FcRocketJump.PARAM, false)), "and fits the Rocketjump warhead", str(fitted.error))
 
 	var hp := game.combat.health_of(shooter).health
 	_fire_down(game, shooter, arsenal.current_def())
@@ -413,7 +413,7 @@ func _test_rocketjump(game: FcGame, shooter: int, other: int) -> void:
 
 	var off := GSWeaponFitting.make(&"launcher")
 	var bare := arsenal.fit(def.slot, off)
-	_check(bare.ok and not FcRocketJump.is_rocketjump(arsenal.current_def()), "the warhead comes off")
+	_check(bare.ok and not bool(arsenal.current_def().params.get(FcRocketJump.PARAM, false)), "the warhead comes off")
 	for _k in TICK_RATE * 2:
 		game.tick({})
 		await get_tree().physics_frame
@@ -425,7 +425,7 @@ func _test_rocketjump(game: FcGame, shooter: int, other: int) -> void:
 
 	var rules: RefCounted = game.rocket_rules
 	var still := p.controller.state.velocity
-	_check(not FcRocketJump.launch(p, def, rules, p.controller.state.position + Vector3(0.0, 0.0, 9.0)), "a blast out of reach pushes nobody")
+	_check(not game.projectiles._world.throw_owner(p, def, rules, p.controller.state.position + Vector3(0.0, 0.0, 9.0)), "a blast out of reach pushes nobody")
 	_check(p.controller.state.velocity == still, "and leaves their velocity alone")
 	_finished += 1
 

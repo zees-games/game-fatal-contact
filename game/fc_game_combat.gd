@@ -201,8 +201,6 @@ func _build_projectiles() -> void:
 	projectiles.rocket_rules = rocket_rules
 	if rocket_rules != null:
 		projectiles.def_of = Callable(bullet_flights, &"fired_def").bind(self)
-		projectiles.launch_owner = func(entity_id: int, def: GSWeaponDef, at: Vector3) -> void:
-			var _pushed := FcRocketJump.launch(player_for(entity_id), def, rocket_rules, at)
 
 
 func _build_combat() -> GSResult:

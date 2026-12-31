@@ -462,10 +462,10 @@ func _test_gungame_teams() -> void:
 	a.score = half
 	mate.score = half
 	board.score_changed.emit(a)
-	_check(game.match_node.rules.round_outcome(board, game.match_node.teams, 0.0) == GSMatchRules.Outcome.NONE,
+	_check(GSSimMatchTick.outcome(game.match_node, 0.0) == GSMatchRules.Outcome.NONE,
 		"two team-mates half way through the list do not end the match (%d each of %d)" % [half, gun.gun_game.size()])
 	foe.score = gun.gun_game.size()
-	_check(game.match_node.rules.round_outcome(board, game.match_node.teams, 0.0) == GSMatchRules.Outcome.SCORE
+	_check(GSSimMatchTick.outcome(game.match_node, 0.0) == GSMatchRules.Outcome.SCORE
 		and game.match_node.rules.round_winner(board, game.match_node.teams) == foe.team,
 		"the first player through the list ends it and wins for their side (%d)" % foe.team)
 	remove_child(game)

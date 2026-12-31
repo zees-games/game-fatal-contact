@@ -63,8 +63,7 @@ static func step_name_tags(camera: Camera3D, delta: float) -> void:
 	if _names == null:
 		return
 	var lap := FcFrameProbe.lap_start()
-	_names.step(delta, camera, not FcKillPov.is_replay_camera(camera), TagRules.viewer_id, TagRules.viewer_team,
-		FcPlayerTunables.stand_height_m(), Callable())
+	_names.step(delta, camera, not FcKillPov.is_replay_camera(camera), TagRules.viewer_id, TagRules.viewer_team, Callable())
 	FcFrameProbe.lap(&"r_tag", lap)
 
 
@@ -111,7 +110,7 @@ func _tag_shown(camera_now: Camera3D, friend: bool, delta: float) -> void:
 ## Override point: whether the camera's crosshair is on this body and nothing solid is in between.
 # hot-script: hook asked only of a body that replaces a rule.
 func _under_cursor(_camera_now: Camera3D) -> bool:
-	return _names.under_cursor(self, body_mesh.global_position if body_mesh != null else global_position, FcPlayerTunables.stand_height_m())
+	return _names.under_cursor(self, body_mesh.global_position if body_mesh != null else global_position)
 
 
 ## Override point: the distance fade; a team-mate seen through walls never fades below the floor.

@@ -443,18 +443,6 @@ static func read_launch(reader: GSNetReader) -> Dictionary:
 	return GSSimFcEventWire.read_launch(reader)
 
 
-## A spawn rebuilt from a read LAUNCH, with [param id] the weapon it came from.
-static func spawn_from_launch(launch: Dictionary, id: StringName) -> GSWeaponSpawn:
-	var spawn := GSWeaponSpawn.make(
-		id, launch["origin"], launch["velocity"], int(launch["owner"])
-	)
-	spawn.gravity_scale = float(launch["gravity"])
-	spawn.fuse_ticks = int(launch["fuse"])
-	spawn.life_ticks = int(launch["life"])
-	spawn.tick = int(launch["tick"])
-	return spawn
-
-
 # --- BULLET ----------------------------------------------------------------
 
 ## A bullet's speed bound on the wire (m/s): 16 bits over this span is 0.05 m/s a step.

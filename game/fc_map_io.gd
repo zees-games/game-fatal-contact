@@ -226,19 +226,6 @@ func remove_peer(peer: int) -> void:
 		world.remove_peer(peer)
 
 
-## Client side: one state payload from the host (a snapshot, a change list or a batch of them).
-func receive(payload: Dictionary) -> void:
-	if is_authority or world == null:
-		return
-	var list: Array = payload.get("messages", [payload]) if str(payload.get("type", "")) == GSMapStateTransport.TYPE_BATCH else [payload]
-	for m in list:
-		if m is Dictionary:
-			# The host's tick is the clock, back as well as on: this mirror runs ahead of a host that ticks late, and the
-			# world refuses a message older than its clock.
-			world.io.now = int(m.get("tick", 0))
-			var _r := world.apply_state(m)
-
-
 ## Presses the usable thing a player looks at in reach; true when there was one (so the key is spent), even if it was cooling down. Host only.
 func press_for(player, id: int) -> bool:
 	return world != null and world.io._clock.fc_press(self, player, id)

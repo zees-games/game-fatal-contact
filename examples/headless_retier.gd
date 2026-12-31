@@ -58,7 +58,7 @@ func _decide() -> void:
 	_check(r.step(SPEC, 65, 66, 66, false, 1.0) == 22, "65 players at 66 Hz move to 22 Hz")
 	_check(r.step(SPEC, 33, 22, 66, false, 1.0) == 33, "33 players at 22 Hz move up to 33 Hz")
 	_check(r.step(SPEC, 3, 33, 66, false, 1.0) == 66, "back to 3 players returns to 66 Hz")
-	_check(FcTickRetier.lower_rate(SPEC, 66) == 33 and FcTickRetier.lower_rate(SPEC, 22) == 22, "the next lower tier is 33 from 66 and none below 22")
+	_check(r._native.tier_rates(r, SPEC, 4, 66, 66)[1] == 33 and r._native.tier_rates(r, SPEC, 4, 66, 22)[1] == 22, "the next lower tier is 33 from 66 and none below 22")
 	# Sustained overload: one tier down, held until the count changes.
 	var o := FcTickRetier.new()
 	var got := 0
@@ -321,7 +321,7 @@ func _knobs() -> void:
 	for i in 30:
 		got = maxi(got, o.step(SPEC, 20, 66, 66, true, 1.0))
 	_check(got == 0, "sv_retier_over_sec 0 never steps down for load")
-	_check(FcTickRetier.tier_rate("", 65, 66) == 66 and FcTickRetier.tier_rate("garbage", 65, 66) == 66, "an empty or broken table keeps the default rate")
+	_check(o._native.tier_rates(o, "", 65, 66, 66)[0] == 66 and o._native.tier_rates(o, "garbage", 65, 66, 66)[0] == 66, "an empty or broken table keeps the default rate")
 	_completed += 1
 
 
