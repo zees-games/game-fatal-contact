@@ -26,18 +26,6 @@ var net_on: bool = false
 var net_count: int = 0
 
 
-func _register_net_vars() -> void:
-	var native := FcNpcNet.mirror()
-	if native != null:
-		native.call(&"bind", self, "fc_toy_net.gd", &"toy")  # perf-lint: allow dynamic_call once per body
-
-	replicate(&"net_position", GSNetVar.Type.VECTOR3_POSITION).interpolated()
-	# Nine bits an element, under a degree: nobody lines a ball up to a degree.
-	replicate(&"net_rotation", GSNetVar.Type.QUATERNION).bits(9).interpolated()
-	replicate(&"net_on", GSNetVar.Type.BOOL)
-	replicate(&"net_count", GSNetVar.Type.UINT).bits(8)
-
-
 ## Whether a state has arrived: before one the fields are zero, and a toy posed from them would
 ## jump to the world's origin.
 var _seen: bool = false

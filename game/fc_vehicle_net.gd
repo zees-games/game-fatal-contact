@@ -48,46 +48,4 @@ func _set(property: StringName, value: Variant) -> bool:
 		return false
 	values[property] = value
 	return true
-
-
-func _register_net_vars() -> void:
-	_declare({"property": &"net_present", "type": "BOOL", "bits": 0, "interpolated": false})
-	_sync = load(SYNC)
-	_declare({"property": &"net_position", "type": "VECTOR3_POSITION", "bits": 0, "interpolated": true})
-	for spec: Dictionary in _sync.specs():
-		if not AXES.has(spec.property):
-			_declare(spec)
-	if mounts != null:
-		for spec: Dictionary in mounts.specs():
-			_declare(spec)
-	for i in vehicle.def.seats.size():
-		riders.append(StringName("net_rider_%d" % i))
-		_declare({"property": riders[i], "type": "UINT", "bits": 32, "interpolated": false})
-	seen.resize(riders.size())
-	_declare({"property": &"net_horn", "type": "UINT", "bits": 8, "interpolated": false})
-
-
-func _declare(spec: Dictionary) -> void:
-	var property: StringName = spec.property
-	match str(spec.type):
-		"BOOL":
-			values[property] = false
-		"FLOAT":
-			values[property] = 0.0
-		"VECTOR3_POSITION":
-			values[property] = Vector3.ZERO
-		"QUATERNION":
-			values[property] = Quaternion.IDENTITY
-		_:
-			values[property] = 0
-	var declared := replicate(property, GSNetVar.Type[spec.type])
-	if int(spec.bits) > 0:
-		declared.bits(int(spec.bits))
-	if spec.interpolated:
-		declared.interpolated()
-
-
-# native-twin: GSSimVehicleWire.pull_pad
-func pull() -> void:
-	if _wire != null:
-		_wire.pull_pad(self)
+var _sync_type: Script = preload(SYNC)

@@ -143,11 +143,6 @@ static func _player_work() -> RefCounted:
 	return _port_work.player_work(preload("fc_player_net.gd"))
 
 
-func _register_net_vars() -> void:
-	use_net_work(_work, "fc_player_net.gd")
-	super._register_net_vars()
-
-
 ## One predicted tick, which may be a replay.
 ##
 ## [b]A replay is marked, and it never was.[/b] gs-net's predictor reconciles by calling
