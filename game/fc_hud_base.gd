@@ -252,22 +252,6 @@ static func is_ballot_line(text: String) -> bool:
 	return open > 0 and text.ends_with("s)") and text.substr(open + 2, text.length() - open - 4).is_valid_int()
 
 
-## [b]Keeps the HUD out from under the client shell's ballots[/b], every frame. The shell draws every ballot down the right-hand side, over whatever the game drew, and cannot reach into a delivered game, so the game looks:
-## `GSHudPiece.covered_rect` is every visible member of the `gs_hud_cover` group, merged, in this HUD's own coordinates; gs-ui's pieces each dim themselves under one.
-## The weapon slots up the right edge tighten, then show only the rows around the current one, to end above a ballot (a seven-row map ballot reaches slot 1 at 1280x720); the vote's centre line goes while its ballot is drawn.
-func make_room() -> void:
-	var cover := GSHudPiece.covered_rect(self)
-	if slots != null:
-		var bottom := -INF
-		if cover.has_area():
-			# In the slots' own coordinates, and only where the cover is over their column.
-			var local := slots.get_transform() * Rect2(Vector2.ZERO, slots.size)
-			if cover.position.x < local.end.x and cover.end.x > local.position.x and cover.position.y < local.end.y:
-				bottom = cover.end.y - local.position.y
-		slots.set_cover_bottom(bottom)
-	_dim_radar(cover)
-	if cover.has_area() and notice_label != null and notice_label.text != "" and is_ballot_line(notice_label.text):
-		notice_label.text = ""
 const NOTICE_SEC := 4.0
 
 
@@ -357,48 +341,6 @@ var _scope_hud := 1.0
 
 ## Moves the medals, the "+points" lines and the prompt off the lens while [param scoped], and back after. Does nothing on a frame
 ## where neither the scope nor the frame's size changed.
-func make_scope_room(scoped: bool) -> void:
-	if scoped == _scoped and (not scoped or size == _scoped_size):
-		return
-	_scoped = scoped
-	_scoped_size = size
-	if medal_row != null:
-		medal_row.centre_y = ScopeRoom.medal_y(size, true) if scoped else -1.0
-		medal_row.queue_redraw()
-	if slide_label != null:
-		var box := ScopeRoom.prompt_box(size, scoped)
-		slide_label.offset_left = box.position.x
-		slide_label.offset_top = box.position.y
-		slide_label.offset_right = box.end.x
-		slide_label.offset_bottom = box.end.y
-	var left := ScopeRoom.popup_left(size, scoped)
-	for entry: Array in _popups:
-		var row: Control = entry[0]
-		if is_instance_valid(row):
-			row.offset_left = left
-			row.offset_right = left + 464.0
-
-
-func _advance_popups(delta: float) -> void:
-	for i in range(_popups.size() - 1, -1, -1):
-		var entry: Array = _popups[i]
-		var row: KillTag = entry[0]
-		entry[1] = float(entry[1]) + delta
-		var t := float(entry[1]) / float(entry[2])
-
-		if t >= 1.0 or not is_instance_valid(row):
-			if is_instance_valid(row):
-				row.queue_free()
-			_popups.remove_at(i)
-			# The lines above drop into its slot, so the next one cannot land on them.
-			for k in range(i, _popups.size()):
-				_place_popup(_popups[k][0], k)
-			continue
-
-		row.step(float(entry[1]))
-		row.modulate.a = clampf((1.0 - t) / 0.2, 0.0, 1.0) * _scope_hud
-
-
 ## A kill's cause as a player reads it: a weapon's display name ("Machine Pistol", not
 ## `machine_pistol`), and anything that is not a weapon — a monster, `slay`, the world —
 ## as it came.

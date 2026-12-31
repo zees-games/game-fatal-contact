@@ -55,15 +55,6 @@ func _dress(label: Label, colour: Color, font_size: int, tracking: int) -> void:
 
 
 ## [param age] seconds since the line appeared.
-func step(age: float) -> void:
-	var reveal := 1.0 if _bright else clampf(age / IN_SEC, 0.0, 1.0)
-	if _name != null:
-		_name.visible_ratio = 1.0 if _bright else clampf((age - IN_SEC * 0.5) / IN_SEC, 0.0, 1.0)
-	if not is_equal_approx(reveal, _reveal):
-		_reveal = reveal
-		queue_redraw()
-
-
 func _draw() -> void:
 	if _bright or _points == null or _reveal <= 0.0:
 		return

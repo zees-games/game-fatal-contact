@@ -37,25 +37,6 @@ var centre_y := -1.0
 func _centre() -> Vector2:
 	return Vector2(size.x * 0.5, centre_y if centre_y >= 0.0 else size.y * 0.27)
 
-func advance(delta: float) -> void:
-	if shown.is_empty():
-		return
-	var life := IN_SEC + HOLD_SEC + OUT_SEC
-	for i in range(shown.size() - 1, -1, -1):
-		shown[i]["age"] = float(shown[i]["age"]) + delta
-		if float(shown[i]["age"]) >= life:
-			shown.remove_at(i)
-	# Slots for the ones that have appeared; each slides to its own.
-	var visible_now: Array[Dictionary] = []
-	for m in shown:
-		if float(m["age"]) >= 0.0:
-			visible_now.append(m)
-	for i in range(visible_now.size()):
-		var target := (float(i) - float(visible_now.size() - 1) * 0.5) * SPACING
-		var m := visible_now[i]
-		m["x"] = target if is_nan(float(m["x"])) else lerpf(float(m["x"]), target, minf(1.0, delta * 12.0))
-	queue_redraw()
-
 ## A medal's name as drawn: "Headshot!" on the bright theme, tracked capitals on the rest.
 func _title(label: String, bright: bool) -> String:
 	return "%s!" % label if bright else label.to_upper() # perf-lint: allow string_build only while a medal shows

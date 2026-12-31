@@ -14,6 +14,9 @@ func build(p_game: FcGame) -> void:
 	game = p_game
 
 	_build_widgets()
+	_build_feedback()
+	_prepare_death_label()
+	_prepare_points()
 
 	# No match, nothing to score: a render tool or a suite building the HUD alone.
 	strip.visible = game != null
@@ -55,27 +58,6 @@ func footprints() -> Dictionary:
 ## previous life's health for ever.
 func follow(p_player: FcPlayer) -> void:
 	player = p_player
-
-
-## Gives the crosshair the field of view the camera is actually drawing with.
-##
-## [b]The crosshair turns an angle of spread into pixels, and that conversion is only
-## as right as the field of view it is given.[/b] It was a constant 75 here while the
-## camera was the player's own setting converted from horizontal-at-4:3 — 83.6 degrees
-## vertical at the default of 100 — so every gap was drawn 17% wider than the cone the
-## shots actually leave in, and at a setting of 120 it was 69% wider. A crosshair that is
-## confidently wrong about where the shots go is exactly what `GSCrosshair` says it
-## exists to avoid.
-##
-## Read off the camera once a frame rather than pushed from the settings, because the
-## camera is the one place the field of view is written: a player's slider, a server's
-## clamp and the first `attach_camera` all end there, and a copy fed by one of them
-## would disagree with the other two.
-func match_view() -> void:
-	if crosshair == null or not _live() or player.camera == null:
-		return
-
-	crosshair.fov_degrees = player.camera.fov
 
 
 ## Puts a kill on the feed.
@@ -126,41 +108,6 @@ func catch_up(since_tick: int = -1) -> int:
 		_on_kill(entry)
 
 	return entries.size()
-
-
-## Refreshes the two labels that are not widgets.
-##
-## The round timer and the score are read once a frame rather than through a
-## `GSHudWidget`, because both are strings assembled from several values and a widget
-## exists to bind one.
-func _process(delta: float) -> void:
-	if Engine.is_editor_hint():
-		return
-	var t := Time.get_ticks_usec()
-	_present(delta)
-	FcFrameProbe.add(&"hud", t)
-
-
-func _present(delta: float) -> void:
-	Spans.mq_here(&"arena.mq.hud.match_view")
-	match_view()
-	Spans.mq_here(&"arena.mq.hud.blind")
-	present_blind(delta)
-	Spans.mq_here(&"arena.mq.hud.body")
-	present_body()
-
-	Spans.mq_here(&"arena.mq.hud.feed")
-	if feed != null:
-		feed.advance(delta)
-	Spans.mq_here(&"arena.mq.hud.gear")
-	present_gear()
-	if radar != null:
-		radar.present(game, player if _live() else null)
-		if radar.visible != _around_radar:
-			arrange_around_radar()
-	Spans.mq_here(&"arena.mq.hud.make_room")
-	make_room()
-	Spans.mq_here(&"arena.mq.hud.end")
 
 
 ## Everything the strip, the portrait row and the text lines show, off the frame path ([constant SLOW_PERIOD]).
@@ -330,64 +277,6 @@ func present_portraits() -> void:
 		portrait_cache.keep_only(ids)
 
 
-## Health, ammunition, the carried weapons and the key hints, from the followed player.
-func present_gear() -> void:
-	var shown := _live()
-	var live := shown and player.is_alive()
-	var touch := GSPlatform.has_touch()
-	if vitals != null:
-		# A followed player who is dead has nothing to read: an empty bar and a 0 over the death screen, and
-		# the killstreak row of a streak that just ended. The ammunition and the slots hide the same way.
-		vitals.visible = live
-		if live and player.health != null:
-			vitals.show_vitals(player.health.health, player.health.max_health, player.health.armour, player.health.max_armour)
-
-	var slot: GSWeaponSlot = player.arsenal.current() if live and player.arsenal != null else null
-	var fire_key := String(keys.get(&"fire_mode", ""))
-	if ammo != null and slot != null and (slot != _label_slot or slot.def != _label_def or slot.fire_mode() != _label_mode or fire_key != _label_key):
-		_label_slot = slot
-		_label_def = slot.def
-		_label_mode = slot.fire_mode()
-		_label_key = fire_key
-		_weapon_label = mode_label(slot, fire_key)
-	if ammo != null:
-		if slot == null:
-			ammo.show_ammo("", -1, -1, false)
-		elif slot.def.magazine <= 0 and slot.def.ammo_type == &"":
-			ammo.show_ammo(_weapon_label, -1, -1, false)
-		elif slot.def.magazine <= 0:
-			var pool := player.arsenal.ammo().count(slot.def.ammo_type)
-			ammo.show_ammo(_weapon_label, pool, -1, pool <= 0)
-		else:
-			var reserve := player.arsenal.ammo().count(slot.def.ammo_type) if slot.def.ammo_type != &"" else -1
-			ammo.show_ammo(_weapon_label, slot.magazine, reserve,
-				float(slot.magazine) <= float(slot.def.magazine) * 0.25)
-
-	# The slot rows and the key hints are rebuilt (and compared as text by their widgets) only when what they show
-	# from changes: an integer over the keys, the carried weapons and the mode, not two arrays and strings a frame.
-	var key_sig := keys.hash()
-	if slots != null:
-		# On a phone the right edge belongs to Fire, Jump and Next; the held weapon is on the ammunition plate.
-		slots.visible = not touch and not _scope_full
-		var arsenal: GSWeaponArsenal = player.arsenal if live else null
-		var row_sig := _sig_mix(_sig_mix(key_sig, int(live)), arsenal.get_instance_id() if arsenal != null else 0)
-		if arsenal != null:
-			row_sig = _sig_mix(_sig_mix(row_sig, arsenal.current_slot()), _carried_sig(arsenal))
-		if row_sig != _rows_sig:
-			_rows_sig = row_sig
-			_present_slots(live)
-
-	if hints != null:
-		# Keyboard keys mean nothing on a phone, and the list covers the view there.
-		hints.visible = live and not touch and _hints_wanted()
-		var shown_mode: FcMode = game.displayed_mode() if game != null else null
-		var arms := shown_mode != null and shown_mode.arms_players()
-		var hint_sig := _sig_mix(_sig_mix(key_sig, int(shown_mode == null)), int(arms))
-		if hint_sig != _hints_sig:
-			_hints_sig = hint_sig
-			_present_hints(shown_mode == null or not arms)
-
-
 ## The key list's setting (`hud_key_hints`): first, always or off, and how long "first" keeps it up (`hud_key_hints_sec`, 0 = forever).
 ## Set by the client each frame: a menu, the Help page or another panel is open over the HUD.
 var overlay_open := false
@@ -395,48 +284,12 @@ var hint_mode: StringName = &"first"
 var hint_seconds: float = 30.0
 var _hints_since_msec := -1
 
-func _hints_wanted() -> bool:
-	if hint_mode == &"off":
-		return false
-	if hint_mode == &"always":
-		return true
-	if _hints_since_msec < 0:
-		_hints_since_msec = Time.get_ticks_msec()
-	return hint_seconds <= 0.0 or float(Time.get_ticks_msec() - _hints_since_msec) / 1000.0 < hint_seconds
-
-
-## The carried weapons as one integer (slot index and definition per row). An arsenal with `revision()` (gs_weapon 51)
-## bumps it on every give, take, drop and refit, so the walk over its slots runs only after one; an older arsenal is
-## walked every call, as before.
-func _carried_sig(arsenal: GSWeaponArsenal) -> int:
-	var revision := -1
-	if arsenal != _carried_arsenal:
-		_carried_arsenal = arsenal
-		_carried_versioned = arsenal.has_method(&"revision")  # perf-lint: allow dynamic_call probed once per arsenal
-		_carried_rev = -1
-	if _carried_versioned:
-		revision = arsenal.call(&"revision")  # perf-lint: allow dynamic_call gs_weapon 51 API behind the probe above
-		if revision == _carried_rev:
-			return _carried_value
-	var sig := 0
-	for index in arsenal.slots():
-		var held := arsenal.slot_at(index)
-		sig = _sig_mix(_sig_mix(sig, index), held.def.get_instance_id() if held != null and held.def != null else 0)
-	_carried_rev = revision
-	_carried_value = sig
-	return sig
-
-
 var _carried_arsenal: GSWeaponArsenal = null
-var _carried_versioned := false
 var _carried_rev := -1
 var _carried_value := 0
 
 ## The signatures of what the slot rows and the key hints last showed ([method present_gear]); -1 forces a rebuild.
 var _rows_sig := -1
-## Folds [param value] into the change signature [param sig]: integer arithmetic, not a hashed array a frame.
-static func _sig_mix(sig: int, value: int) -> int:
-	return (sig ^ value) * 1099511628211 + 0x9E3779B9
 var _hints_sig := -1
 
 ## The rows [method _present_slots] and [method _present_hints] refill on a change; both widgets keep a copy.
@@ -469,146 +322,16 @@ func _present_hints(loadout_menu: bool) -> void:
 	hints.show_hints(shown)
 
 
-## The throw bar: filled by the time the followed player has held the aim key with the knife in hand
-## (the server's `fc_knife_throw_charge` and `_charge_sec`, followed on the client). Public so a suite
-## can drive it with a chosen [param delta]. Returns the fill shown, or -1 when hidden.
-func present_throw_meter(delta: float, live: bool) -> float:
-	var winding := false
-	if live and game != null and game.knives != null and player.arsenal != null and player.aim_held:
-		var def: GSWeaponDef = player.arsenal.current_def()
-		winding = def != null and def.id == game.knives.weapon_id and player.is_alive()
-	var fill := throw_meter.advance(delta, winding, game.knife_rules if game != null else {})
-	# The authority's game writes the windup itself; a client's followed player takes the meter.
-	if game != null and not game.is_authority and player != null:
-		player.windup = fill
-	if throw_bar != null:
-		throw_bar.visible = fill >= 0.0
-		_throw_fill = maxf(fill, 0.0)
-		throw_bar.refresh()
-	return fill
-
-
 ## Whether the full-screen scope has taken the screen this frame (the pieces below have faded out), so the score strip, the portraits, the slot list and the kill feed give way to it.
 var _scope_full := false
 
 
-## Shows or hides what the full-screen scope covers: the score strip and portraits (only with a match), and the kill feed.
-## The slot list follows [member _scope_full] in [method present_gear], which sets its own visibility.
-func _show_over_scope(shown: bool) -> void:
-	# Piece by piece, not a loop over an array literal: this runs every frame.
-	_fade(strip)
-	_fade(portraits)
-	_fade(feed)
-	_fade(slots)
-	_fade(abilities)
-	_fade(medal_row)
-	_fade(slide_label)
-	if strip != null:
-		strip.visible = shown and game != null
-	if portraits != null:
-		portraits.visible = false
-	if feed != null:
-		feed.visible = shown
+func _prepare_death_label() -> void:
+	death_label = _make_label("Death", Control.PRESET_CENTER_TOP, Vector2(0.0, 222.0))
+	death_label.add_theme_font_size_override(&"font_size", 22)
 
 
-func _fade(piece: Control) -> void:
-	if piece != null:
-		piece.modulate.a = _scope_hud
-
-
-## The scope, the hurt edge, the launch's readiness and the slide prompt, from the
-## followed player. Public so a suite can drive it without a frame.
-func present_body() -> void:
-	var live := _live()
-	var hands: AwViewModel = (
-		player.weapons.view_model() as AwViewModel
-		if live and player.weapons != null else null
-	)
-	# The scope's view comes up over the aim-in (aw_ads_rules), so the crosshair gives way as it does.
-	var scope_up := hands != null and hands.scope_fraction() > 0.0
-
-	# Over the full-screen scope (cl_scope_mode 2) the scores, the slot list and the kill feed are hidden: the scope is the whole picture.
-	var over := scope_up and scope != null and scope.mode == 2
-	_scope_hud = 1.0 - hands.scope_fraction() if over else 1.0
-	_scope_full = over and _scope_hud <= 0.01
-	_show_over_scope(not _scope_full)
-	make_scope_room(scope_up)
-
-	if scope != null:
-		if hands != null:
-			scope.follow(hands)
-			if scope.mode == 1 and player.camera != null:
-				scope.bind_camera(player.camera, (1 << (hands.view_layer - 1)) if hands.view_layer > 0 else 0)
-		else:
-			scope.fraction = 0.0
-		if scope_up:
-			_fill_viewport(scope)
-	if crosshair != null:
-		# The scope has its own reticle; a crosshair drawn over it is two.
-		# Dead or in a kill view: GSCrosshair hides itself (alive_source); older gs-ui is hidden here.
-		crosshair.visible = not scope_up and (_crosshair_hides or (live and player.is_alive()))
-		# Down an iron sight the sight is the aiming mark: the crosshair fades out as the gun
-		# comes up and back as it goes down (gs-ui's GSCrosshair, API 5; Christian's first
-		# play test had both on screen at once). Hip fire keeps it.
-		if _crosshair_fades:
-			crosshair.set_aim(hands.aim_fraction() if hands != null and not scope_up else 0.0)
-
-	_present_hurt(live)
-	present_throw_meter(get_process_delta_time(), live)
-
-	# Dead, nothing moves: the ability buttons and the slide prompt of a body that is down would stay over the death view.
-	var breathing := live and player.is_alive()
-	var state: GSFpsState = player.controller.state if breathing else null
-	var tunables: GSFpsTunables = player.controller.tunables if breathing else null
-	present_abilities(state, tunables)
-
-	_present_prompt(state, live)
-	_step_aside_for_swing(hands)
-
-	_build_feedback()
-	if death_label == null:
-		death_label = _make_label("Death", Control.PRESET_CENTER_TOP, Vector2(0.0, 222.0))
-		death_label.add_theme_font_size_override(&"font_size", 22)
-
-	var delta := get_process_delta_time()
-	var streak := int(streaks.get(player.player_id, 0)) if player != null else 0
-	vitals.show_streak(streak, STREAK_FULL)
-	# The hit marker and the damage numbers advance themselves (`GSHudPiece._process`).
-	medal_row.advance(delta)
-
-	if notice_label != null:
-		# A menu or the Help page is open over the notice: its text was drawn across the page's header.
-		notice_label.visible = not overlay_open
-		_notice_age += delta
-		notice_label.modulate.a = clampf((NOTICE_SEC - _notice_age) / 0.5, 0.0, 1.0)
-
-	var respawn_left := game.respawn_delay.remaining(player.player_id) if game != null and player != null and not player.is_alive() else 0.0
-	var death_text := _death_text if respawn_left <= 0.0 else game.respawn_delay.countdown_text(respawn_left, _death_text)
-	death_label.visible = player != null and not player.is_alive() and death_text != ""
-	death_label.text = death_text
-
-	_present_points(live)
-
-	_advance_popups(get_process_delta_time())
-
-
-## What can be done right now, as the genre prompts it.
-func _present_prompt(state: GSFpsState, live: bool) -> void:
-	if slide_label != null:
-		if state != null and state.is_sliding():
-			slide_label.show_prompt("Cancel slide", _key_label(&"slide"))
-		elif live and player.is_alive() and _needs_reload():
-			slide_label.show_prompt("Reload", _key_label(&"reload"))
-		elif live and player.is_alive() and use_hint != "":
-			slide_label.show_prompt(use_hint, _key_label(&"use"))
-		elif roam_hint != "" and player != null and not player.is_alive():
-			slide_label.show_prompt(roam_hint, _key_label(&"roam"))
-		else:
-			slide_label.show_prompt("", "")
-
-
-## The points count, top left, and the popup when it grows.
-func _present_points(live: bool) -> void:
+func _prepare_points() -> void:
 	if points_label == null:
 		# Top left: a count, not something to watch.
 		points_label = _make_label("Points", Control.PRESET_TOP_LEFT, Vector2(0.0, 8.0))
@@ -617,15 +340,6 @@ func _present_points(live: bool) -> void:
 		points_label.offset_left = 8.0
 		points_label.add_theme_color_override(&"font_color", Color(1.0, 0.82, 0.25))
 		_place_points()
-	var count := 0
-	if live and game != null and game.drops != null:
-		count = int(game.drops.points.get(player.player_id, 0))
-	points_label.visible = count > 0
-	# The text is built only when the count moves (or the label is new), not a string a frame.
-	if count != _points_shown or points_label.text == "":
-		_points_shown = count
-		points_label.text = points_text(count)  # perf-lint: allow string_build only when the count changes
-
 	if app_points_label == null:
 		app_points_label = _make_label("AppPoints", Control.PRESET_TOP_LEFT, FcHudAppPoints.OFFSET)
 		app_points_label.grow_horizontal = Control.GROW_DIRECTION_END
@@ -633,14 +347,6 @@ func _present_points(live: bool) -> void:
 		app_points_label.offset_left = 8.0
 		app_points_label.add_theme_color_override(&"font_color", FcHudAppPoints.INK)
 		_place_points()
-	var holder: Object = null
-	if live:
-		holder = player
-	FcHudAppPoints.present(app_points_label, holder)
-
-	if _points_seen >= 0 and count > _points_seen:
-		popup("".join(["+", points_text(count - _points_seen)]))
-	_points_seen = count
 
 
 func _place_points() -> void:
@@ -656,70 +362,6 @@ func _place_points() -> void:
 var _points_shown := -1
 
 
-## The key a prompt names; none on a touch device, which has no keyboard.
-func _key_label(action: StringName) -> String:
-	return "" if GSPlatform.has_touch() else String(keys[action])
-
-
-## While a melee swing plays the blade is raised over the screen's right half: the ability tiles and the prompt are hidden for it (judge:
-## the C/Space prompts drawn over the knife), and the next frame after it shows them again (both are rewritten every frame).
-func _step_aside_for_swing(hands: AwViewModel) -> void:
-	var swinging := hands != null and hands.swing_playing()
-	if swinging:
-		if abilities != null:
-			abilities.visible = false
-		if slide_label != null:
-			slide_label.visible = false
-
-
-## The ability buttons from the followed player's movement state: slide, launch and dash
-## with their cooldowns, and the wall jump with its jumps left in the air. Only the ones
-## the server's rules turn on.
-func present_abilities(state: GSFpsState, tunables: GSFpsTunables) -> void:
-	if abilities == null:
-		return
-	# Two buffers of reused rows: the bar keeps the one it last took (and compares the next against it), so the rows
-	# are written into the other and no array or row is allocated a frame.
-	var buttons: Array[Dictionary] = _ability_rows_b if is_same(abilities.buttons, _ability_rows_a) else _ability_rows_a
-	var count := 0
-	if state != null and tunables != null:
-		if tunables.slide_enabled:
-			_button(buttons, count, &"slide", "Slide", state.slide_cooldown_left, tunables.slide_cooldown, state.is_sliding())
-			count += 1
-		if tunables.launch_enabled:
-			_button(buttons, count, &"launch", "Launch", state.launch_cooldown_left, tunables.launch_cooldown, false)
-			count += 1
-		if tunables.dash_enabled:
-			_button(buttons, count, &"dash", "Dash", state.dash_cooldown_left, tunables.dash_cooldown, false)
-			count += 1
-		if tunables.wall_jump_enabled:
-			var b := _button(buttons, count, &"wall_jump", "Wall jump", 0.0, 0.0, state.is_wall_running())
-			b["key"] = keys[&"jump"]
-			b["pips_max"] = tunables.wall_jump_max_per_air
-			b["pips"] = maxi(0, tunables.wall_jump_max_per_air - state.wall_jumps_in_air)
-			count += 1
-	buttons.resize(count)
-	# The full-screen scope is the whole picture: the ability tiles would sit on its black surround.
-	abilities.visible = not buttons.is_empty() and not _scope_full
-	abilities.show_buttons(buttons)
-
-
-## Fills row `index` of `rows` (grown with a new row the first time only) with one ability button and returns it.
-func _button(rows: Array[Dictionary], index: int, id: StringName, label: String, left: float, total: float, active: bool) -> Dictionary:
-	if index >= rows.size():
-		rows.append({})  # perf-lint: allow alloc once per row a buffer ever holds
-	var b := rows[index]
-	b.clear()
-	b["id"] = id
-	b["label"] = label
-	b["key"] = str(keys.get(id, ""))
-	b["left"] = maxf(left, 0.0)
-	b["total"] = total
-	b["active"] = active
-	b["icon"] = _ability_icon(id)
-	return b
-
-
 ## The two row buffers [method present_abilities] alternates between.
 var _ability_rows_a: Array[Dictionary] = []
 var _ability_rows_b: Array[Dictionary] = []
@@ -731,39 +373,6 @@ func _ability_icon(id: StringName) -> Texture2D:
 	if not _ability_icons.has(id):
 		_ability_icons[id] = FcHudGlance.warm_hud_icon(id)  # once per id; a missing icon caches null too
 	return _ability_icons[id]
-
-
-## An empty magazine with rounds in reserve: the moment to say R.
-func _needs_reload() -> bool:
-	if player.arsenal == null:
-		return false
-	var slot := player.arsenal.current()
-	if slot == null or slot.def.magazine <= 0 or slot.magazine > 0 or slot.def.ammo_type == &"":
-		return false
-	return player.arsenal.ammo().count(slot.def.ammo_type) > 0 and not player.arsenal.is_reloading()
-
-
-## Fades [member blind_overlay] toward whether the followed player is blinded.
-##
-## Read off [member player] rather than pushed by anybody, because the flag arrives in a
-## snapshot on a networked client and is set directly offline, and a HUD that had to be
-## told would need telling from two places. Public so a check can step it.
-func present_blind(delta: float) -> void:
-	if blind_overlay == null:
-		return
-
-	var want := 1.0 if _live() and player.blinded else 0.0
-	blind_overlay.modulate.a = move_toward(
-		blind_overlay.modulate.a, want, maxf(delta, 0.0) / BLIND_FADE_SEC
-	)
-	blind_overlay.visible = blind_overlay.modulate.a > 0.0
-
-	if blind_overlay.visible and is_inside_tree():
-		# The whole viewport, in this HUD's own coordinates — whatever the safe area and
-		# the interface scale did to where this HUD starts.
-		var inverse := get_global_transform().affine_inverse()
-		blind_overlay.position = inverse * Vector2.ZERO
-		blind_overlay.size = inverse.basis_xform(get_viewport_rect().size)
 
 
 ## What the followed player carries, as a line for the screen: "YOU HAVE THE RED FLAG - TAKE IT TO YOUR BASE", or "" when they carry nothing.

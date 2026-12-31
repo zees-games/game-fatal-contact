@@ -85,6 +85,7 @@ var _dots := MultiMeshInstance2D.new()
 var _arrow := Node2D.new()
 var _north := Node2D.new()
 var _silent := PackedStringArray()
+var _enemy_colour := Color.WHITE
 var _view := PackedFloat64Array()
 var _covered := false
 var _dots_due := 0.0
@@ -94,8 +95,10 @@ var _dots_up := 0.0
 
 func _init() -> void:
 	name = "Radar"
+	_enemy_colour = TagRules.enemy_colour.lightened(0.25)
 	visible = false
 	_view.resize(Dots.View.COUNT)
+	_silent = _silent_weapons()
 	add_child(_map)
 	_rings.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_rings.draw.connect(_draw_rings)
@@ -120,6 +123,7 @@ func _init() -> void:
 
 ## Reads the player's `radar*` settings. True when the radar's place or size changed, so the HUD makes room again.
 func configure(settings: Object) -> bool:
+	_enemy_colour = TagRules.enemy_colour.lightened(0.25)
 	var before := [wanted, shape, corner, offset, height]
 	wanted = settings.get_bool(&"radar", true)
 	shape = StringName(str(settings.get_string(&"radar_shape", "circle")))
@@ -146,94 +150,6 @@ func dim_under(cover: Rect2) -> void:
 	if covered != _covered:
 		_covered = covered
 		modulate.a = opacity * (COVERED if covered else 1.0)
-
-
-func present(game: Object, player: FcPlayer) -> void:
-	var on: bool = wanted and game != null and player != null and game.rule("radar") != 0.0
-	var camera := get_viewport().get_camera_3d() if on else null
-	visible = camera != null
-	if camera == null:
-		return
-	if _map.sync(game.map):
-		dots.clear()
-		_dots_due = 0.0
-	var forward := -camera.global_transform.basis.z
-	var facing := atan2(-forward.x, -forward.z)
-	var up := facing if rotate_map else 0.0
-	var alive := player.is_alive() and player.controller != null and player.controller.state != null
-	var eye: Vector3 = player.controller.state.position if alive else camera.global_position - Vector3(0.0, EYE_HEIGHT, 0.0)
-	var half := size * 0.5
-	var circle := shape == &"circle"
-	var reach: float = game.rule("radar_range")
-	if reach <= 0.0:
-		reach = (float(game.map.extent) if game.map != null else 32.0) * 2.0
-	var ppm := (maxf(half.x, half.y) - MARGIN) / (reach / zoom)
-
-	_map.visible = game.map != null and game.rule("radar_buildings") != 0.0
-	if _map.visible:
-		_map.set_uniform(&"eye", Vector2(eye.x, eye.z))
-		_map.set_uniform(&"feet", eye.y)
-		_map.set_uniform(&"yaw", up)
-		_map.set_uniform(&"ppm", ppm)
-	_arrow.rotation = up - facing
-	# North is -Z: straight up, turned with the map.
-	var north := Vector2(0.0, -1.0).rotated(up)
-	var inset := half - Vector2(MARGIN, MARGIN)
-	_north.position = half + Rules.clamp_to_edge(north * (half.x + half.y), half, circle, MARGIN) if inset.x > 0.0 else half
-
-	var now := Time.get_ticks_usec() / 1000000.0
-	if now < _dots_due:
-		_dots.rotation = up - _dots_up
-		return
-	_dots_due = now + DOTS_PERIOD
-	_dots_up = up
-	_dots.rotation = 0.0
-	_read_dots(game, player, eye, up, ppm, now)
-
-
-## One read of the players into the dots' buffer.
-func _read_dots(game: Object, player: FcPlayer, eye: Vector3, up: float, ppm: float, now: float) -> void:
-	var half := size * 0.5
-	var mode: Object = game.displayed_mode()
-	var enemy := TagRules.enemy_colour.lightened(0.25)
-	var mate := TagRules.FRIEND_COLOUR
-	_view[Dots.View.NOW] = now
-	_view[Dots.View.EYE_X] = eye.x
-	_view[Dots.View.EYE_Y] = eye.y
-	_view[Dots.View.EYE_Z] = eye.z
-	_view[Dots.View.YAW] = up
-	_view[Dots.View.PPM] = ppm
-	_view[Dots.View.HALF_W] = half.x
-	_view[Dots.View.HALF_H] = half.y
-	_view[Dots.View.CIRCLE] = float(shape == &"circle")
-	_view[Dots.View.VIEWER_ID] = player.player_id
-	_view[Dots.View.VIEWER_TEAM] = player.team
-	_view[Dots.View.SIDED] = float(mode != null and mode.is_team_mode())
-	_view[Dots.View.TEAM_ON] = float(game.rule("radar_team") != 0.0)
-	_view[Dots.View.ENEMY_ON] = float(game.rule("radar_enemy") != 0.0)
-	_view[Dots.View.ALWAYS] = float(game.rule("radar_always") != 0.0)
-	_view[Dots.View.SHOT_TIME] = game.rule("radar_shot_time")
-	_view[Dots.View.SHOT_FADE] = game.rule("radar_shot_fade")
-	_view[Dots.View.FLOOR_BAND] = game.rule("radar_floor_height")
-	_view[Dots.View.FLOOR_ALPHA] = game.rule("radar_floor_alpha")
-	_view[Dots.View.MARGIN] = MARGIN
-	_view[Dots.View.TEAM_R] = mate.r
-	_view[Dots.View.TEAM_G] = mate.g
-	_view[Dots.View.TEAM_B] = mate.b
-	_view[Dots.View.ENEMY_R] = enemy.r
-	_view[Dots.View.ENEMY_G] = enemy.g
-	_view[Dots.View.ENEMY_B] = enemy.b
-	_view[Dots.View.FIRE_WRAP] = AwWeaponNet.FIRE_SEQ_WRAP
-	if _silent.is_empty():
-		_silent = _silent_weapons()
-	var buffer := dots.frame(game.players(), _view, _silent)
-	var multimesh := _dots.multimesh
-	var room := buffer.size() / Dots.FLOATS
-	if multimesh.instance_count != room:
-		multimesh.instance_count = room
-	if room > 0:
-		multimesh.buffer = buffer
-	multimesh.visible_instance_count = dots.count
 
 
 ## Lays the parts out for a new size, shape or theme.

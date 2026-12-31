@@ -14,6 +14,7 @@ const RadarRules := preload("fc_radar_rules.gd")
 var throw_bar: GSStatBar = null
 var throw_meter := FcThrowMeter.new()
 var _throw_fill: float = 0.0
+var _touch_hud := false
 ## The control point row under the portraits: shown only in that layout.
 var control_points: FcHudControlPoints = null
 ## Chevrons toward whoever hurt you.
@@ -112,6 +113,7 @@ func _place_points() -> void:
 
 ## Every widget, placed: the overlays, the crosshair and scope, the bottom corners, and the top row.
 func _build_widgets() -> void:
+	_touch_hud = GSPlatform.has_touch()
 	_build_overlays()
 
 	scope = AwScopeOverlay.new()
@@ -172,7 +174,7 @@ func _build_widgets() -> void:
 	throw_bar.low_fraction = 0.0
 	throw_bar.fill_colour = Color(0.95, 0.78, 0.25, 1.0)
 	_place(throw_bar, Control.PRESET_CENTER, Rect2(-60.0, 52.0, 120.0, 10.0))
-	var _bound := throw_bar.bind(func() -> float: return _throw_fill)
+	var _bound := throw_bar.bind(_throw_value)
 	throw_bar.visible = false
 
 	_build_top()
@@ -190,12 +192,22 @@ func _build_crosshair() -> void:
 	# Bound to the weapon's actual spread, so the crosshair opening means something.
 	# A crosshair that opens by an arbitrary factor tells the player something
 	# confident and wrong about where their shots will go.
-	crosshair.bind(func() -> Variant:
-		return player.spread_degrees() if _live() else 0.0
-	)
+	crosshair.bind(_spread_value)
 	if _crosshair_hides:
-		crosshair.set(&"alive_source", func() -> bool: return _live() and player.is_alive())
+		crosshair.set(&"alive_source", _alive_value)
 	add_child(crosshair)
+
+
+func _throw_value() -> float:
+	return _throw_fill
+
+
+func _spread_value() -> float:
+	return player.spread_degrees() if _live() else 0.0
+
+
+func _alive_value() -> bool:
+	return _live() and player.is_alive()
 
 
 ## Adds [param piece] with [param preset]'s anchors and [param rect] as its offsets from

@@ -1,4 +1,4 @@
-extends Node
+extends GSSimFcPortraitCache
 
 ## A portrait per player: their avatar's head rendered once (`UPDATE_ONCE`) into a small viewport, re-rendered when what they wear changes;
 ## with no display (every suite) the row draws initials. All portraits share one world, environment and sun; the sun is in the tree only
@@ -86,18 +86,6 @@ func keep_only(ids: Array) -> void:
 		if is_instance_valid(have[0]):
 			(have[0] as Node).queue_free()
 		_made.erase(id)
-
-## Once the last build has rendered: frees the posed figures and takes the sun out of the tree.
-func _process(_delta: float) -> void:
-	if Engine.get_process_frames() - _last_build < SETTLE_FRAMES:
-		return
-	for person in _posing:
-		if is_instance_valid(person):
-			person.queue_free()
-	_posing.clear()
-	if is_instance_valid(_studio) and _studio.is_inside_tree():
-		remove_child(_studio)
-	set_process(false)
 
 ## The shared world, with the sun's holder in the tree.
 func _open_studio() -> void:

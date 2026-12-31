@@ -395,22 +395,6 @@ class KillFeed extends Control:
 		entries.clear()
 		queue_redraw()
 
-	func advance(delta: float) -> void:
-		if lifetime_sec <= 0.0 or entries.is_empty():
-			return
-		# Redraw only while a row fades or leaves: a steady feed was redrawn every frame (0.32 ms).
-		var changed := false
-		for i in range(entries.size() - 1, -1, -1):
-			var age := float(entries[i]["age"]) + delta
-			entries[i]["age"] = age
-			if age >= lifetime_sec:
-				entries.remove_at(i)
-				changed = true
-			elif age > lifetime_sec - FADE_SEC:
-				changed = true
-		if changed:
-			queue_redraw()
-
 	func _draw() -> void:
 		FcWeaponIcons.shared.filter(self)
 		var y := 0.0
