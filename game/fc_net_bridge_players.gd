@@ -512,7 +512,7 @@ func mark_ready(peer_id: int) -> void:
 		return
 	_ready_peers[peer_id] = true
 	_heard(peer_id)
-	# The schema gs-net sent on add_peer was held back while the peer built its scene ([method _send]).
+	# The schema gs-net sent on add_peer was held back while the peer built its scene ([code]GSSimFcSend.packet[/code]).
 	if holds_unready():
 		var _announced := net.announce_schema(peer_id)
 	send_signon(peer_id)

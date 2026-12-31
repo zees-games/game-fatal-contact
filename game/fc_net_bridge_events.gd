@@ -10,33 +10,18 @@ var quiet_peers: Object = FcSideLoops.make_native(&"GSSimFcQuietPeers", &"lets")
 var _watched_projectiles: RefCounted = null
 ## One input packet of one player, and what waited to hear from that peer (GSSimFcReceive).
 static var _receive_native: Object = _make_receive_native()
+## What goes to the clients: events, and gs-net's own packets as its [code]send_fn[/code] (GSSimFcSend).
+static var _send_native: Object = FcSideLoops.make_native(&"GSSimFcSend", &"packet")
 ## The RPC surface, on both ends. Created by [method attach].
 var link: FcNetLink = null
 
 ## The bridge's event sending and the projectile watch that feeds it (launches and grenade effects). Split out of fc_net_bridge_players.gd for file size.
 
 
+## An event to [param peer_id] once it said READY, or to everybody who has for 0. Server side.
+# native-twin: GSSimFcSend.event
 func send_event(peer_id: int, kind: int, body: PackedByteArray) -> void:
-	if net == null or not net.is_server or link == null:
-		return
-
-	var payload := encode_event(kind, body)
-
-	if payload.is_empty():
-		return
-
-	if peer_id != 0:
-		if _ready_peers.has(peer_id):
-			_event_to(peer_id, payload)
-		return
-
-	for ready_peer in _ready_peers:
-		_event_to(int(ready_peer), payload)
-
-
-func _event_to(peer_id: int, payload: PackedByteArray) -> void:
-	if quiet_peers == null or not quiet_peers.keeps(peer_id, payload):
-		link.send_event(peer_id, payload)
+	_send_native.event(self, peer_id, kind, body)
 
 
 ## Something came from [param peer_id]: what waited for it goes out.
@@ -53,31 +38,11 @@ static func _make_receive_native() -> Object:
 	return native
 
 
-## Whether a snapshot of [param bytes] goes to [param peer_id] now.
-func _snapshot_goes(peer_id: int, bytes: int) -> bool:
-	if quiet_peers == null:
-		return true
-	var now := Time.get_ticks_usec()
-	if not quiet_peers.lets(peer_id, net.clock.tick, now, bytes):
-		return false
-	for waited in quiet_peers.due(peer_id, now):
-		link.send_event(peer_id, waited)
-	return true
-
-
 ## An event as the bytes [method receive_event] reads, or empty if it would not encode.
 ## Public so a harness without a link delivers exactly what the link would carry.
+# native-twin: GSSimFcSend.encode
 func encode_event(kind: int, body: PackedByteArray) -> PackedByteArray:
-	var writer := GSNetWriter.new()
-	var wrote := net.messages.encode(FcEvent.new(kind, body), writer)
-
-	if not wrote.ok:
-		GSLog.warn(CHANNEL, "could not encode an event", {
-			"kind": FcEvents.kind_name(kind), "error": str(wrote.error)
-		})
-		return PackedByteArray()
-
-	return writer.to_bytes()
+	return _send_native.encode(self, kind, body)
 
 
 func _watch_projectiles() -> void:

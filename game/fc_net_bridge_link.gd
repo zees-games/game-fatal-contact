@@ -117,7 +117,7 @@ func attach(p_game: FcGame, p_net: GSNetManager) -> GSResult:
 	game = p_game
 	net = p_net
 
-	net.send_fn = _send
+	net.send_fn = _send_native.packet.bind(self)
 	# Registered on BOTH ends in the same order: `seal` derives wire ids and the schema hash
 	# from the type names, and a type on one end only means the peers disagree on connect.
 	var event := net.messages.register(
@@ -180,34 +180,6 @@ func open_link(parent: Node) -> FcNetLink:
 	# load's link would be renamed `@Node@n` and every RPC to a client lost.
 	GSGameLink.attach(link, parent, self, FcNetLink.NODE_NAME)
 	return link
-
-
-## Where gs-net's own outgoing bytes go. [param delivery] decides the call, not the caller: a snapshot is unreliable and an event is not, and gs-net knows which is which.
-func _send(peer_id: int, payload: PackedByteArray, delivery: int) -> void:
-	if link == null:
-		return
-
-	# Over a socket, only to a peer that said READY, as [method send_event] does. gs-net sends its schema on add_peer and snapshots from the next tick, while the client may still be building the scene its `Server/Arena`
-	# node sits in: the solo host's client joins first and builds for 30 s after, and every call that arrived in that time was a `Node not found: "ArenaSimServer/Server/Arena"` error on its console. [method mark_ready] sends the schema again.
-	if net.is_server and holds_unready():
-		if peer_id == 0:
-			for ready_peer in _ready_peers:
-				_send(int(ready_peer), payload, delivery)
-			return
-		if not _ready_peers.has(peer_id):
-			unready_held += 1
-			return
-		if delivery == GSNetMessage.Delivery.UNRELIABLE and not _snapshot_goes(peer_id, payload.size()):
-			return
-
-	if delivery == GSNetMessage.Delivery.UNRELIABLE:
-		link.send_snapshot(peer_id, payload)
-	elif net.is_server:
-		link.send_event(peer_id, payload)
-	else:
-		# A client's reliable send is a request. gs-net sends exactly one through here (its message schema, as it starts);
-		# `send_event` is a call only the server may make, and the server's end refuses it from a client.
-		link.send_request(payload)
 
 
 ## Tells everybody who somebody is now: a profile that arrived after they were seated, a new avatar, an operator's rename. Server side. [b]Through JOIN, which a client already applies to a player it has[/b];
