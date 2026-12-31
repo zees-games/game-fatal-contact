@@ -3,7 +3,6 @@ extends GSSpectatorHost
 const FcPlayer := preload("fc_player.gd")
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcRosterReads := preload("fc_roster_reads.gd")
-const FcSpectate := preload("fc_spectate.gd")
 
 ## Where a dead player looks.
 ##
@@ -28,7 +27,6 @@ const FcSpectate := preload("fc_spectate.gd")
 ## [/codeblock]
 
 const CHANNEL := "arena.spectate"
-const ALIVE_HOOKS: PackedStringArray = ["_is_alive"]
 
 ## The death camera outlasts [member killview_delay] by this, so the freeze camera on the killer never
 ## shows for the frame before the kill view takes over. Never shorter than [constant DEATH_CAM_LEAST]: the clip itself
@@ -129,12 +127,6 @@ func _tune_rules(r: GSSpectatorRules) -> GSSpectatorRules:
 	return r
 
 
-## gs-spectate's level 5 hook: where your ragdoll is now.
-func _body_of(key: String) -> Vector3:
-	var player: FcPlayer = game.player_for(int(key))
-	return player.body_spot() if player != null else Vector3.INF
-
-
 ## What the final killcam adds to the match's end, [param killcam] seconds long: the wait for it and the replay.
 static func end_extra(killcam: float) -> float:
 	return killcam + finalkill_delay if killcam > 0.0 else 0.0
@@ -153,53 +145,6 @@ func _die(key: String, at: Vector3, by: String) -> void:
 
 func _channel() -> String:
 	return CHANNEL
-
-
-## Asked for by every spectator rule check (about 20 a frame with 32 players). game.player_ids() hands back the same
-## array until the roster changes and then a new one, so the keys are rebuilt only when that array is a new one.
-func _participants() -> PackedStringArray:
-	var ids: Array[int] = game.player_ids()
-	if is_same(ids, _participant_ids) and ids.size() == _participant_keys.size():
-		return _participant_keys
-	var out := PackedStringArray()
-	for id in ids:
-		out.append(str(id))
-	_participant_ids = ids
-	_participant_keys = out
-	return out
-
-
-func _team_of(key: String) -> int:
-	return game.team_of(int(key))
-
-
-func _is_alive(key: String) -> bool:
-	var player: FcPlayer = game.player_for(int(key))
-	return player != null and player.is_alive()
-
-
-## The players for gs-sim to read `health.alive` from, or null when a subclass answers for them.
-func _plain_players() -> Variant:
-	return null if GSNativeHooks.overridden(self, FcSpectate, ALIVE_HOOKS, "spectate walks") else game._players
-
-
-func _current_tick() -> int:
-	return game.current_tick()
-
-
-## Where a player's eyes are.
-##
-## Eyes rather than the body's origin, and it is not a nicety: a chase camera derived
-## from a capsule origin sits in the floor and a first-person one is at the knees.
-## `FcPlayer.muzzle_position` is the same 1.6 metres and is deliberately not reused —
-## a muzzle is where a shot leaves and an eye is where a view starts, and the day one of
-## them moves is the day sharing them is a bug.
-func _pose_of(key: String) -> Transform3D:
-	var player: FcPlayer = game.player_for(int(key))
-	if player == null or player.controller == null:
-		return Transform3D.IDENTITY
-	var state := player.controller.state
-	return eye_pose(state.position, state.pitch, state.yaw)
 
 
 ## A networked client's tick: a networked client never calls `game.tick`, see [method GSSpectatorHost.advance_client].
