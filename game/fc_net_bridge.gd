@@ -1,6 +1,5 @@
 extends "fc_net_bridge_late.gd"
 
-const FcContent := preload("fc_content.gd")
 const FcShotTargets := preload("fc_shot_targets.gd")
 
 ## Bytes [method GSNetManager.encode_ack] produces, and the prefix of every input

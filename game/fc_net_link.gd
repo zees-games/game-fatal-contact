@@ -2,6 +2,7 @@ extends GSGameNetLink
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
+const GSGameProfiler := preload("res://addons/gs_game/runtime/gs_game_profiler.gd")
 
 ## The wire this game needs on one node that exists on both ends: the shared skeleton in
 ## [GSGameNetLink] (snapshot, event, input and request calls, the counters, the loopback seam, the

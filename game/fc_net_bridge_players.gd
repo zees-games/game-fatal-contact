@@ -460,8 +460,6 @@ func _send_ctf(peer_id: int, tick: int, force: bool = false) -> void:
 
 ## The last sides text sent to everybody.
 var _teams_wire := ""
-## The two messages below out of the scoreboard's native table.
-var _score_wire := FcScoreWire.new()
 
 
 ## Sends who is on which side to [param peer_id] (0 for everyone) on the tick it changed.
