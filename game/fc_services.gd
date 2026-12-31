@@ -1,4 +1,4 @@
-extends Node
+extends GSSimGameServices
 
 const FcGame := preload("fc_game.gd")
 const FcNetLink := preload("fc_net_link.gd")
@@ -668,27 +668,13 @@ func _build_voice() -> GSResult:
 	voice.max_bytes_per_second = 6144
 
 	# One peer at a time, and the loop is inside the router where it can be seen.
-	voice.send_fn = func(peer: int, bytes: PackedByteArray) -> void:
-		if link != null:
-			link.send_voice(peer, bytes)
-
-	voice.team_fn = func(peer: int) -> StringName:
-		var player := _player_of(peer)
-		return StringName(str(player.team)) if player != null else &"0"
-
-	voice.position_fn = func(peer: int) -> Vector3:
-		var player := _player_of(peer)
-		return player.controller.state.position if player != null else Vector3.ZERO
+	voice.send_fn = _send_voice
+	voice.position_fn = _voice_position
+	voice.team_fn = _voice_team
 
 	add_child(voice)
 
 	return GSResult.success(voice)
-
-
-## Where a client's captured audio arrives. Pointed at by the bridge.
-func relay_voice(speaker_peer: int, bytes: PackedByteArray) -> void:
-	if voice != null:
-		voice.relay(speaker_peer, bytes)
 
 
 # --- Sessions --------------------------------------------------------------

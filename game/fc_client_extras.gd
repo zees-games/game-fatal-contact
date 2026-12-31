@@ -1,4 +1,4 @@
-extends Node
+extends GSSimGameVoiceClient
 
 const FcGame := preload("fc_game.gd")
 const FcLoadTimeline := preload("fc_load_timeline.gd")
@@ -69,6 +69,7 @@ var chat: GSChatClient = null
 var voice: GSVoiceManager = null
 var maps: GSMapSyncClient = null
 
+var _voice_log: Script = GSLog
 var _talking: bool = false
 
 
@@ -251,63 +252,16 @@ func _build_voice() -> void:
 	# One encoded frame out, per capture. This was `frame_sent.connect(pass)`: the manager
 	# captured, encoded and counted every frame and sent it nowhere, so no Fatal Contact player was
 	# ever heard while received voice played.
-	voice.send_fn = func(bytes: PackedByteArray) -> void:
-		if bridge != null and bridge.link != null:
-			bridge.link.send_voice_frame(bytes)
-
-	# Placed where each speaker's player is; without this positional voice is flat.
-	voice.speaker_position_fn = func(speaker: int) -> Variant:
-		var player: Variant = game.player_for(speaker) if game != null else null
-		return player.controller.state.position if player != null else null
+	voice.send_fn = _send_frame
+	bridge.voice_in_fn = receive
+	voice.speaker_position_fn = _speaker_position
 
 	# The menu's voice settings and the player's block list (sm) find it by this name, and
 	# the server's sv_voice_enable reaches it, with or without a microphone.
 	voice.publish_as_client()
 	var _following := voice.follow_cvars(GSRegistry.get_service(&"gs_client_link"))
 
-	# Where a relayed frame arrives. Set on the bridge rather than the link, because
-	# the bridge is the only file that names both a link and a game.
-	bridge.voice_in_fn = func(payload: PackedByteArray) -> void:
-		if voice != null:
-			voice.receive(payload)
 
-
-## Holds or releases the talk key.
-##
-## [b]Capture is started on the first press and never at boot.[/b] A microphone opened
-## because a game launched is a microphone nobody agreed to, and on the web it is a
-## permission prompt in front of somebody who has not asked for one.
-func set_talking(pressed: bool) -> void:
-	if voice == null:
-		return
-
-	# The first press opens the microphone (gs-voice's update_talk), and only then.
-	var started := voice.update_talk(pressed)
-
-	if pressed and not started.ok:
-		# Headless, no device, or the browser refused; update_talk says so once a press.
-		# `AudioServer` reports a working sound card when there is none, and only
-		# `get_driver_name()` says "Dummy".
-		GSLog.info(CHANNEL, "voice capture is not available", {"why": started.error.message})
-		return
-
-	_talking = pressed and voice.server_enabled
-
-
-func is_talking() -> bool:
-	return _talking
-
-
-var _speaker_places := GSSimFcRows.new()
-
-
-## Pushes each speaker's position, so proximity playback puts a voice where its player
-## is. Once per frame, from the client's own `_process`.
-func update_speakers() -> void:
-	if voice == null or game == null or not voice.positional_playback:
-		return
-
-	_speaker_places.call(&"place_speakers", voice, game._players)
 
 
 # --- Maps ------------------------------------------------------------------
