@@ -340,21 +340,6 @@ func tick(delta: float) -> void:
 	_systems.horde(self, delta)
 
 
-## A player fired. Every monster in earshot hears it, and knows who.
-##
-## Called by [FcGame] for every tick a living player's weapon produced a shot or a
-## rocket. Owned by the player's candidate id, so a monster that hears it remembers the
-## shooter — and goes to look, if it has nothing better to do.
-func note_fire(player_id: int, origin: Vector3) -> void:
-	if spawner == null:
-		return
-
-	sounds.emit(
-		GSNpcAiSounds.Kind.COMBAT, origin, GUNFIRE_RADIUS, spawner.now(), 0.5,
-		StringName(str(player_id))
-	)
-
-
 ## A gunner fired. Resolved by gs-combat like any player's shot — hitboxes, armour, the
 ## kill feed — and heard by every other monster, which is what draws the rest of a horde to
 ## a firefight one of them started.

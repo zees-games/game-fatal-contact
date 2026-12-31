@@ -389,14 +389,6 @@ func _note_protected_action(id: int, player: FcPlayer, move: GSFpsCommand, fired
 
 ## Ends spawn protection for [param id] now: the health window, the `PROTECTED` effect and gs-spawn's ledger.
 func end_spawn_protection(id: int) -> void:
-	var player := player_for(id)
-	if player == null:
-		return
-	player.health.invulnerable_until_tick = -1
-	player.protected_view = false
-	player.invulnerable_view = false
-	_protect_anchor.erase(id)
-	if effects != null:
-		effects.remove(FcEffects.PROTECTED, id)
-	if player_stack != null and player_stack.spawns != null and player_stack.spawns.protection != null:
-		player_stack.spawns.protection.revoke(str(id), _tick)
+	GSSimFcPosts.end_spawn_protection(self, id)
+
+

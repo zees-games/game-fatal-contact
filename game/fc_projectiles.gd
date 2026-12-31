@@ -190,12 +190,6 @@ func setup(combat: GSCombatManager, gravity: float = 20.0) -> void:
 	_rows.set_combat(combat, THROWER_GRACE_SEC, SHOOTER_INSIDE_MAX_SEC, IMPACT_LIFT)
 
 
-## Takes everything a tick of weapon use produced.
-# native-twin: GSSimFcWorld.accept
-func accept(outcome: GSWeaponOutcome) -> void:
-	_world.accept(self, outcome, Flying)
-
-
 ## Puts [param spawn] in the air. A hand grenade leaves with an arm's lift on the authority, and the spawn carries it.
 # native-twin: GSSimFcWorld.launch
 func launch(spawn: GSWeaponSpawn) -> void:

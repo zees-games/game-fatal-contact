@@ -93,34 +93,6 @@ func script_turn(id: int) -> void:
 		_guns.call(&"lane_stale", id)  # perf-lint: allow dynamic_call the exporter is loaded by path; only for a parachute
 
 
-## Hands every seated player back to the script, with the rig state its next script turn starts from.
-func stand_down(_tick: int) -> void:
-	_forget_orders()
-	_state = null
-	_tried.clear()
-	_roster.clear()
-	if _players.is_empty():
-		return
-	for id: int in _players:
-		var p := _players[id]
-		if not is_instance_valid(p):
-			continue
-		p.rust_turn = false
-		if p.weapons != null and p.arsenal != null:
-			p.weapons._previous_command = p._command.duplicate_command()
-			p.weapons._charge_started = p.arsenal._charge_started
-			p.weapons._trigger_down = p._command.is_pressed(GSWeaponCommand.BUTTON_ATTACK)
-	_players.clear()
-	_guns.call(&"clear")  # perf-lint: allow dynamic_call the exporter is loaded by path; only when the roster changed
-
-
-func _forget_orders() -> void:
-	if orders != null:
-		orders.clear()
-	_ordered.clear()
-	_moves.clear()
-
-
 func _open(world: Object) -> bool:
 	if ClassDB.class_get_integer_constant(&"GSSimWorld", &"API") < WORLD_API:
 		_broken = "GSSimWorld's API is below %d" % WORLD_API
