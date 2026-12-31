@@ -248,7 +248,7 @@ class World:
 		if game is Node:
 			(game as Node).tree_exiting.connect(release)
 		if game.has_signal(&"hit_confirmed"):
-			game.connect(&"hit_confirmed", _on_hit)
+			game.connect(&"hit_confirmed", _bits.hit.bind(get_instance_id()))
 		if game.has_signal(&"player_added"):
 			game.connect(&"player_added", _hear_player)
 		if game.has_signal(&"map_changed"):
@@ -341,12 +341,3 @@ class World:
 	# native-twin: GSSimFcWorldBits.hear_player
 	func _hear_player(p: Object) -> void:
 		_bits.hear_player(self, p)
-
-	func _on_hit(attacker: int, victim: int, _amount: float, _point: Vector3, _headshot: bool, _lethal: bool) -> void:
-		var brain: GSBotBrain = brains.get(victim)
-		if brain == null:
-			return
-		if not brains.has(attacker):
-			woken[victim] = true
-		var from := contact(attacker)
-		brain.hurt(from.eye() if from != null else Vector3.INF, now())

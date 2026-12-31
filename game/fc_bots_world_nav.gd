@@ -296,23 +296,6 @@ class NavWorld:
 				return tunables
 		return (load(FcPaths.rebase("res://game/fc_player.gd")) as GDScript).call("fc_tunables")
 
-	## Keeps [param def]'s flight speed in [member _leads]; false when its bullets do not fly. Once per gun; after that only a
-	## changed ballistics cvar touches it.
-	func _make_lead(def: GSWeaponDef) -> bool:
-		if not GSWeaponTrajectory.is_simulated(def.tuning as GSWeaponBallistics):
-			return false
-		var rules: GSWeaponBallisticsRules = game.combat_feel.ballistics
-		if not rules.changed.is_connected(_on_bullet_rules):
-			var _err := rules.changed.connect(_on_bullet_rules)
-		_leads[def] = GSWeaponBallistics.new()
-		_on_bullet_rules()
-		return true
-
-	func _on_bullet_rules() -> void:
-		var rules: GSWeaponBallisticsRules = game.combat_feel.ballistics
-		for def: GSWeaponDef in _leads:
-			_leads[def].speed = (def.tuning as GSWeaponBallistics).muzzle_velocity * rules.velocity if rules.enabled else 0.0
-
 	## The graph of the built-in [param map]: the horde's when it is this map's, else built here. gs-sim calls it once per map.
 	func _load_graph(map: FcMap) -> GSNpcNavGraph:
 		_graph_map = map
