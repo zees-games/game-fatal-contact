@@ -60,6 +60,7 @@ var _state_gen := -1
 var _state_ok := false
 var _world: Object = null
 var _motor: Object = null
+var _flinch_sec: float = GSWeaponAccuracyClass.FLINCH_SEC
 ## Whether [member native] has `derive` (API 2+), asked once when it is made.
 var _native_derives := false
 ## The batch and events [method start] last handed the native objects (null while off): a tick with the same pair
