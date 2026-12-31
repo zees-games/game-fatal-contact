@@ -142,7 +142,7 @@ func _physics_process(delta: float) -> void:
 
 func _physics_rest(server_tick: int) -> void:
 	if _clients.has("A") and _clients["A"].get("link") != null:
-		var hop_buffer := _module().net.input_buffer_for(int((_clients["A"]["link"] as GSClientLink).multiplayer.get_unique_id()))
+		var hop_buffer: GSNetInput.Buffer = _module().net.input_buffer_for(int((_clients["A"]["link"] as GSClientLink).multiplayer.get_unique_id()))
 		if hop_buffer != null and hop_buffer.starved_count != _hop_starved_seen:
 			# One entry per tick the server ran without a command: after a stall several run in one frame.
 			for k in range(mini(8, hop_buffer.starved_count - _hop_starved_seen)):

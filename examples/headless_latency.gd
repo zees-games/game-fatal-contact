@@ -107,8 +107,8 @@ func _window(a: Dictionary) -> Dictionary:
 	await _quiet()
 	_up_ms.clear()
 	_down_ms.clear()
-	var buffer := _module().net.input_buffer_for(_peer_of("A"))
-	var late0 := buffer.late_count
+	var buffer: GSNetInput.Buffer = _module().net.input_buffer_for(_peer_of("A"))
+	var late0: int = buffer.late_count
 	var frames0 := Engine.get_process_frames()
 	_window_stall_ms = 0
 	_sampling = true
@@ -183,7 +183,7 @@ func _physics_process(delta: float) -> void:
 
 	# Uplink: when the server first sees each tick of A's. Downlink: the age of the newest snapshot A has applied,
 	# against the server's real tick, both in this process.
-	var newest := _module().net.input_buffer_for(_peer_of("A")).newest()
+	var newest: GSNetInput = _module().net.input_buffer_for(_peer_of("A")).newest()
 	if newest != null and not _seen.has(newest.tick) and _sent_at.has(newest.tick):
 		_seen[newest.tick] = true
 		if _sampling:

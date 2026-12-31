@@ -96,7 +96,7 @@ func _begin_window() -> void:
 	var a: Dictionary = _clients["A"]
 	var net: GSNetManager = a["net"]
 	var server_net: GSNetManager = _module().net
-	var buffer := server_net.input_buffer_for(int((a["link"] as GSClientLink).multiplayer.get_unique_id()))
+	var buffer: GSNetInput.Buffer = server_net.input_buffer_for(int((a["link"] as GSClientLink).multiplayer.get_unique_id()))
 
 	_relay.reset_counts()
 	net.interpolator.reset_counts()

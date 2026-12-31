@@ -244,7 +244,7 @@ func _build() -> void:
 		_clients[pair.x] = {"game": game, "net": net, "bridge": bridge, "session": pair.y}
 
 	for peer_id: int in _clients:
-		var added := _server_bridge.add_player(peer_id, int(_clients[peer_id]["session"]), "Player %d" % peer_id)
+		var added: GSResult = _server_bridge.add_player(peer_id, int(_clients[peer_id]["session"]), "Player %d" % peer_id)
 		_check(added.ok, "peer %d joins" % peer_id, str(added.error))
 	for peer_id: int in _clients:
 		for payload in _joins:

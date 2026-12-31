@@ -108,7 +108,7 @@ func _late_tap_section(weapons: Array[StringName]) -> void:
 	var dropped := _late_counter("late_fire_dropped")
 	_round(id, 60)
 	_late_mode = false
-	var buffer := _server_net.input_buffer_for(SHOOTER_PEER)
+	var buffer: GSNetInput.Buffer = _server_net.input_buffer_for(SHOOTER_PEER)
 	print("    late shots fired %d, dropped %d; the input buffer counted %d late" % [
 		_late_counter("late_fire_honoured") - honoured, _late_counter("late_fire_dropped") - dropped, buffer.late_count])
 	_check(_late_counter("late_fire_honoured") - honoured == _late_sent, "every late tap is fired by the server and counted",

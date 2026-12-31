@@ -79,7 +79,7 @@ func _test_spectating() -> void:
 		"%.2f" % where.origin.y
 	)
 
-	var cycled := game.spectate.next_target(str(victim))
+	var cycled: GSResult = game.spectate.next_target(str(victim))
 	_check(cycled.ok, "the view can be cycled", str(cycled.error))
 
 	game.player_for(victim).spawn(game.map.spawns[0], game.current_tick())
@@ -605,7 +605,7 @@ func _test_free_roam() -> void:
 		_check(false, "the dead player is reachable for the flashlight check")
 
 	var before := game.spectate.camera_for(str(victim))
-	var entered := game.spectate.toggle_roam(str(victim))
+	var entered: GSResult = game.spectate.toggle_roam(str(victim))
 	_check(entered.ok, "the roam key enters a roam", str(entered.error))
 	_check(game.spectate.is_roaming(str(victim)), "and the mode is ROAMING")
 	_check(
@@ -617,7 +617,7 @@ func _test_free_roam() -> void:
 	cam.rules = rules
 	cam.seed_from(game.spectate.camera_for(str(victim)))
 	var moved := cam.step(Vector3(0.0, 0.0, 1.0), false, false, 1.0)
-	var _kept := mgr.move_free(str(victim), moved.origin, moved.basis)
+	var _kept: GSResult = mgr.move_free(str(victim), moved.origin, moved.basis)
 	_check(
 		game.spectate.camera_for(str(victim)).origin.distance_to(before.origin) > rules.roam_speed * 0.9,
 		"flying forward a second moves the camera by the roam speed"
@@ -625,11 +625,11 @@ func _test_free_roam() -> void:
 	game.tick({})
 	_check(game.spectate.is_roaming(str(victim)), "and a tick leaves the roam alone")
 
-	var left := game.spectate.toggle_roam(str(victim))
+	var left: GSResult = game.spectate.toggle_roam(str(victim))
 	_check(left.ok and not game.spectate.is_roaming(str(victim)), "the same key goes back onto a player")
 
 	_check(rules.set_cvar("mp_freeroam", "0"), "mp_freeroam 0 is read")
-	var refused := game.spectate.toggle_roam(str(victim))
+	var refused: GSResult = game.spectate.toggle_roam(str(victim))
 	_check(not refused.ok, "with mp_freeroam 0 the roam key is refused")
 	_check(not game.spectate.can_roam(str(victim)), "and the hint is not offered")
 	_check(rules.set_cvar("mp_freeroam", "1"), "mp_freeroam 1 is read")

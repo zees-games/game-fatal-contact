@@ -31,7 +31,7 @@ func _run() -> void:
 		var _id := _server_bridge.add_bot("order%d" % b)
 	_pump(8)
 	_build_client(PEER, SESSION)
-	var added := _server_bridge.add_player(PEER, SESSION, "Player %d" % PEER)
+	var added: GSResult = _server_bridge.add_player(PEER, SESSION, "Player %d" % PEER)
 	_check(added.ok, "the human joins after the bots")
 	var bridge: FcNetBridge = _clients[PEER]["bridge"]
 	for payload: PackedByteArray in _joins:

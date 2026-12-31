@@ -131,7 +131,7 @@ func add_bot(display_name: String) -> int:
 
 	# Owned by the server (peer 0): nobody predicts it, every client mirrors it.
 	var identity := _build_identity(player, 0)
-	var registered := net.registry.register(identity, 0, net.clock.tick, net.config)
+	var registered: GSResult = net.registry.register(identity, 0, net.clock.tick, net.config)
 
 	if not registered.ok:
 		_behaviours.erase(session_id)

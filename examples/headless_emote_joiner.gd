@@ -102,7 +102,7 @@ func _body(a: Dictionary) -> void:
 func _dance(a: Dictionary, relay: GSGameAvatarActionRelay, peer: int) -> bool:
 	var ask := GSGameAvatarActionMessage.new()
 	ask.id = "dance"
-	var _sent := (a["net"] as GSNetManager).send(ask)
+	var _sent: GSResult = (a["net"] as GSNetManager).send(ask)
 	return await _until(func() -> bool: return relay._playing.has(peer), RELIABLE_SECONDS)
 
 

@@ -11,7 +11,7 @@ func _test_owner_only() -> void:
 	var own: FcPlayerNet = bridge.behaviour_for(11)
 	var other: FcPlayerNet = bridge.behaviour_for(12)
 
-	var declaration := own.find_var(&"net_magazine")
+	var declaration: GSNetVar = own.find_var(&"net_magazine")
 	_check(
 		declaration != null and declaration.audience == GSNetVar.Audience.OWNER,
 		"ammunition is declared owner-only"
@@ -61,11 +61,11 @@ func _test_client_death_camera() -> void:
 	# The KILL event, encoded by the server's registry and received by the client's the way
 	# a link delivers it. The harness carries snapshots and not events.
 	var writer := GSNetWriter.new()
-	var _enc := _server_net.messages.encode(
+	var _enc: GSResult = _server_net.messages.encode(
 		FcEvent.new(FcEvents.Kind.KILL, FcEvents.write_kill(killer, victim, "rifle", false)),
 		writer
 	)
-	var _got := (client["bridge"] as FcNetBridge).receive_event(writer.to_bytes())
+	var _got: GSResult = (client["bridge"] as FcNetBridge).receive_event(writer.to_bytes())
 
 	_check(
 		client_game.spectate != null and client_game.spectate.is_spectating(str(victim)),
@@ -322,11 +322,11 @@ func _test_killview_reaches_the_victim() -> void:
 
 	# Space: the client's respawn request, taken only from a victim being held.
 	var writer := GSNetWriter.new()
-	var _wrote := _server_net.messages.encode(FcRequest.new(FcEvents.Ask.RESPAWN), writer)
-	var _asked := _server_bridge.receive_request(2, writer.to_bytes())
+	var _wrote: GSResult = _server_net.messages.encode(FcRequest.new(FcEvents.Ask.RESPAWN), writer)
+	var _asked: GSResult = _server_bridge.receive_request(2, writer.to_bytes())
 	_pump(2)
 	_check(target.is_alive(), "a respawn request from the victim skips the wait: back in the match at once")
-	var _again := _server_bridge.receive_request(2, writer.to_bytes())
+	var _again: GSResult = _server_bridge.receive_request(2, writer.to_bytes())
 	_check(not respawns.is_waiting(str(victim)), "and a second request does nothing")
 
 	_server_game.match_node.rules.respawn_delay_sec = usual_delay
@@ -342,8 +342,8 @@ func _test_killview_reaches_the_victim() -> void:
 func _check_killer_fov(target: FcPlayer, victim: int, bot: int) -> void:
 	# The killer's own field of view: a client's setting reaches the server, a bot is drawn with the default.
 	var fov_writer := GSNetWriter.new()
-	var _fov_wrote := _server_net.messages.encode(FcRequest.new(FcEvents.Ask.FOV, FcEvents.write_fov(110.0)), fov_writer)
-	var _fov_asked := _server_bridge.receive_request(2, fov_writer.to_bytes())
+	var _fov_wrote: GSResult = _server_net.messages.encode(FcRequest.new(FcEvents.Ask.FOV, FcEvents.write_fov(110.0)), fov_writer)
+	var _fov_asked: GSResult = _server_bridge.receive_request(2, fov_writer.to_bytes())
 	var want_fov := KillPov.degrees_to_vertical(110.0)
 	_check(is_equal_approx(KillPov.fov_of(target), want_fov) and absf(want_fov - 83.6) > 5.0,
 		"a client's field of view setting is what its kill view is drawn with", "%.2f vs %.2f" % [KillPov.fov_of(target), want_fov])

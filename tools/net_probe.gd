@@ -295,7 +295,7 @@ func _install_fakes() -> void:
 	for i in _fake:
 		var fid := 5000 + i
 		net.add_peer(fid)
-		var _r := net.receive(schema, fid)
+		var _r: GSResult = net.receive(schema, fid)
 		fakes[fid] = true
 		var eye := Node3D.new()
 		eye.name = "ProbeEye%d" % i
@@ -304,7 +304,7 @@ func _install_fakes() -> void:
 		identity.interest_tags = PackedStringArray(["probe_eye"])
 		eye.add_child(identity)
 		get_node("ServerSide").add_child(eye)
-		var reg := net.registry.register(identity, 0, 0, net.config)
+		var reg: GSResult = net.registry.register(identity, 0, 0, net.config)
 		if not reg.ok:
 			push_error("net_probe: eye %d not registered: %s" % [i, str(reg.error)])
 		_eyes.append(eye)
@@ -313,7 +313,7 @@ func _install_fakes() -> void:
 	for i in _control:
 		var cid := 6000 + i
 		net.add_peer(cid)
-		var _c := net.receive(schema, cid)
+		var _c: GSResult = net.receive(schema, cid)
 		controls[cid] = true
 	_move_eyes()
 	get_tree().physics_frame.connect(_move_eyes)
@@ -333,9 +333,9 @@ func _install_fakes() -> void:
 		if acks.size() > 2:
 			var acked: int = acks.pop_front()
 			for fid: int in fakes:
-				var _a := net.receive_ack(fid, acked)
+				var _a: GSResult = net.receive_ack(fid, acked)
 			for cid: int in controls:
-				var _b := net.receive_ack(cid, acked))
+				var _b: GSResult = net.receive_ack(cid, acked))
 	await get_tree().create_timer(2.0).timeout
 
 
@@ -358,7 +358,7 @@ func _count_fields(_tick: int, _peers: int) -> void:
 	for identity in _net.registry.all():
 		for b in identity.behaviours:
 			var script_name: String = b.get_script().resource_path.get_file().get_basename() if b.get_script() != null else "?"
-			var key := b.get_instance_id()
+			var key: int = b.get_instance_id()
 			var last: Dictionary = _field_last.get(key, {})
 			var changed := false
 			var wire_changed := false

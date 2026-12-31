@@ -12,7 +12,7 @@ const SHOT_STEP := 1000.0
 
 ## The spot, moved by every shot fired since; null while the hands are busy or nobody is there.
 static func of(game: FcGame, server: GSServer, peer: int) -> Variant:
-	var session := server.session_of(peer) if server != null else null
+	var session: GSClientSession = server.session_of(peer) if server != null else null
 	var player := game.player_for(session.userid) if session != null and game != null else null
 	if player == null or player.controller == null or player.controller.state == null:
 		return null

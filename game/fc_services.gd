@@ -342,7 +342,7 @@ func _build_mod_tools() -> void:
 	mod_tools.register_service = false
 	mod_tools.manager = moderation
 	mod_tools.immunity_fn = func(id: StringName) -> int:
-		var session := server.session_by_userid(String(id).to_int()) if String(id).is_valid_int() else null
+		var session: GSClientSession = server.session_by_userid(String(id).to_int()) if String(id).is_valid_int() else null
 		return session.immunity if session != null else 0
 	mod_tools.position_fn = func(id: StringName) -> Variant:
 		return FcModTools.position_of(game, id)

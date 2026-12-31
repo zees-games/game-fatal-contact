@@ -560,9 +560,9 @@ func _first_seconds() -> Dictionary:
 	var began_usec := Time.get_ticks_usec()
 	var began_frame := Engine.get_physics_frames()
 	await _until(func() -> bool: return false, 0.5)
-	var buffer := _module().net.input_buffer_for(_peer_of("A"))
-	var starved := buffer.starved_count
-	var late := buffer.late_count
+	var buffer: GSNetInput.Buffer = _module().net.input_buffer_for(_peer_of("A"))
+	var starved: int = buffer.starved_count
+	var late: int = buffer.late_count
 	var tick := _game.current_tick()
 	var usec := Time.get_ticks_usec()
 	await _wait_game(FIRST_SECONDS)

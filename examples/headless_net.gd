@@ -203,8 +203,8 @@ func _test_the_remote_workbench() -> void:
 	cnet.messages.seal()
 	var remote := swb.serve_remote(snet)
 	_check(started.ok and made.ok and remote != null and slink != null and clink != null, "the server's workbench serves the remote frame and the profile link")
-	snet.send_fn = func(_p: int, b: PackedByteArray, _d: int) -> void: var _r := cnet.receive(b, 1)
-	cnet.send_fn = func(_p: int, b: PackedByteArray, _d: int) -> void: var _r := snet.receive(b, 5)
+	snet.send_fn = func(_p: int, b: PackedByteArray, _d: int) -> void: var _r: GSResult = cnet.receive(b, 1)
+	cnet.send_fn = func(_p: int, b: PackedByteArray, _d: int) -> void: var _r: GSResult = snet.receive(b, 5)
 	var _s := snet.start()
 	var _c := cnet.start()
 	snet.add_peer(5)
@@ -490,10 +490,10 @@ func _test_event_wire_part2(older: Dictionary) -> void:
 	var client_bridge: FcNetBridge = _clients[2]["bridge"]
 	if client_game.drops != null:
 		var before := int(client_game.drops.points.get(11, 0))
-		var _d := client_bridge.receive_event(_server_bridge.encode_event(
+		var _d: GSResult = client_bridge.receive_event(_server_bridge.encode_event(
 			FcEvents.Kind.DROP, FcEvents.write_drop(9001, 0, 3, Vector3.ZERO, Vector3(1, 0, 1))
 		))
-		var _t := client_bridge.receive_event(_server_bridge.encode_event(
+		var _t: GSResult = client_bridge.receive_event(_server_bridge.encode_event(
 			FcEvents.Kind.TAKEN, FcEvents.write_taken(9001, 11)
 		))
 		_check(int(client_game.drops.points.get(11, 0)) == before + 3,

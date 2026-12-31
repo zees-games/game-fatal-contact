@@ -569,7 +569,7 @@ func _test_ready_gate() -> void:
 	# at once, its HELLO named session 0 and the client never knew which body was its own.
 	bridge.mark_ready(77)
 	_check(sent.is_empty(), "a READY before the seat is kept: nothing is sent yet", str(sent.size()))
-	var early := bridge.add_player(77, 577, "Early")
+	var early: GSResult = bridge.add_player(77, 577, "Early")
 	var watcher := FcNetBridge.new()
 	watcher.name = "GateWatcher"
 	add_child(watcher)
@@ -600,7 +600,7 @@ func _test_ready_gate() -> void:
 	# [b]A player who joins later is announced to everybody already in.[/b] Only the READY
 	# signon ever sent a JOIN, so a client never learned of anybody who arrived after it.
 	sent.clear()
-	var late := bridge.add_player(88, 588, "Late")
+	var late: GSResult = bridge.add_player(88, 588, "Late")
 	# Peer 88 itself is sent gs-net's message schema here, which is not this.
 	var to_ready := sent.filter(func(s: Array) -> bool: return int(s[1]) == 77)
 	_check(
@@ -613,7 +613,7 @@ func _test_ready_gate() -> void:
 	# peer id would be sent a signon before it asked.
 	bridge.mark_ready(99)
 	bridge.remove_peer(99)
-	var _again := bridge.add_player(99, 599, "Reused")
+	var _again: GSResult = bridge.add_player(99, 599, "Reused")
 	_check(not bridge.get("_ready_peers").has(99), "a READY from a peer that left before its seat is forgotten")
 
 	bridge.queue_free()

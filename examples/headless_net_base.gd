@@ -288,7 +288,7 @@ func _join_everyone() -> void:
 
 	for peer_id in _clients:
 		var entry: Dictionary = _clients[peer_id]
-		var added := _server_bridge.add_player(
+		var added: GSResult = _server_bridge.add_player(
 			peer_id, int(entry["session"]), "Player %d" % peer_id
 		)
 		_check(added.ok, "peer %d joins the server" % peer_id, str(added.error))
@@ -315,7 +315,7 @@ func _join_everyone() -> void:
 		var net: GSNetManager = _clients[peer_id]["net"]
 		_check(net.registry.count() == 2 + toys and bridge.toy_count() == toys, "client %d knows both players, and the toys" % peer_id)
 
-		var mine := net.registry.owned_by(peer_id)
+		var mine: Array[GSNetIdentity] = net.registry.owned_by(peer_id)
 		_check(mine.size() == 1, "client %d owns exactly one" % peer_id)
 		_check(mine[0].is_predicted(), "and predicts it")
 
@@ -490,7 +490,7 @@ func _quiet_client_toys(peer_id: int) -> void:
 
 func _deliver_event(peer_id: int, kind: int, body: PackedByteArray) -> void:
 	var writer := GSNetWriter.new()
-	var _wrote := _server_net.messages.encode(FcEvent.new(kind, body), writer)
+	var _wrote: GSResult = _server_net.messages.encode(FcEvent.new(kind, body), writer)
 	var _received: GSResult = _clients[peer_id]["bridge"].receive_event(writer.to_bytes())
 
 

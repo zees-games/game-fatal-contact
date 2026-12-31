@@ -304,7 +304,7 @@ func _module_unload() -> void:
 		# unloaded and left them there would leave the game holding bodies whose
 		# sessions no longer exist, and the next kill would credit a ghost.
 		for userid in _joined.keys():
-			var session := server.session_by_userid(int(userid)) if server != null else null
+			var session: GSClientSession = server.session_by_userid(int(userid)) if server != null else null
 
 			if session != null and bridge != null and is_instance_valid(bridge):
 				bridge.remove_peer(session.peer_id)
@@ -338,7 +338,7 @@ func _wire_identity() -> void:
 ## What a session looks like: what gs-platform resolved for them, or null for the stock
 ## figure. Through `player_for`, because the hub keys a player by their scoped profile key.
 func _avatar_for(session_id: int) -> GSAvatar:
-	var session := server.session_by_userid(session_id) if server != null else null
+	var session: GSClientSession = server.session_by_userid(session_id) if server != null else null
 	var platform: Object = server.modules.get_module("platform") \
 		if server != null and server.modules != null else null
 
@@ -355,7 +355,7 @@ func _avatar_for(session_id: int) -> GSAvatar:
 
 func _on_profile(event: GSEvent) -> void:
 	var session_id := event.get_int("userid")
-	var session := server.session_by_userid(session_id) if server != null else null
+	var session: GSClientSession = server.session_by_userid(session_id) if server != null else null
 
 	if session == null or bridge == null:
 		return
@@ -394,7 +394,7 @@ func _add(session: GSClientSession) -> void:
 	# the manager only builds snapshots and input buffers for peers it knows, so the server would simulate them perfectly and alone.
 	game.loadout_identity.bind(session)
 	_bind_store(session)
-	var added := bridge.add_player(
+	var added: GSResult = bridge.add_player(
 		session.peer_id, session.userid, session.display_name
 	)
 
@@ -443,7 +443,7 @@ func _bind_store(session: GSClientSession) -> void:
 
 ## The site's key for the seated player behind a loadout key; "" for a guest, a bot and nobody.
 func _site_key_of(storage_key: String) -> String:
-	var session := server.session_by_userid(game.loadout_identity.id_of(storage_key)) if server != null else null
+	var session: GSClientSession = server.session_by_userid(game.loadout_identity.id_of(storage_key)) if server != null else null
 	var store: Script = GSGameStoreEntitlements
 	return str(store.call("issued_key", session)) if session != null else ""  # perf-lint: allow all once a loadout read (a join, a spawn, the menu), never per tick
 
