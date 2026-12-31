@@ -172,21 +172,8 @@ func _sync_award_config() -> void:
 ## killing weapon's def is what lets the sniper and the launcher throw a body
 ## (fc-weapons' `params.death_reaction`).
 func decide_death(entity_id: int, damage: GSDamage) -> GSPlayerDeath:
-	# The shared catalogue, built under the loading cover. A table of its own, built here, made the
-	# first kill of a match 37 ms on staging02: twenty-seven fresh copies of the same defs.
-	var catalogue := FcPlayer.weapon_catalogue()
-	var def: Object = catalogue.get_def(damage.weapon_id) if catalogue.has(damage.weapon_id) else null
-	var direction := damage.direction
-	if direction.length_squared() < 0.0001 and damage.attacker != 0 and damage.attacker != entity_id:
-		var killer := player_for(damage.attacker)
-		var victim := player_for(entity_id)
-		if killer != null and victim != null:
-			direction = victim.controller.state.position - killer.controller.state.position
-	direction.y = clampf(direction.y, -0.4, 0.4)
-	var out := GSPlayerDeath.decide(ragdoll_rules.reactions(), damage.is_headshot(), damage.amount, direction,
-		GSPlayerDeath.seed_of(entity_id, _tick), def)
-	out.parts = preload("fc_sever.gd").parts(self, damage, def)
-	return out
+	return GSSimFcWho.decide_death(self, entity_id, damage)
+
 
 ## What the mode says a player carries, over whatever their loadout gave them: gun game's
 ## weapon at their score, or the mode's pool. Authority side; the arsenal replicates.
