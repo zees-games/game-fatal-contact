@@ -261,22 +261,13 @@ static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumano
 	if mounted._sleeves:
 		mounted._arms_only_fn = Callable(mounted.arms, &"not_arm")  # perf-lint: allow dynamic_call gs-player-char 55 API, once per mount
 	size_model(mounted.arms, model)
-	model.hands_reached.connect(mounted._on_hands)
+	model.hands_reached.connect(mounted._follow.reached.bind(mounted))
 	return mounted
 
 
 # native-twin: GSSimViewFollow.hands
 func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -> void:
-	var one := pose in ONE_HAND
-	if _grip == null or _grip.anchor != anchor or _grip.is_two_hand() == one:
-		_grip = GSViewGrip.one_hand(anchor, grip) if one else GSViewGrip.two_hand(anchor, grip, fore)
-		arms.set_held(_grip)
-	var art: Resource = body.weapons.current_art() if body != null and body.weapons != null else null
-	if pose != _pose or art != _kind_art or _kind == &"":
-		_pose = pose
-		_kind_art = art
-		_kind = hand_kind(pose, art)
-	_follow.hands(self, anchor, grip, fore, pose, _kind)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
+	_follow.reached(anchor, grip, fore, pose, self)
 
 
 ## Dresses [param rig] for the worn [param look] before it is built: a team body's long sleeves and gloves
