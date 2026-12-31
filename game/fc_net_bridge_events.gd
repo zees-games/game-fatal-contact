@@ -24,22 +24,3 @@ static func _make_receive_native() -> Object:
 		var command := preload("fc_net_command.gd")
 		native.setup(func() -> GSNetInput: return command.new(), GSNetInput, GSNetReader, GSResult)
 	return native
-
-
-func _watch_projectiles() -> void:
-	if net == null or not net.is_server or game == null:
-		return
-
-	if not game.grenade_effect.is_connected(_on_grenade_effect):
-		game.grenade_effect.connect(_on_grenade_effect)
-
-	var layer: RefCounted = game.projectiles
-
-	if layer == _watched_projectiles:
-		return
-
-	_watched_projectiles = layer
-
-	if layer != null and not layer.launched.is_connected(_on_launched):
-		layer.launched.connect(_on_launched)
-		layer.gadgets.said.connect(_on_more)

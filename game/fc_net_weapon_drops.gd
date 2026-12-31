@@ -9,37 +9,3 @@ var _watched_drops: Node = null
 
 ## The dropped-weapon layer this bridge last connected to.
 var _watched_weapon_drops: GSWeaponDrops = null
-
-
-## Follows the dropped weapons (thrown or left by the dead); server side, every tick, because a map change builds a new layer.
-func _watch_weapon_drops() -> void:
-	if net == null or not net.is_server or game == null:
-		return
-	var layer: GSWeaponDrops = game.weapon_drops
-	if layer == _watched_weapon_drops:
-		return
-	_watched_weapon_drops = layer
-	if layer != null:
-		layer.dropped.connect(_on_weapon_dropped)
-		layer.settled.connect(_on_weapon_settled)
-		layer.removed.connect(_on_weapon_gone)
-		layer.pushed.connect(_on_weapon_pushed)
-		layer.ammo_changed.connect(_on_weapon_ammo)
-
-
-## Follows whichever drops layer the game has and tells every client about each drop and
-## each take. Server side, every tick, because a map change builds a new one.
-func _watch_drops() -> void:
-	if net == null or not net.is_server or game == null:
-		return
-
-	var layer: Node = game.drops
-
-	if layer == _watched_drops:
-		return
-
-	_watched_drops = layer
-
-	if layer != null:
-		layer.dropped.connect(_on_dropped)
-		layer.taken.connect(_on_taken)

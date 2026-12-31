@@ -26,22 +26,6 @@ var _watched_knives: Node = null
 var _watching_respawn_waits := false
 
 
-## Follows the knives layer; server side, every tick, because a map change builds a new one.
-func _watch_knives() -> void:
-	if net == null or not net.is_server or game == null:
-		return
-	var layer: Node = game.knives
-	if layer == _watched_knives:
-		return
-	_watched_knives = layer
-	if not _watching_respawn_waits:
-		_watching_respawn_waits = true
-		game.respawn_wait_started.connect(func(victim: int, sec: float) -> void:
-			_send_event(0, FcEvents.Kind.MORE, FcRespawnWire.write_wait(victim, sec)))
-	if layer != null:
-		layer.changed.connect(_on_knife_changed)
-
-
 func _vehicles() -> RefCounted:
 	if _vehicle_net == null:
 		_vehicle_net = (load(FcPaths.rebase(NET_VEHICLES)) as GDScript).new()

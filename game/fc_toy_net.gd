@@ -38,12 +38,6 @@ func _register_net_vars() -> void:
 	replicate(&"net_count", GSNetVar.Type.UINT).bits(8)
 
 
-## Authority only: its state into the replicated fields, once on registration. Every tick after that the bridge has all of
-## them read in one call.
-func pull() -> void:
-	FcNpcNet.pull_now(self)
-
-
 ## Whether a state has arrived: before one the fields are zero, and a toy posed from them would
 ## jump to the world's origin.
 var _seen: bool = false

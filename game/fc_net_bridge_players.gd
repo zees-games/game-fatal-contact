@@ -159,60 +159,12 @@ var _watched_map_io: Node = null
 var _map_state_rate := 0
 
 
-## Hands a map's mover state to the peers that are ready, and again to all of them when a map change builds a new world or the server
-## changes its tick rate: the state counts ticks, so what was sent before means other seconds now.
-func _watch_map_io() -> void:
-	if net == null or not net.is_server or game == null or (game.map_io == _live_map_io() and game.tick_rate == _map_state_rate):
-		return
-	_map_state_rate = game.tick_rate
-	_watched_map_io = game.map_io
-	if _watched_map_io == null:
-		return
-	_watched_map_io.transport.raw_send = _send_map_state
-	for peer in _ready_peers:
-		_watched_map_io.world.remove_peer(int(peer))
-		_watched_map_io.add_peer(int(peer))
-
-
-func _live_map_io() -> Node:
-	return _watched_map_io if is_instance_valid(_watched_map_io) else null
-
-
-## Follows whichever projectile layer the game has, and tells every client about each launch. Server
-## side, every tick, because a map change builds a new one. The bullet bridge a map change rebuilds, so
-## checked every tick. Sends nothing while sv_ballistics is 0, because nothing is then spawned.
-func _watch_bullets() -> void:
-	if net == null or not net.is_server or game == null:
-		return
-	var bridge := game.bullet_bridge
-	if bridge == _watched_bullets:
-		return
-	_watched_bullets = bridge
-	if bridge == null:
-		return
-	bridge.bullet_spawned.connect(_on_bullet_spawned)
-	bridge.bullets.hit.connect(_on_bullet_hit)
-	bridge.bullets.expired.connect(_on_bullet_ended)
-
-
 static func _make_layer_watch() -> Object:
 	if not GSSim.has(&"layer_watch"):
 		return null
 	var watch: Object = ClassDB.instantiate(&"GSSimLayerWatch")
 	var known: bool = watch.watch(FOLLOWED, PackedStringArray(["gs_map_glass"]), PackedStringArray(["arena_props"]))
 	return watch if known else null
-
-
-## Follows the layers the game has now: a map, a mode or the first tick made or dropped one.
-func on_layers_changed() -> void:
-	_watch_horde()
-	_watch_projectiles()
-	_watch_drops()
-	_watch_weapon_drops()
-	_watch_knives()
-	_watch_panes()
-	_watch_map_io()
-	_watch_bullets()
 
 
 ## The last sides text sent to everybody.
