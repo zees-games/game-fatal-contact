@@ -427,7 +427,8 @@ func _build_killcam() -> void:
 	killcam.players_fn = func() -> Array: return game.players() if game != null else []
 	killcam.player_for_fn = func(id: int) -> Variant: return game.player_for(id) if game != null else null
 	killcam.seconds_fn = func() -> float: return game.rule("killcam") if game != null else 0.0
-	killcam.camera_mode_fn = func() -> int: return game.killview_rules.camera if game != null else GSKillViewRules.Camera.EYE
+	if game != null:
+		killcam.camera_mode_fn = Callable(game.killview_rules, &"get").bind(&"camera")
 	killcam.weapon_name_fn = func(id: String) -> String:
 		var def: GSWeaponDef = FcPlayer.weapon_catalogue().get_def(StringName(id)) if id != "" else null
 		return def.display_name if def != null and def.display_name != "" else id.capitalize()

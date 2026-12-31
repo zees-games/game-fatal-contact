@@ -18,8 +18,6 @@ var game: Object = null
 var presentation: Object = null
 ## `() -> Node`: the local player.
 var local_fn: Callable = Callable()
-## `() -> Vector3`: where the listener is.
-var ear_fn: Callable = Callable()
 
 var _last_msec: Dictionary = {}  # player id -> when they last grunted
 ## gs-sim keeps the last observed health of each player.

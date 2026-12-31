@@ -223,7 +223,7 @@ func _build_teams() -> void:
 	teams.alive_fn = _alive_of_key
 	teams.joined_fn = _joined_tick_of_key
 	teams.score_fn = _score_of_key
-	teams.live_fn = func() -> bool: return game.match_node.is_live()
+	teams.live_fn = Callable(game, &"round_is_live")
 	add_child(teams)
 
 	var res := teams.setup()
@@ -275,7 +275,7 @@ func _build_classes() -> void:
 	classes.rules = GSPlayerClassRules.instant()
 	classes.team_fn = func(key: String) -> StringName: return teams.team_of(key)
 	classes.alive_fn = _alive_of_key
-	classes.live_fn = func() -> bool: return game.match_node.is_live()
+	classes.live_fn = Callable(game, &"round_is_live")
 	add_child(classes)
 
 	var res := classes.setup()
@@ -446,7 +446,7 @@ func _build_spectate() -> void:
 	spectate.rules = GSTeamSpectateRules.competitive()
 	spectate.alive_fn = _alive_of_key
 	spectate.pose_fn = _pose_of_key
-	spectate.round_live_fn = func() -> bool: return game.match_node.is_live()
+	spectate.round_live_fn = Callable(game, &"round_is_live")
 
 	var sr := GSSpectatorRules.new()
 	# Fatal Contact is a free-for-all, so there is no "own side" to be restricted to and a

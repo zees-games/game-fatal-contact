@@ -47,10 +47,7 @@ func _build_hurt_feedback() -> void:
 	voices.name = "HurtVoices"
 	voices.game = game
 	voices.presentation = presentation
-	voices.local_fn = func() -> Node: return player
-	voices.ear_fn = func() -> Vector3:
-		var camera := get_viewport().get_camera_3d()
-		return camera.global_position if camera != null else Vector3.ZERO
+	voices.local_fn = Callable(self, &"get").bind(&"player")
 	add_child(voices)
 	_hurt_sway = FcHurtSway.new()
 	_hurt_sway.name = "HurtSway"
