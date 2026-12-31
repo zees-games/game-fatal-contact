@@ -80,7 +80,9 @@ func _build_bullets() -> void:
 	bullet_bridge.name = "Bullets"
 	add_child(bullet_bridge)
 	bullet_bridge.setup(combat, rules, tick_rate)
-	bullet_bridge.bullets.rewound_bounds_fn = _unlag_swept  # Lets lagged bullets fly natively.
+	var ring := _unlag_ring()
+	if ring != null:  # Lets lagged bullets fly natively; gs-sim asks the ring itself.
+		bullet_bridge.bullets.rewound_bounds_fn = Callable(ring, &"swept").bind(SWEPT_MIDDLE, SWEPT_PAD)
 	bullet_bridge.rewinding.connect(_damage_listener.rewind_owner.bind(self))
 	if tracers == null:
 		tracers = GSWeaponTracers.new()

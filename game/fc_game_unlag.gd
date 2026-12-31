@@ -149,17 +149,9 @@ func _unlag_ring() -> Object:
 
 
 ## Where a rewound body may reach outside its feet point: the middle of a standing body, and its half height with arms.
+## Bound to `GSSimUnlagRing.swept`, which answers `[centres, radii]` over the ring.
 const SWEPT_MIDDLE := Vector3(0.0, 0.9, 0.0)
 const SWEPT_PAD := 1.4
-
-
-## `[centres, radii]` over the ring, or `[]` when it cannot say, which keeps the bullet in script.
-# native-twin: GSSimUnlagRing.swept
-func _unlag_swept(oldest_tick: float) -> Array:  # perf-lint: allow untyped_array the shape gs-weapon asks for
-	var ring := _unlag_ring()
-	if ring == null or not ring.has_method(&"swept"):  # perf-lint: allow dynamic_call one a tick for all lagged bullets
-		return []  # perf-lint: allow alloc only on natives without swept()
-	return ring.call(&"swept", oldest_tick, SWEPT_MIDDLE, SWEPT_PAD)  # perf-lint: allow dynamic_call one a tick for all lagged bullets
 
 
 ## Lowest first. Callers only read it: a change of the roster replaces the array.
