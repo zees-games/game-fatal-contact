@@ -241,8 +241,6 @@ game/fc_rust_shots.gd::shown_to::unported_gdscript	1
 game/fc_rust_tick.gd::add_cvar::unported_gdscript	5
 game/fc_services.gd::announce::unported_gdscript	2
 game/fc_services.gd::notice::unported_gdscript	2
-game/fc_sever.gd::_ready_native::unported_gdscript	10
-game/fc_sever.gd::parts::unported_gdscript	21
 game/fc_shot_stats.gd::total::unported_gdscript	8
 game/fc_sim_host.gd::_end_child::unported_gdscript	5
 game/fc_sim_host.gd::apply_start::unported_gdscript	22

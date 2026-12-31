@@ -26,7 +26,7 @@ func _prewarm_sounds() -> void:
 		var unit: Array = [&"class", sound_class]
 		if not _sound_units.has(unit):
 			_sound_units.append(unit)
-	# Impacts are picked by stock name (AwShotFx.impact_stream): flesh, the generic one, and each surface's.
+	# Impacts are picked by stock name (AwShotFx.SURFACE_IMPACTS): flesh, the generic one, and each surface's.
 	var impacts: Array = [&"impact", &"impact_flesh"]
 	impacts.append_array(AwShotFx.SURFACE_IMPACTS.values())
 	for sound: Variant in impacts:

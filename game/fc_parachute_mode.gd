@@ -7,7 +7,7 @@ extends GSFpsMoveMode
 ## Deterministic (state and command only), so a predicting client agrees with the server. Landing out of it emits no
 ## [code]landed[/code] (that is only from the air mode), so a canopy landing does no fall damage. The opening, the
 ## hands and the client's canopies are GameSpice Sim's ([method native]), and without it no canopy opens; so is the
-## flight in its whole tick ([method _native_tail]), while [method _simulate] serves gs-fps's own motor.
+## flight in its whole tick, while [method _simulate] serves gs-fps's own motor.
 
 ## Sink rate under the canopy, m/s.
 var descent_speed: float = 3.6
@@ -74,30 +74,3 @@ func _simulate(state: GSFpsState, command: GSFpsCommand, delta: float, motor: GS
 	var lib := native()
 	if lib != null:
 		lib.call(&"fly", state, command, delta, motor, self) # perf-lint: allow dynamic_call an optional native class
-
-
-## -1 not asked yet, else whether GameSpice Sim's whole tick runs a glide tail ([code]has_glide[/code]).
-static var _native_known: int = -1
-
-
-func _native_tail(
-	_state: GSFpsState, _command: GSFpsCommand, _motor: GSFpsMotor, out: PackedFloat64Array, at: int
-) -> bool:
-	# A mod's subclass may change the flight: it keeps its own script.
-	if (get_script() as Script).get_base_script() != GSFpsMoveMode:
-		return false
-	if _native_known < 0:
-		_native_known = 1 if (
-			ClassDB.class_exists(&"GSSimFpsBody") and ClassDB.class_has_method(&"GSSimFpsBody", &"has_glide")
-		) else 0
-	if _native_known == 0:
-		return false
-	out.resize(at + 7)
-	out[at] = 3.0
-	out[at + 1] = mode_id
-	out[at + 2] = descent_speed
-	out[at + 3] = brake
-	out[at + 4] = steer_speed
-	out[at + 5] = steer_accel
-	out[at + 6] = 1.0 if require_hold else 0.0
-	return true

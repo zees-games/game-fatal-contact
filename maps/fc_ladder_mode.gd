@@ -1,7 +1,6 @@
 extends GSFpsMoveMode
 
 const FcBspMap := preload("fc_bsp_map.gd")
-const FcNativePhases := preload("../game/fc_native_phases.gd")
 
 ## Climbing a ladder the way the competitive shooters these maps were built for climb one,
 ## on the ladder volumes an imported map carries (world brushes with ladder contents).
@@ -20,7 +19,7 @@ const FcNativePhases := preload("../game/fc_native_phases.gd")
 ## Data, not an area, for [GSFpsSwimMode]'s reason: a box list gives a client replaying
 ## prediction the same answer the server had. gs-sim runs both halves: the map visit puts a
 ## player on (`fc_map_visit.gd`, the server's turn in `fc_roster_turn.gd`), and the motor's own
-## tick climbs and takes them off, from the numbers [method _native_tail] sends.
+## tick climbs and takes them off, from this mode's numbers.
 ##
 ## [b]One difference from Airdrift:[/b] the jump-off grace is counted on [member now], the
 ## game's tick, which `FcPlayer` writes before every simulated tick, rather than on
@@ -65,42 +64,11 @@ func _uses_crouch() -> bool:
 var wish := Vector3.ZERO
 
 
-## gs-sim's ladder test, one for every player; null when the library has none.
-static var _places: Object = null
-static var _places_asked := false
-
-
 ## Once a tick after the move, for a ladder script of a map's or mod's own: it puts the player on itself. This mode is
 ## grabbed in gs-sim, which reads [member wish], [member now] and [member _jumped_off_tick].
 # hot-script: hook a ladder script of its own overrides it; nothing here
 func update(_motor: GSFpsMotor, _state: GSFpsState) -> void:
 	pass
-
-
-## The climb as gs-sim's motor tick runs it ([method GSFpsLadderMode.write_native_tail]); none for a script of its own, whose
-## tick may differ. The jump-off tick is stamped here, where the tick that lets go is sent.
-func _native_tail(state: GSFpsState, command: GSFpsCommand, motor: GSFpsMotor, out: PackedFloat64Array, at: int) -> bool:
-	if (get_script() as Script).get_base_script() != GSFpsMoveMode:
-		return false
-	var t := motor.tunables
-	var height := t.height_at(state.crouch_fraction)
-	if not GSFpsLadderMode.write_native_tail(out, at, mode_id, climb_speed, jump_off_speed, reach, 1.0, true,
-			t.radius, height, state.pitch, volumes):
-		return false
-	if command != null and command.is_pressed(GSFpsCommand.BUTTON_JUMP):
-		if not _places_asked:
-			_ask_places()
-		if _places != null and _places.ladder_touched(out, at, state.position):  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-			_jumped_off_tick = now
-	return true
-
-
-static func _ask_places() -> void:
-	_places_asked = true
-	if ClassDB.class_exists(&"GSSimMapPlaces") and ClassDB.class_has_method(&"GSSimMapPlaces", &"ladder_touched"):
-		_places = ClassDB.instantiate(&"GSSimMapPlaces")
-	else:
-		FcNativePhases.warn_off("the wait after a jump off a ladder", "GSSimMapPlaces.ladder_touched")
 
 
 ## Only reached when gs-sim cannot run the climb: the player falls off the ladder.

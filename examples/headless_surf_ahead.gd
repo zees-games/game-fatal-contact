@@ -129,8 +129,7 @@ func _difference(riders: Array[GSBotSurfPilot], states: Array[GSFpsState], event
 		var c: Variant = states[2].get(p["name"])
 		if not (a is Object) and (var_to_bytes(a) != var_to_bytes(b) or var_to_bytes(a) != var_to_bytes(c)):
 			return "state.%s %s, native %s, driven %s" % [p["name"], a, b, c]
-	for name: StringName in [&"_pred_p", &"_pred_v", &"_pred_head", &"_override", &"_override_left", &"_end_event",
-			&"checks", &"vetoes", &"hopeless", &"resyncs", &"lookahead_ticks", &"veto_ticks"]:
+	for name: StringName in [&"checks", &"vetoes", &"hopeless", &"resyncs", &"lookahead_ticks", &"veto_ticks"]:
 		if var_to_bytes(riders[0].get(name)) != var_to_bytes(riders[1].get(name)):
 			return "pilot %s" % name
 	for name: StringName in [&"checks", &"vetoes", &"hopeless", &"resyncs", &"lookahead_ticks", &"veto_ticks"]:

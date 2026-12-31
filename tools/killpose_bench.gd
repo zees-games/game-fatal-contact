@@ -169,7 +169,7 @@ func _run() -> void:
 		if fresh:
 			_shots.append(Time.get_ticks_usec() - t0)
 		_add("event_shot" if fresh else ("event_victim" if v else "event_idle"), t0)
-	print("BENCH native pose: %s" % GSHumanoidPoseRecord.native_available())
+	print("BENCH native pose: %s" % ClassDB.class_exists(&"GSSimReplayPose"))
 	var frames := 0
 	var tot := 0
 	var worst := 0
