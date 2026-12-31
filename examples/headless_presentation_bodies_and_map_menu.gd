@@ -209,7 +209,7 @@ func _test_severed_parts(g: FcGame, client: FcClient) -> void:
 			entry.set_meta(&"death", GSPlayerDeath.from_dict(read))
 			entry.set_meta(&"critical", bool(read["critical"]))
 			victim.make_dead()
-			client._on_solo_kill(entry)
+			client._on_solo_kill.call(entry)
 			var off := _parts_off(victim)
 			right = right and off == one[6]
 			seen.append(str(off))
@@ -257,7 +257,7 @@ func _test_bodies_fall_critical(g: FcGame, floor_body: StaticBody3D, yard: GSPla
 
 
 func _test_bodies_fall_rest(g: FcGame, floor_body: StaticBody3D, yard: GSPlayerRagdolls, player: FcPlayer, client: FcClient, entry: GSKillFeed.Entry) -> void:
-	client._on_solo_kill(entry)
+	client._on_solo_kill.call(entry)
 	_check(client.ragdolls.live().size() == 1, "solo, a kill's entry carries the fall and the client draws it")
 	_check(client.ragdolls.rules == g.ragdoll_rules, "and it draws under the game's (the server's) rules")
 

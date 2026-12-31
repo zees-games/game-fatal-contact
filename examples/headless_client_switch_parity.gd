@@ -25,6 +25,33 @@ func _run() -> void:
 	_report_sections(_entered, _completed, SWITCH_SECTIONS)
 
 
+## Three flushes of snapshot parts (several a tick, several ticks a flush, one arriving late) through one link.
+func _coalesced() -> Array:
+	var link := FcNetLink.new()
+	var sink := Sink.new()
+	link.bridge = sink
+	link.coalesce = true
+	var flushes := [[[10, 0], [10, 1], [11, 0], [12, 0], [12, 1], [12, 2]], [[13, 0]], [[15, 0], [14, 0], [15, 1]]]
+	var counts: Array = []
+	for parts: Array in flushes:
+		for part: Array in parts:
+			var payload := PackedByteArray()
+			payload.resize(8)
+			payload.encode_u32(0, part[0])
+			payload.encode_u32(4, part[1])
+			link._net_snapshot(payload)
+		link._flush_held()
+		counts.append([sink.got.size(), link.snapshots_coalesced])
+	var got: Array = []
+	for payload in sink.got:
+		got.append([payload.decode_u32(0), payload.decode_u32(4)])
+	var out := [got, counts, link.snapshots_received]
+	link.bridge = null
+	link.free()
+	sink.free()
+	return out
+
+
 func _test_coalesce() -> void:
 	_section("[of each poll's snapshots the newest tick's are applied, in arrival order]")
 	var probe := FcNetLink.new()
