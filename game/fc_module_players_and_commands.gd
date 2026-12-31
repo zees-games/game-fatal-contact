@@ -448,7 +448,9 @@ func _site_key_of(storage_key: String) -> String:
 	return str(store.call("issued_key", session)) if session != null else ""  # perf-lint: allow all once a loadout read (a join, a spawn, the menu), never per tick
 
 
-func _on_client_disconnected(session: GSClientSession, _reason: String) -> void:
+@warning_ignore("native_method_override")
+func _on_client_disconnected(session_object: Object, _reason: String) -> void:
+	var session := session_object as GSClientSession
 	if not _joined.has(session.userid):
 		return
 

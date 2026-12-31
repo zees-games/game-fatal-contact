@@ -6,6 +6,7 @@ extends "../game/fc_net_bridge.gd"
 var seen: Array[String] = []
 
 
+@warning_ignore("native_method_override")
 func receive_snapshot(payload: PackedByteArray) -> GSResult:
 	var reader := GSNetReader.new(payload)
 	var tick := reader.read_uint(32)
@@ -14,11 +15,13 @@ func receive_snapshot(payload: PackedByteArray) -> GSResult:
 	return GSResult.success(payload.size())
 
 
+@warning_ignore("native_method_override")
 func receive_event(payload: PackedByteArray) -> GSResult:
 	seen.append("event")
 	return GSResult.success(payload.size())
 
 
+@warning_ignore("native_method_override")
 func receive_map(payload: Dictionary) -> GSResult:
 	seen.append("map")
 	return GSResult.success(payload.size())
