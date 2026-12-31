@@ -29,51 +29,7 @@ static func cuff_turn(line: Vector3, limit: float) -> Quaternion:
 
 ## Adds the wrist joint to a built hand: the bone, its bind and the mesh weighted to it. The bone's index, or -1 for a mesh it cannot weigh.
 static func _fit(drawn: MeshInstance3D, bones: Skeleton3D) -> int:
-	if drawn.skin == null or drawn.mesh == null or drawn.mesh.get_surface_count() != 1:
-		return -1
-	var cuff := bones.get_bone_count()
-	var mesh: ArrayMesh = _meshes.get(drawn.mesh)
-	if mesh == null:
-		mesh = _weighted(drawn.mesh, bones, cuff)
-		_meshes[drawn.mesh] = mesh
-	bones.add_bone(BONE)
-	bones.set_bone_parent(cuff, 0)
-	bones.set_bone_pose_scale(cuff, Vector3(girth, length, girth))
-	var skin := drawn.skin.duplicate() as Skin
-	skin.add_named_bind(BONE, Transform3D.IDENTITY)
-	drawn.skin = skin
-	drawn.mesh = mesh
-	return cuff
-
-
-## [param source] with its finger roots repaired and the wrist bone's share of each vertex below [constant BEND_FROM] moved to bone [param cuff].
-static func _weighted(source: Mesh, skeleton: Skeleton3D, cuff: int) -> ArrayMesh:
-	var arrays := source.surface_get_arrays(0)
-	GloveSkin.repair(arrays, skeleton)
-	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
-	var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-	for v in verts.size():
-		var share := cuff_share(verts[v].y)
-		if share <= 0.0:
-			continue
-		var palm := -1
-		var free := -1
-		for slot in range(v * 4, v * 4 + 4):
-			if weights[slot] <= 0.0:
-				free = slot
-			elif bones[slot] == 0:
-				palm = slot
-		if palm < 0 or free < 0:
-			continue
-		bones[free] = cuff
-		weights[free] = weights[palm] * share
-		weights[palm] *= 1.0 - share
-	arrays[Mesh.ARRAY_BONES] = bones
-	arrays[Mesh.ARRAY_WEIGHTS] = weights
-	var out := ArrayMesh.new()
-	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, GSViewArmsMaterial.REST_FORMAT)
-	return out
+	return GSSimFcArms.fit_cuff(preload("fc_glove_cuff.gd"), drawn, bones)
 
 
 ## How much of a vertex [param y] metres along the hand turns with the cuff (0 to 1).

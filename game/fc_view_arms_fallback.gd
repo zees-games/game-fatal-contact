@@ -48,49 +48,13 @@ static func make_guard() -> Object:
 ## Called every frame by the arms. True while the arms are theirs to draw.
 # native-twin: GSSimViewArmsGuard.guard
 func tick(arms: GSPlayerViewArms, model: AwViewModel, camera: Camera3D, depth: float) -> bool:
-	if state == VIEW_MODEL or _arms_guard == null:
-		return state != VIEW_MODEL
-	var eye := camera.global_position if camera != null else Vector3.ZERO
-	match int(_arms_guard.guard(arms, figure(arms), AFTER_FRAMES, needs_plain_material(), depth, eye)):  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-		REBUILD:
-			_step(arms, model)
-		COPY:
-			_arms_guard.set_plain(plain_materials(arms), depth, eye)  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-	return state != VIEW_MODEL
-
-
-func _step(arms: GSPlayerViewArms, model: AwViewModel) -> void:
-	if state == 0:
-		state = STOCK
-		GSLog.warn(&"fc.view_arms", "arms undrawable; rebuilding as the stock person")
-		var stock := GSHumanoidLook.stock(0)
-		if prepare.is_valid():
-			prepare.call(arms, stock)  # perf-lint: allow dynamic_call once per match, on the stock rebuild only
-		arms.build(stock, 1.8)
-		_arms_guard.reset()  # perf-lint: allow dynamic_call once per match, on the stock rebuild only
-		return
-	state = VIEW_MODEL
-	GSLog.warn(&"fc.view_arms", "stock arms undrawable too; the view model draws its own hands")
-	arms.visible = false
-	if model != null:
-		model.show_arms = true
+	return GSSimFcArms.fallback_tick(self, arms, model, camera, depth)
 
 
 ## Every mesh under [param root] drawn with a shader that has `instance uniform`s gets a copy of that material with
 ## plain `uniform`s; the copies are returned (one per original material).
 static func plain_materials(root: Node) -> Array[ShaderMaterial]:
-	var out: Array[ShaderMaterial] = []
-	var made := {}
-	for node in root.find_children("*", "MeshInstance3D", true, false):
-		var mesh := node as MeshInstance3D
-		var mat := mesh.material_override as ShaderMaterial
-		if mat == null or mat.shader == null or not mat.shader.code.contains("instance uniform"):
-			continue
-		if not made.has(mat):
-			made[mat] = plain_copy(mat)
-			out.append(made[mat])
-		mesh.material_override = made[mat]
-	return out
+	return GSSimFcArms.plain_materials(root)
 
 
 ## One plain shader per source shader: every arms rebuild reuses it, so its variants link once a session. A fresh
@@ -99,19 +63,8 @@ static var _plain_shaders: Dictionary = {}
 
 
 static func plain_shader(source: Shader) -> Shader:
-	var shader: Shader = _plain_shaders.get(source)
-	if shader == null:
-		shader = Shader.new()
-		shader.code = source.code.replace("instance uniform", "uniform")
-		_plain_shaders[source] = shader
-	return shader
+	return GSSimFcArms.plain_shader(source)
 
 
 static func plain_copy(mat: ShaderMaterial) -> ShaderMaterial:
-	var copy := ShaderMaterial.new()
-	copy.shader = plain_shader(mat.shader)
-	for param in mat.shader.get_shader_uniform_list():
-		var uname: StringName = param["name"]
-		if uname != &"draw_depth" and uname != &"draw_eye":
-			copy.set_shader_parameter(uname, mat.get_shader_parameter(uname))
-	return copy
+	return GSSimFcArms.plain_copy(mat)
