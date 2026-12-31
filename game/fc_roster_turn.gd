@@ -8,8 +8,6 @@ const FcPlayerBody := preload("fc_player_sim.gd")
 const FcVolumePrefilter := preload("fc_volume_prefilter.gd")
 const FcFlashlight := preload("fc_flashlight.gd")
 const FcMap := preload("../maps/fc_map.gd")
-const FcLadderMode := preload("../maps/fc_ladder_mode.gd")
-const FcSurfAhead := preload("fc_surf_ahead.gd")
 ## Places in the rules of [code]GSSimRosterTurn.modes[/code]: the fall speed a ladder is grabbed at, and the ticks after a jump
 ## off one during which it is not.
 const GRAB_SPEED := 5
@@ -64,21 +62,7 @@ func make_native() -> Object:
 # hot-script: once a map, never in a tick
 # native-twin: GSSimRosterTurn.modes
 func _tell_modes(map: FcMap, any: FcPlayerBody, gravity: float) -> void:
-	var climb := PackedFloat64Array()
-	var swim := PackedFloat64Array()
-	var state := any.controller.state
-	var t := any.controller.motor.tunables
-	var ladder := any.ladder
-	if any.swim.get_script() == GSFpsSwimMode and ladder.get_script() == FcLadderMode \
-			and any.swim._native_tail(state, null, any.controller.motor, swim, 0) \
-			and not GSFpsLadderMode.write_native_tail(climb, 0, ladder.mode_id, ladder.climb_speed, ladder.jump_off_speed,
-				ladder.reach, 1.0, true, t.radius, t.height_at(state.crouch_fraction), state.pitch, ladder.volumes):
-		climb.clear()
-	var rows := FcSurfAhead.places(map.mechanics, gravity)
-	var rules := rows[0]
-	rules[GRAB_SPEED] = FcLadderMode.GRAB_SPEED
-	rules[GRAB_GRACE] = FcLadderMode.JUMP_OFF_GRACE_TICKS
-	_native.modes(rules, rows[1], rows[2], rows[3], climb, swim)
+	GSSimVolumes.tell_modes_fc(_native, map, any, gravity)
 
 
 ## Why the newest pass left turns to the script, "volumes_clear 120" each, most first: refused ones, then ("run: ...") the rows

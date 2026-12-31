@@ -4,7 +4,6 @@ const FcLadderMode := preload("../maps/fc_ladder_mode.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcMapMechanics := preload("../maps/fc_map_mechanics.gd")
 const FcMapVisit := preload("../maps/fc_map_visit.gd")
-const FcSurfAhead := preload("fc_surf_ahead.gd")
 
 ## What a map's volumes mean for the players this tick: gs-sim's [code]GSSimVolumes[/code] marks the
 ## batched players clear of every one ([code]GSSimFcPlayersCall[/code]), and `GSSimOwnTick.visit_volumes` runs them on a player the server's native turn left
@@ -76,97 +75,17 @@ static func boxes_of(map: Object) -> Array[AABB]:
 	return out
 
 
-## The kind of each box of [method boxes_of], in its order.
-static func bits_of(map: Object) -> PackedInt64Array:
-	var out := PackedInt64Array()
-	var mech: Object = map.mechanics
-	if mech != null:
-		out.resize(mech.pushes.size() + mech.gravity.size() + mech.conveyors.size())
-		out.fill(BRUSH)
-		for i in range(mech.water.size()):
-			out.append(WATER)
-		for i in range(mech.ladders.size()):
-			out.append(LADDER)
-	for i in range(map.pits.size()):
-		out.append(PIT)
-	return out
-
-
-## Tells the motor batch [param native] the pushes, gravity volumes and conveyors of [param map] for players of [param gravity];
-## false in an older gs-sim.
-# hot-script: rules once a map, batch or gravity, never in a tick
 func _tell_batch(native: Object, map: FcMap, gravity: float) -> bool:
-	_told_batch = native.get_instance_id()
-	_told_build = _builds
-	_told_gravity = gravity
-	var none := PackedFloat64Array()
-	var rows := FcSurfAhead.places(map.mechanics, gravity)
-	_told = native.set_places(rows[0], rows[1], rows[2], rows[3], none, none, none)
-	return _told
+	return GSSimVolumes.tell_batch_fc(self, native, map, gravity)
 
 
-## Sends [member _visit]'s rows: the map's own, and the ladder and water as a player's stock modes describe them.
-# hot-script: rules once a map or change of a rule, never in a tick
 func _tell_visit(map: FcMap, motor: GSFpsMotor, state: GSFpsState, ladder: FcLadderMode, swim: GSFpsSwimMode) -> void:
-	var rows := FcSurfAhead.places(null if _own_mech else map.mechanics, motor.tunables.gravity)
-	var climb := PackedFloat64Array()
-	var water := PackedFloat64Array()
-	if _visit_stock:
-		ladder._native_tail(state, null, motor, climb, 0)
-		swim._native_tail(state, null, motor, water, 0)
-	rows[0][3] = FcMap.PIT_BODY
-	rows[0][5] = FcLadderMode.GRAB_SPEED
-	rows[0][6] = FcLadderMode.JUMP_OFF_GRACE_TICKS
-	var pits := PackedFloat64Array()
-	for pit: Dictionary in map.pits:
-		var b: AABB = pit["box"]
-		pits.append_array([b.position.x, b.position.y, b.position.z, b.size.x, b.size.y, b.size.z])
-	_visit.set_rows(rows, pits, climb, water)
+	GSSimVolumes.tell_visit_fc(self, map, motor, state, ladder, swim)
 
 
-## Sends [param player] where the pit the visit found leads, as [method FcMap.pit_at] answers; a jail's by its state at
-## [param tick]. False when the map's own answer is no pit.
-# hot-script: rules only on the tick a pit was found, or for a map script's own pit_at
 func send(player: Object, out: PackedFloat64Array, map: FcMap, feet: Vector3, tick: int) -> bool:
-	var i := -1 if _own_pits else int(out[FcMapVisit.PIT])
-	var pit: Dictionary = map.pit_at(feet, tick) if _own_pits else (map.pits[i] if map.jail == null else map.jail.resolve(i, tick))
-	if pit.is_empty():
-		return false
-	player._volumes_send(pit["to"], float(pit["yaw"]))
-	return true
+	return GSSimVolumes.send_fc(self, player, out, map, feet, tick)
 
 
-## Builds the volume set when the map (or what it holds) changed; false when the skip cannot be used.
-## Built-in maps count too: no pits, so their players are all clear and take gs-sim's short head.
-# hot-script: once per map, or when a map's volume list changes size
 func _build(map: Object) -> bool:
-	var mech: Object = map.mechanics
-	_map_id = map.get_instance_id()
-	_pits = map.pits.size()
-	_mech_id = 0
-	if mech != null:
-		_mech_id = mech.get_instance_id()
-		_pushes = mech.pushes.size()
-		_gravity = mech.gravity.size()
-		_conveyors = mech.conveyors.size()
-		_water = mech.water.size()
-		_ladders = mech.ladders.size()
-	var boxes := boxes_of(map)
-	_boxes = boxes.size()
-	_builds += 1
-	# A map's own mechanics script may act away from any box: nobody is marked, so it runs for everyone.
-	_own_pits = GSNativeHooks.overridden(map, FcMap, MAP_HOOKS, "map_pits")
-	_own_mech = mech != null and GSNativeHooks.overridden(mech, FcMapMechanics, HOOKS, "map_mechanics")
-	if _own_pits or _own_mech:
-		_usable = false
-		return false
-	# No volumes: nothing to ask, so no library needed. Otherwise without gs-sim's volumes module nobody is marked.
-	_usable = _boxes == 0 or GSSim.has(&"volumes")
-	if GSSim.has(&"volumes"):
-		if _native == null:
-			_native = ClassDB.instantiate(&"GSSimVolumes")
-		_native.clear()
-		var bits := bits_of(map)
-		for i in range(_boxes):
-			_native.add_masked(boxes[i], bits[i])
-	return _usable
+	return GSSimVolumes.build_fc(self, map)
