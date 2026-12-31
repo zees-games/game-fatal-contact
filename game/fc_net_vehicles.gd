@@ -18,7 +18,6 @@ var _on := false
 var _pads_id := 0
 var _map_id: StringName = &""
 var _revision: Variant = -1
-var _sync: GDScript = null
 ## gs-sim's twin of _draw and _seat's check; null where the library has none.
 var _wire: Object = ClassDB.instantiate(&"GSSimVehicleWire") if ClassDB.class_exists(&"GSSimVehicleWire") else null
 var _body := PackedByteArray()
@@ -194,53 +193,10 @@ func _entity(def: Object, node: Node3D, net_id: int) -> Behaviour:
 
 
 ## Client: the mirror posed from what arrived, and the seats filled from the riders.
+# native-twin: GSSimVehicleWire.mirror
 func _draw(from: Behaviour) -> void:
-	var values: Dictionary = from.values
-	var vehicle: RefCounted = from.vehicle
-	var vehicles = bridge.game.vehicles
-	if vehicles == null or vehicle.node == null:
-		return
-	if vehicle.alive and not values.get(&"net_present", false):
-		vehicle.meta["wrecked"] = int(values.get(&"net_health", 0)) == 0
 	if _wire != null:
-		_seat(from, vehicles, _wire.draw(vehicle, values))
-		if vehicle.alive and from.mounts != null:
-			from.mounts.apply(from)
-		return
-	var present: bool = values.get(&"net_present", false)
-	vehicle.node.visible = present
-	vehicle.alive = present
-	_seat(from, vehicles, present)
-	if not present:
-		return
-	if _sync == null:
-		_sync = load(ROOT + "net/gs_vehicle_net_sync.gd")
-	_sync.apply(vehicle.node, from)
-	vehicle.health = float(values[&"net_health"]) / 100.0 * vehicle.def.max_health
-	vehicle.meta["speed"] = float(values[&"net_speed"]) / 3.6
-	vehicle.meta["horn"] = values.get(&"net_horn", 0)
-	if from.mounts != null:
-		from.mounts.apply(from)
-
-
-## The seats refilled only when a rider changed, or somebody else's draw took one of them.
-func _seat(from: Behaviour, vehicles: Node, present: bool) -> void:
-	var vehicle: RefCounted = from.vehicle
-	var seats: Array = vehicle.def.seats
-	if _wire != null and not _wire.stale(vehicle.instance_id, seats, from.riders, from.seen, from.values, vehicles.seated, present):
-		return
-	for id: int in vehicles.seated.keys():
-		if vehicles.seated[id].vehicle == vehicle.instance_id:
-			vehicles.seated.erase(id)
-	vehicle.occupants.clear()
-	for i in from.riders.size():
-		var rider: int = from.values.get(from.riders[i], 0) if present else 0
-		from.seen[i] = rider
-		if rider == 0:
-			continue
-		vehicle.occupants[seats[i].id] = StringName(str(rider))
-		vehicles.seated[rider] = {"vehicle": vehicle.instance_id, "seat": seats[i].id, "yaw": 0.0, "pitch": 0.0,
-			"closed": vehicles.closed_of(vehicle.def)}
+		_wire.mirror(from, self)
 
 
 ## Every entity out of the registry and the tree at once: a map change or the cvar going off.

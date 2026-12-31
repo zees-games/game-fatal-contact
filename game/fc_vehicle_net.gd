@@ -91,18 +91,3 @@ func _declare(spec: Dictionary) -> void:
 func pull() -> void:
 	if _wire != null:
 		_wire.pull_pad(self)
-
-
-func _net_simulate(_tick: int, _delta: float) -> void:
-	if identity != null and identity.is_authoritative:
-		pull()
-
-
-func _net_state_applied(_tick: int) -> void:
-	if drawn.is_valid():
-		drawn.call(self)
-
-
-func _net_interpolated(_tick: int) -> void:
-	if drawn.is_valid():
-		drawn.call(self)
