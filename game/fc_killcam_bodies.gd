@@ -34,10 +34,6 @@ static var _pose_read_at: Dictionary = {}
 ## Where each body was last put, [feet, yaw], so an unchanged frame writes nothing.
 static var _placed: Dictionary = {}
 static var _events := GSSimFcKillcamLog.new()
-## Metres under a replayed body's feet that still count as standing: a stair step down is not a fall.
-const GROUND_REACH := 0.35
-static var _ground_query: PhysicsRayQueryParameters3D = null
-static var _ground_own: Array[RID] = [RID()]
 ## Marks a body built hidden ahead of the replay (see [method prewarm_body]).
 const PREWARM_META := &"killcam_body_prewarmed"
 static var _pose_read_pruned: int = 16
@@ -137,32 +133,8 @@ static func restore_body(p: Node, saved: Array) -> void:
 	GSSimFcKillcamLog.restore_body(p, saved, _placed)
 
 
-## The player's crouch fraction (x) and slide (y, 1 or 0) now: the replay hands a hidden body no
-## recorded pose, so its live stance is the nearest thing to what it was doing.
-static func _stance_of(p: Node) -> Vector2:
-	var controller: GSFpsController = p.get(&"controller")
-	if controller == null:
-		return Vector2.ZERO
-	return Vector2(controller.state.crouch_fraction, 1.0 if controller.state.is_sliding() else 0.0)
-
-
-## Whether [param p]'s body put at [param feet] has ground under it. The replay hands over no air state, and a jump
-## replayed as standing ran or crouched on nothing.
 static func over_ground(p: Node, feet: Vector3) -> bool:
-	var controller: GSFpsController = p.get(&"controller")
-	var body := p as Node3D
-	if controller == null or controller.tunables == null or body == null or not body.is_inside_tree():
-		return true
-	if _ground_query == null:
-		_ground_query = PhysicsRayQueryParameters3D.new()
-	_ground_query.from = feet + Vector3.UP * 0.4
-	_ground_query.to = feet + Vector3.DOWN * GROUND_REACH
-	_ground_query.collision_mask = controller.tunables.collision_mask
-	# Dead or not, the player's own collider stands where it lives, not where the replay draws it.
-	var own := p as CollisionObject3D
-	_ground_own[0] = own.get_rid() if own != null else RID()
-	_ground_query.exclude = _ground_own
-	return not body.get_world_3d().direct_space_state.intersect_ray(_ground_query).is_empty()
+	return GSSimFcKillcamLog.over_ground(p, feet)
 
 
 ## Builds a first-person player's own body now, hidden, so the replay's first frame does not (it is the one node-building cost of the kill view's switch).
@@ -177,41 +149,6 @@ static func prewarm_body(p: Node) -> void:
 
 
 static func place_body(p: Node, feet: Vector3, yaw: float, shown: bool, pitch: float, speed: float, touched: Dictionary) -> void:
-	var body: Node3D = p.get(&"body_mesh")
-	var attached := false
-	if body == null:
-		if not shown:
-			return
-		p.call(&"attach_body_mesh", Color.WHITE, p.get(&"avatar"))
-		body = p.get(&"body_mesh")
-		attached = true
-		if body == null:
-			return
-	if not touched.has(p):
-		# A body attached only for the replay (a first-person player's own) goes back hidden.
-		attached = attached or (p.has_meta(PREWARM_META) and not body.visible)
-		touched[p] = [body.transform, false if attached else body.visible] + ([true] if attached else [])
-	body.visible = shown
-	if not shown:
-		_placed.erase(p.get_instance_id())
-		return
-	var figure: Node3D = p.get(&"figure")
-	var id := p.get_instance_id()
-	var last: Array = _placed.get(id, [])
-	var same: bool = last.size() == 2 and last[0] == feet and last[1] == yaw and body.global_position == feet
-	if not same:
-		body.global_position = feet
-		body.global_basis = Basis(Vector3.UP, deg_to_rad(yaw))
-		_placed[id] = [feet, yaw]
-	if figure == null:
-		return
-	if not same:
-		figure.set(&"hide_head", false)
-		figure.position = Vector3.ZERO
-	# A body hidden before the replay had no pose recorded: animated here by the frame's real
-	# time, since a clip switched with none left to blend in draws the rest pose.
-	if not bool(touched[p][1]):
-		var stance := _stance_of(p)
-		figure.call(&"set_motion", {"on_floor": over_ground(p, feet), "alive": true, "aim": deg_to_rad(pitch),
-			"crouched": stance.x > 0.5, "crouch": stance.x, "sliding": stance.y > 0.5})
-		figure.call(&"animate", speed, figure.call(&"frame_delta"))
+	GSSimFcKillcamLog.place_body(p, feet, yaw, shown, pitch, speed, touched, _placed)
+
+
