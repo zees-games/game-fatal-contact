@@ -19,9 +19,7 @@ var _on := false
 var _pads_id := 0
 var _map_id: StringName = &""
 var _revision: Variant = -1
-## gs-sim's twin of _draw and _seat's check; null where the library has none.
-var _wire: Object = ClassDB.instantiate(&"GSSimVehicleWire") if ClassDB.class_exists(&"GSSimVehicleWire") else null
-var _body := PackedByteArray()
+
 
 
 ## The rows that get an entity: the pads, and the vehicles somebody was in when their pad was
@@ -106,13 +104,6 @@ func _entity(def: Object, node: Node3D, net_id: int) -> Behaviour:
 		if behaviour.mounts != null:
 			bridge.game.vehicles.mounts[instance.instance_id] = behaviour.mounts
 	return behaviour
-
-
-## Client: the mirror posed from what arrived, and the seats filled from the riders.
-# native-twin: GSSimVehicleWire.mirror
-func _draw(from: Behaviour) -> void:
-	if _wire != null:
-		_wire.mirror(from, self)
 
 
 ## Every entity out of the registry and the tree at once: a map change or the cvar going off.
