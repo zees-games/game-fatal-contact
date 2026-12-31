@@ -20,6 +20,8 @@ const KIND_BITS := 5
 ## state snapshot is tens of kilobytes; past the old 16 KB the body read back empty and unparsed.
 const MAX_BODY := 1 << 20
 
+var _kind_limit: int = FcEvents.Kind.size()
+static var _ports := GSSimNetPackets.new()
 var kind: int = 0
 var body: PackedByteArray = PackedByteArray()
 
@@ -41,13 +43,11 @@ func _type_name() -> StringName:
 
 
 func _write(writer: GSNetWriter) -> void:
-	writer.write_uint(kind, KIND_BITS)
-	writer.write_bytes(body)
+	_ports.write_body(self, writer)
 
 
 func _read(reader: GSNetReader) -> void:
-	kind = reader.read_uint(KIND_BITS)
-	body = reader.read_bytes(MAX_BODY)
+	_ports.read_body(self, reader, MAX_BODY)
 
 
 func _validate() -> GSResult:
