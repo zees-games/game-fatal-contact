@@ -198,46 +198,21 @@ static func write_hello(
 	time_limit_sec: float,
 	snapshot_rate: int = 0
 ) -> PackedByteArray:
-	var writer := _w()
-	writer.write_uint(tick_rate, 8)
-	writer.write_varint(session_id)
-	writer.write_varint(peer_id)
-	writer.write_uint(server_tick, 32)
-	writer.write_string(map_name, MAP_BYTES)
-	writer.write_uint(score_limit, 16)
-	writer.write_float32(time_limit_sec)
-	# The server's snapshot rate (sv_snapshot_rate), 0 for "derive it from the tick rate".
-	writer.write_uint(clampi(snapshot_rate, 0, 255), 8)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_hello(tick_rate, session_id, peer_id, server_tick, map_name, score_limit, time_limit_sec, snapshot_rate)
 
 
 static func read_hello(reader: GSNetReader) -> Dictionary:
-	var out := {
-		"tick_rate": reader.read_uint(8),
-		"session_id": reader.read_varint(),
-		"peer_id": reader.read_varint(),
-		"server_tick": reader.read_uint(32),
-		"map_name": reader.read_string(MAP_BYTES),
-		"score_limit": reader.read_uint(16),
-		"time_limit_sec": reader.read_float32(),
-		"snapshot_rate": reader.read_uint(8),
-	}
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_hello(reader)
 
 
 # --- LEAVE -----------------------------------------------------------------
 
 static func write_leave(session_id: int) -> PackedByteArray:
-	var writer := _w()
-	writer.write_varint(session_id)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_leave(session_id)
 
 
 static func read_leave(reader: GSNetReader) -> Dictionary:
-	var out := {"session_id": reader.read_varint()}
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_leave(reader)
 
 
 # --- PROP_TOOL -------------------------------------------------------------
@@ -254,37 +229,20 @@ static func read_leave(reader: GSNetReader) -> Dictionary:
 ## rather than three components, because a unit vector sent as three floats is three
 ## numbers that can fail to be a unit vector.
 static func write_prop_act(act: int, yaw: float, pitch: float) -> PackedByteArray:
-	var writer := _w()
-	writer.write_uint(act, PROP_ACT_BITS)
-	# Twelve bits: about a tenth of a degree, which at a twenty-metre grab range is a
-	# couple of centimetres at the far end. Nine — the default a view angle uses — is
-	# 0.7 degrees and would be a quarter of a metre out there, which is the difference
-	# between grabbing the crate and grabbing the one behind it.
-	writer.write_angle(yaw, 12)
-	writer.write_angle(pitch, 12)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_prop_act(act, yaw, pitch)
 
 
 static func write_fov(degrees: float) -> PackedByteArray:
-	var writer := _w()
-	writer.write_uint(int(clampf(roundf(degrees), 0.0, 255.0)), 8)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_fov(degrees)
 
 
 ## The degrees a [constant Ask.FOV] body names, or 0 when it is short.
 static func read_fov(reader: GSNetReader) -> float:
-	var degrees := reader.read_uint(8)
-	return float(degrees) if reader.ok() else 0.0
+	return GSSimFcEventWire.read_fov(reader)
 
 
 static func read_prop_act(reader: GSNetReader) -> Dictionary:
-	var out := {
-		"act": reader.read_uint(PROP_ACT_BITS),
-		"yaw": reader.read_angle(12),
-		"pitch": reader.read_angle(12),
-	}
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_prop_act(reader)
 
 
 # --- KILL ------------------------------------------------------------------
@@ -304,34 +262,11 @@ static func write_kill(
 	killer_id: int, victim_id: int, weapon: String, headshot: bool, critical: bool = false,
 	death: GSPlayerDeath = null
 ) -> PackedByteArray:
-	var writer := _w()
-	writer.write_varint(killer_id)
-	writer.write_varint(victim_id)
-	writer.write_string(weapon, WEAPON_BYTES)
-	writer.write_bool(headshot)
-	writer.write_bool(critical)
-	if death != null:
-		death.write_to(writer)
-		writer.write_varint(death.parts + 1)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_kill(killer_id, victim_id, weapon, headshot, critical, death)
 
 
 static func read_kill(reader: GSNetReader) -> Dictionary:
-	var out := {
-		"killer_id": reader.read_varint(),
-		"victim_id": reader.read_varint(),
-		"weapon": reader.read_string(WEAPON_BYTES),
-		"headshot": reader.read_bool(),
-	}
-	out["critical"] = reader.read_bool() if reader.bits_remaining() >= 1 else false
-	# A byte's worth or more left is the death; less is the padding to the last byte.
-	if reader.bits_remaining() >= 8:
-		var death := GSPlayerDeath.read_from(reader).to_dict()
-		death["death_parts"] = reader.read_varint() - 1 if reader.bits_remaining() >= 8 else -1
-		death.erase("headshot")  # The kill's own field, read above, is the same fact.
-		out.merge(death)
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_kill(reader)
 
 
 # --- MATCH -----------------------------------------------------------------
@@ -342,32 +277,11 @@ static func read_kill(reader: GSNetReader) -> Dictionary:
 static func write_match(
 	state: int, remaining_ticks: int, round_number: int, score_limit: int = -1
 ) -> PackedByteArray:
-	var writer := _w()
-	writer.write_uint(state, 4)
-	# `write_svarint`, not `write_varint`. "No limit" is negative and a match past its
-	# clock reports a negative remainder; `write_varint` pushes an engine error and
-	# writes 0 for a negative, so an unsigned one here would have turned "eight ticks
-	# over" into "no time has passed" with a red line in the log and nothing failing.
-	# Zigzag also keeps a small negative to one byte, which two's complement would not.
-	writer.write_svarint(remaining_ticks)
-	writer.write_uint(round_number, 16)
-	if score_limit >= 0:
-		writer.write_uint(score_limit, 16)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_match(state, remaining_ticks, round_number, score_limit)
 
 
 static func read_match(reader: GSNetReader) -> Dictionary:
-	var native := _Layouts.match_state(reader)
-	if not native.is_empty(): return native
-	var out := {
-		"state": reader.read_uint(4),
-		"remaining_ticks": reader.read_svarint(),
-		"round": reader.read_uint(16),
-	}
-	if reader.ok() and not reader.at_end():
-		out["score_limit"] = reader.read_uint(16)
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_match(reader)
 
 
 # --- SCORE -----------------------------------------------------------------
@@ -402,35 +316,17 @@ static func ranked_by_objectives(board: GSScoreboard) -> Array[GSPlayerScore]:
 ## the Tab board) matches the server's. Rows are session id, kills, deaths, assists, score and
 ## objectives (captures: the sum of the record's mode counters).
 static func write_scores(rows: Array[Dictionary], team_scores: Dictionary) -> PackedByteArray:
-	var writer := _w()
-	writer.write_varint(rows.size())
-	for row in rows:
-		writer.write_varint(int(row.get("session_id", 0)))
-		writer.write_varint(maxi(int(row.get("kills", 0)), 0))
-		writer.write_varint(maxi(int(row.get("deaths", 0)), 0))
-		writer.write_varint(maxi(int(row.get("assists", 0)), 0))
-		writer.write_svarint(int(row.get("score", 0)))
-		writer.write_varint(maxi(int(row.get("objectives", 0)), 0))
-	var teams: Array = team_scores.keys()
-	writer.write_varint(teams.size())
-	for team in teams:
-		writer.write_varint(maxi(int(team), 0))
-		writer.write_svarint(int(team_scores[team]))
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_scores(rows, team_scores)
 
 
 # --- NOTICE ----------------------------------------------------------------
 
 static func write_notice(text: String) -> PackedByteArray:
-	var writer := _w()
-	writer.write_string(text, TEXT_BYTES)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_notice(text)
 
 
 static func read_notice(reader: GSNetReader) -> Dictionary:
-	var out := {"text": reader.read_string(TEXT_BYTES)}
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_notice(reader)
 
 
 # --- VOTE ------------------------------------------------------------------
@@ -444,35 +340,21 @@ const CUE_BYTES := 32
 ## server can name a cue a client has no sound for and the client plays nothing — which
 ## is gs-audio's rule for any id it does not know, and the right one for a noise.
 static func write_vote(cue: String, seconds_left: int, runoff: bool) -> PackedByteArray:
-	var writer := _w()
-	writer.write_string(cue, CUE_BYTES)
-	writer.write_uint(clampi(seconds_left, 0, 255), 8)
-	writer.write_bool(runoff)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_vote(cue, seconds_left, runoff)
 
 
 static func read_vote(reader: GSNetReader) -> Dictionary:
-	var out := {
-		"cue": reader.read_string(CUE_BYTES),
-		"seconds_left": reader.read_uint(8),
-		"runoff": reader.read_bool(),
-	}
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_vote(reader)
 
 
 # --- Requests --------------------------------------------------------------
 
 static func write_name(display_name: String) -> PackedByteArray:
-	var writer := _w()
-	writer.write_string(display_name, NAME_BYTES)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_name(display_name)
 
 
 static func read_name(reader: GSNetReader) -> Dictionary:
-	var out := {"display_name": reader.read_string(NAME_BYTES)}
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_name(reader)
 
 
 # --- NPC -------------------------------------------------------------------
@@ -484,34 +366,19 @@ const NPC_EXTENT := 4096.0
 
 
 static func write_npc(net_id: int, kind_id: StringName, at: Vector3) -> PackedByteArray:
-	var writer := _w()
-	writer.write_varint(net_id)
-	writer.write_string(String(kind_id), NPC_ID_BYTES)
-	writer.write_vector3_range(at, -NPC_EXTENT, NPC_EXTENT, 24)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_npc(net_id, kind_id, at)
 
 
 static func read_npc(reader: GSNetReader) -> Dictionary:
-	var out := _Layouts.npc(reader)
-	if out.is_empty(): out = {
-		"net_id": reader.read_varint(),
-		"kind_id": StringName(reader.read_string(NPC_ID_BYTES)),
-		"position": reader.read_vector3_range(-NPC_EXTENT, NPC_EXTENT, 24),
-	}
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_npc(reader)
 
 
 static func write_npc_gone(net_id: int) -> PackedByteArray:
-	var writer := _w()
-	writer.write_varint(net_id)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_npc_gone(net_id)
 
 
 static func read_npc_gone(reader: GSNetReader) -> Dictionary:
-	var out := {"net_id": reader.read_varint()}
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_npc_gone(reader)
 
 
 # --- LAUNCH ----------------------------------------------------------------
@@ -537,112 +404,43 @@ const RULE_KEY_BYTES := 32
 
 
 static func write_rules(rules: Dictionary) -> PackedByteArray:
-	var writer := _w()
-	writer.write_varint(rules.size())
-	for key in rules:
-		writer.write_string(String(key), RULE_KEY_BYTES)
-		writer.write_float32(float(rules[key]))
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_rules(rules)
 
 
 static func read_rules(reader: GSNetReader) -> Dictionary:
-	var native := _Layouts.rules(reader)
-	if not native.is_empty(): return native
-	var rules := {}
-	# No key cap: the count is whatever the server sent, and a short or
-	# corrupt packet stops at the first failed read instead of a fixed limit.
-	var count := reader.read_varint()
-	if count < 0:
-		return {"rules": rules, "ok": false}
-	for _i in range(count):
-		var key := reader.read_string(RULE_KEY_BYTES)
-		var value := reader.read_float32()
-		if not reader.ok():
-			break
-		rules[key] = value
-	return {"rules": rules, "ok": reader.ok()}
+	return GSSimFcEventWire.read_rules(reader)
 
 
 static func write_jail(enabled: bool, open_ticks: int, cooldown_ticks: int, opened_at: int) -> PackedByteArray:
-	var writer := _w()
-	writer.write_uint(1 if enabled else 0, 1)
-	writer.write_varint(maxi(open_ticks, 0))
-	writer.write_varint(maxi(cooldown_ticks, 0))
-	writer.write_varint(maxi(opened_at + 1, 0))
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_jail(enabled, open_ticks, cooldown_ticks, opened_at)
 
 
 static func read_jail(reader: GSNetReader) -> Dictionary:
-	var out := {"enabled": reader.read_uint(1) == 1, "open_ticks": reader.read_varint(), "cooldown_ticks": reader.read_varint()}
-	out["opened_at"] = reader.read_varint() - 1
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_jail(reader)
 
 
 static func write_drop(id: int, kind: int, value: int, from: Vector3, at: Vector3) -> PackedByteArray:
-	var writer := _w()
-	writer.write_varint(id)
-	writer.write_uint(kind, 4)
-	writer.write_uint(clampi(value, 0, 65535), 16)
-	for v in [from, at]:
-		writer.write_float32((v as Vector3).x)
-		writer.write_float32((v as Vector3).y)
-		writer.write_float32((v as Vector3).z)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_drop(id, kind, value, from, at)
 
 
 static func read_drop(reader: GSNetReader) -> Dictionary:
-	var native := _Layouts.drop(reader)
-	if not native.is_empty(): return native
-	var out := {"id": reader.read_varint(), "kind": reader.read_uint(4), "value": reader.read_uint(16)}
-	out["from"] = Vector3(reader.read_float32(), reader.read_float32(), reader.read_float32())
-	out["at"] = Vector3(reader.read_float32(), reader.read_float32(), reader.read_float32())
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_drop(reader)
 
 
 static func write_taken(id: int, taker: int) -> PackedByteArray:
-	var writer := _w()
-	writer.write_varint(id)
-	writer.write_varint(taker)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_taken(id, taker)
 
 
 static func read_taken(reader: GSNetReader) -> Dictionary:
-	var out := _Layouts.taken(reader)
-	if not out.is_empty(): return out
-	out = {"id": reader.read_varint(), "taker": reader.read_varint()}
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_taken(reader)
 
 
 static func write_launch(spawn: GSWeaponSpawn, weapon_index: int) -> PackedByteArray:
-	var writer := _w()
-	writer.write_varint(maxi(0, spawn.owner_entity))
-	writer.write_varint(maxi(0, weapon_index))
-	writer.write_vector3_range(spawn.origin, -LAUNCH_EXTENT, LAUNCH_EXTENT, 24)
-	writer.write_vector3_range(spawn.velocity, -LAUNCH_SPEED, LAUNCH_SPEED, 16)
-	writer.write_float_range(spawn.gravity_scale, 0.0, 4.0, 8)
-	writer.write_varint(maxi(0, spawn.fuse_ticks))
-	writer.write_varint(maxi(1, spawn.life_ticks))
-	writer.write_varint(maxi(0, spawn.tick))
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_launch(spawn, weapon_index)
 
 
 static func read_launch(reader: GSNetReader) -> Dictionary:
-	var out := _Layouts.launch(reader)
-	if out.is_empty(): out = {
-		"owner": reader.read_varint(),
-		"weapon": reader.read_varint(),
-		"origin": reader.read_vector3_range(-LAUNCH_EXTENT, LAUNCH_EXTENT, 24),
-		"velocity": reader.read_vector3_range(-LAUNCH_SPEED, LAUNCH_SPEED, 16),
-		"gravity": reader.read_float_range(0.0, 4.0, 8),
-		"fuse": reader.read_varint(),
-		"life": reader.read_varint(),
-		"tick": reader.read_varint(),
-	}
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_launch(reader)
 
 
 ## A spawn rebuilt from a read LAUNCH, with [param id] the weapon it came from.
@@ -664,40 +462,19 @@ const BULLET_SPEED := 1500.0
 
 
 static func write_bullet(id: int, owner: int, weapon_index: int, origin: Vector3, velocity: Vector3) -> PackedByteArray:
-	var writer := _w()
-	writer.write_varint(maxi(0, id))
-	writer.write_varint(maxi(0, owner))
-	writer.write_varint(maxi(0, weapon_index))
-	writer.write_vector3_range(origin, -LAUNCH_EXTENT, LAUNCH_EXTENT, 24)
-	writer.write_vector3_range(velocity, -BULLET_SPEED, BULLET_SPEED, 16)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_bullet(id, owner, weapon_index, origin, velocity)
 
 
 static func read_bullet(reader: GSNetReader) -> Dictionary:
-	var out := _Layouts.bullet(reader)
-	if out.is_empty(): out = {
-		"id": reader.read_varint(),
-		"owner": reader.read_varint(),
-		"weapon": reader.read_varint(),
-		"origin": reader.read_vector3_range(-LAUNCH_EXTENT, LAUNCH_EXTENT, 24),
-		"velocity": reader.read_vector3_range(-BULLET_SPEED, BULLET_SPEED, 16),
-	}
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_bullet(reader)
 
 
 static func write_bullet_end(id: int) -> PackedByteArray:
-	var writer := _w()
-	writer.write_varint(maxi(0, id))
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_bullet_end(id)
 
 
 static func read_bullet_end(reader: GSNetReader) -> Dictionary:
-	var out := _Layouts.bullet_end(reader)
-	if not out.is_empty(): return out
-	out = {"id": reader.read_varint()}
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_bullet_end(reader)
 
 
 # --- HIT -------------------------------------------------------------------
@@ -716,79 +493,27 @@ const HIT_MAX := 4095
 static func write_hit(
 	victim_id: int, amount: float, point: Vector3, headshot: bool, lethal: bool, shot_tick: int = -1
 ) -> PackedByteArray:
-	var writer := _w()
-	writer.write_varint(maxi(0, victim_id))
-	writer.write_uint(clampi(int(roundf(amount)), 0, HIT_MAX), 12)
-	writer.write_vector3_range(point, -NPC_EXTENT, NPC_EXTENT, 20)
-	writer.write_bool(headshot)
-	writer.write_bool(lethal)
-	writer.write_varint(maxi(0, shot_tick + 1))
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_hit(victim_id, amount, point, headshot, lethal, shot_tick)
 
 
 static func read_hit(reader: GSNetReader) -> Dictionary:
-	var native := _Layouts.hit(reader)
-	if not native.is_empty(): return native
-	var out := {
-		"victim_id": reader.read_varint(),
-		"amount": reader.read_uint(12),
-		"point": reader.read_vector3_range(-NPC_EXTENT, NPC_EXTENT, 20),
-		"headshot": reader.read_bool(),
-		"lethal": reader.read_bool(),
-	}
-	out["shot_tick"] = reader.read_varint() - 1 if reader.ok() and not reader.at_end() else -1
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_hit(reader)
 
 
 static func write_stomp(
 	attacker: int, victim: int, fall_speed: float, point: Vector3, sound: String, effect: String
 ) -> PackedByteArray:
-	var writer := _w()
-	writer.write_varint(maxi(0, attacker))
-	writer.write_varint(maxi(0, victim))
-	writer.write_uint(clampi(int(roundf(fall_speed)), 0, 255), 8)
-	writer.write_vector3_range(point, -NPC_EXTENT, NPC_EXTENT, 20)
-	writer.write_string(sound, NPC_ID_BYTES)
-	writer.write_string(effect, NPC_ID_BYTES)
-	return writer.to_bytes()
+	return GSSimFcEventWire.write_stomp(attacker, victim, fall_speed, point, sound, effect)
 
 
 static func read_stomp(reader: GSNetReader) -> Dictionary:
-	var out := _Layouts.stomp(reader)
-	if out.is_empty(): out = {
-		"attacker_id": reader.read_varint(),
-		"victim_id": reader.read_varint(),
-		"fall_speed": float(reader.read_uint(8)),
-		"point": reader.read_vector3_range(-NPC_EXTENT, NPC_EXTENT, 20),
-		"sound": reader.read_string(NPC_ID_BYTES),
-		"effect": reader.read_string(NPC_ID_BYTES),
-	}
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_stomp(reader)
 
 
 ## [param fx] is an `FcGrenades.Fx`; [param victim] is the blinded player, 0 for a cloud or fire; [param strength] (0..1, five bits) is how hard a flash hit.
 static func write_grenade_fx(fx: int, point: Vector3, radius: float, seconds: float, victim: int, strength: float = 1.0) -> PackedByteArray:
-	var w := _w()
-	w.write_uint(clampi(fx, 0, 3), 2)
-	w.write_vector3_range(point, -NPC_EXTENT, NPC_EXTENT, 20)
-	w.write_float_range(radius, 0.0, 63.75, 8)
-	w.write_float_range(seconds, 0.0, 127.5, 8)
-	w.write_varint(maxi(0, victim))
-	w.write_float_range(strength, 0.0, 1.0, 5)
-	return w.to_bytes()
+	return GSSimFcEventWire.write_grenade_fx(fx, point, radius, seconds, victim, strength)
 
 
 static func read_grenade_fx(reader: GSNetReader) -> Dictionary:
-	var out := _Layouts.grenade_fx(reader)
-	if out.is_empty(): out = {
-		"fx": reader.read_uint(2),
-		"position": reader.read_vector3_range(-NPC_EXTENT, NPC_EXTENT, 20),
-		"radius": reader.read_float_range(0.0, 63.75, 8),
-		"seconds": reader.read_float_range(0.0, 127.5, 8),
-		"victim": reader.read_varint(),
-		"strength": reader.read_float_range(0.0, 1.0, 5),
-	}
-	out["ok"] = reader.ok()
-	return out
+	return GSSimFcEventWire.read_grenade_fx(reader)

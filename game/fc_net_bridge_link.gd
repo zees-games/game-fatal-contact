@@ -567,6 +567,9 @@ func _on_event(message: GSNetMessage) -> void:
 	if event == null or game == null or net == null or net.is_server:
 		return
 
+	if GSSimFcEventWire.emit_event(self, event.kind, event.body):
+		return
+
 	var reader := event.reader()
 
 	match event.kind:
@@ -591,18 +594,6 @@ func _on_event(message: GSNetMessage) -> void:
 				if game.spectate != null:
 					game.spectate.on_kill_event(kill)
 				kill_received.emit(kill)
-		FcEvents.Kind.MATCH:
-			var state := FcEvents.read_match(reader)
-			if bool(state["ok"]):
-				match_received.emit(state)
-		FcEvents.Kind.NOTICE:
-			var notice := FcEvents.read_notice(reader)
-			if bool(notice["ok"]):
-				notice_received.emit(String(notice["text"]))
-		FcEvents.Kind.VOTE:
-			var voted := FcEvents.read_vote(reader)
-			if bool(voted["ok"]):
-				vote_received.emit(voted)
 		FcEvents.Kind.NPC:
 			var monster := FcEvents.read_npc(reader)
 			if bool(monster["ok"]):
@@ -615,22 +606,6 @@ func _on_event(message: GSNetMessage) -> void:
 			var launch := FcEvents.read_launch(reader)
 			if bool(launch["ok"]):
 				_mirror_launch(launch)
-		FcEvents.Kind.HIT:
-			var hit := FcEvents.read_hit(reader)
-			if bool(hit["ok"]):
-				hit_received.emit(hit)
-		FcEvents.Kind.AWARD:
-			var award := FcEvents.read_award(reader)
-			if bool(award["ok"]):
-				award_received.emit(award)
-		FcEvents.Kind.STOMP:
-			var stomp := FcEvents.read_stomp(reader)
-			if bool(stomp["ok"]):
-				stomp_received.emit(stomp)
-		FcEvents.Kind.GRENADE_FX:
-			var burst := FcEvents.read_grenade_fx(reader)
-			if bool(burst["ok"]):
-				grenade_fx_received.emit(burst)
 		FcEvents.Kind.KILLVIEW:
 			var view := GSKillViewClip.unpack(event.body)
 			if bool(view["ok"]):
@@ -653,8 +628,7 @@ func _on_request(message: GSNetMessage) -> void:
 		return
 
 	match request.kind:
-		# READY and RESPAWN can spawn a player, and a spawn's sight test traces the map (the physics space on an imported map):
-		# answered at the top of the next server tick, never here in the idle frame.
+		# A spawn's sight test traces the physics space on the next server tick.
 		FcEvents.Ask.READY, FcEvents.Ask.RESPAWN:
 			_tick_asks.append([peer_id, request.kind])
 		FcEvents.Ask.FOV:
