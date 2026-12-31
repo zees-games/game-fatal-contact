@@ -372,6 +372,8 @@ class KillFeed extends GSSimFcFeedRow:
 ## One picture per weapon carried, with the number that selects it: a horizontal row above the ammunition counter with each
 ## weapon's rendered model (the default), or a stack of silhouettes up the right edge (`hud_slot_layout`).
 class WeaponSlots extends GSLoadoutBar:
+	var _native_icons := FcWeaponIcons
+	var _native_ink := Ink
 	const WeaponRender := preload("fc_hud_weapon_render.gd")
 	const ROW_H := 40.0
 	## The tightest pitch a row is drawn at under a ballot: a 24 px plate, which the 22 px
@@ -417,15 +419,8 @@ class WeaponSlots extends GSLoadoutBar:
 			custom_minimum_size = Vector2.ZERO
 			sync_weapon_slots()
 
-	## A rendered picture is used whole: reading its pixels back to trim it would stall the frame.
-	func _used_rect(icon: Texture2D) -> Rect2:
-		return Rect2(Vector2.ZERO, icon.get_size()) if icon is ViewportTexture else super._used_rect(icon)
-
 	var _slot_icons: Dictionary = {}
 	var _slot_models: Dictionary = {}
-
-	func _load_slot_icon(id: StringName) -> Texture2D:
-		return Ink.weapon_icon(id)
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_RESIZED:
