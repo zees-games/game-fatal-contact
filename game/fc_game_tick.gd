@@ -80,6 +80,10 @@ func _apply_loadout_deferred(id: int) -> void:
 
 	apply_loadout(id, true)
 
+func _spawn_position(key: String) -> Vector3:
+	var player := player_for(int(key))
+	return player.controller.state.position if player != null else Vector3.ZERO
+
 func _on_respawn_due(key: String, spawn: GSSpawnPoint, tick: int) -> void:
 	var id := int(key)
 	var player := player_for(id)
@@ -231,9 +235,7 @@ func _build_match() -> GSResult:
 	# Where everyone is, so the spawn selector can put a player away from the fight.
 	# Without this it falls back to cooldowns alone and will happily spawn someone in
 	# front of the player who just killed them.
-	match_node.position_fn = func(key: String) -> Vector3:
-		var player := player_for(int(key))
-		return player.controller.state.position if player != null else Vector3.ZERO
+	match_node.position_fn = _spawn_position
 
 	match_node.respawn_due.connect(_on_respawn_due)
 	match_node.state_changed.connect(_on_match_state_changed)
