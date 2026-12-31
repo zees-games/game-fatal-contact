@@ -51,17 +51,9 @@ func _apply_more_event(reader: GSNetReader) -> void:
 		FcKnifeEvents.More.MAP_PROPS:
 			if net != null and not net.is_server and game != null:
 				_props_net.apply(reader)
-		FcKnifeEvents.More.WEATHER:
-			if net != null and not net.is_server and game != null:
-				air_net().apply_weather(reader)
-		FcKnifeEvents.More.DISASTER:
-			if net != null and not net.is_server and game != null:
-				air_net().apply_disaster(reader)
 		FcKnifeEvents.More.HOMING, FcKnifeEvents.More.MINE_BLOWN, FcKnifeEvents.More.FLARE:
 			if game != null and game.projectiles != null:
 				game.projectiles.gadgets.receive(more, reader, game.projectiles)
-		FcKnifeEvents.More.HOST:
-			_apply_host_reply(reader)
 		FcKnifeEvents.More.RESPAWN_WAIT:
 			var wait := FcRespawnWire.read_wait(reader)
 			if bool(wait["ok"]) and game != null:

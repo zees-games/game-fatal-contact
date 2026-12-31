@@ -1,4 +1,4 @@
-extends Node
+extends GSSimFcWeatherNode
 ## The match's weather and wind, one node on each end, made by [method FcGame.make_air].
 ##
 ## The server rolls a seed for each round (`sv_weather`, `sv_wind_*`) and [signal changed] tells the wire; every end
@@ -287,44 +287,6 @@ func snow_depth() -> float:
 ## What the snow cover's rate should be.
 func snow_rate() -> float:
 	return _rate
-
-
-# --- The wire ----------------------------------------------------------------
-
-
-## The roll, its age and the snow on the ground, for a client. Read by [method adopt].
-func write(w: GSNetWriter) -> void:
-	w.write_uint(int(_told[0]), 32)
-	w.write_string(String(_told[1]))
-	for i in range(2, 6):
-		w.write_float32(float(_told[i]))
-	w.write_float32(age())
-	w.write_float32(snow_depth())
-	w.write_float32(hour_now())
-	w.write_float32(time_cycle_sec)
-	w.write_float32(light_level)
-
-
-## Takes the server's weather. Client side.
-func adopt(reader: GSNetReader) -> void:
-	var next_seed := reader.read_uint(32)
-	var rolled := StringName(reader.read_string(32))
-	var told := PackedFloat32Array()
-	for i in 6:
-		told.append(reader.read_float32())
-	var hour := reader.read_float32()
-	var cycle := reader.read_float32()
-	var level := reader.read_float32()
-	if not reader.ok() or clock == null:
-		return
-	_hour = hour
-	_hour_at = Time.get_ticks_msec()
-	time_cycle_sec = cycle
-	light_level = level
-	# The depth told is now's: taken back to the roll, so snow_depth() reads the same here.
-	_take(next_seed, rolled, told[0], told[1], told[2], told[3], told[4])
-	clock.depth_at_start = told[5] - _rate * told[4] / SNOW_FILL_SEC
-	changed.emit()
 
 
 # --- Disasters -----------------------------------------------------------------
