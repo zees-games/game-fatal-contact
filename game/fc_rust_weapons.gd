@@ -127,19 +127,6 @@ func _new_guns() -> void:
 	_strike = -1
 
 
-func _bind(state: Object) -> bool:
-	_new_guns()
-	if not _broken.is_empty():
-		return false
-	if not _world.call(&"bind_players", state):  # perf-lint: allow dynamic_call when the roster changed; gs-sim is reached by name
-		_say_once("GSSimWorld refused the player state: weapon turns stay in script")
-		return false
-	_state = state
-	_ads = null
-	shots.bind(_guns)
-	return true
-
-
 func _seat(id: int, p: FcPlayerBody) -> void:
 	var rig := p.weapons
 	if rig == null or not p.arsenal._ready_for_use:

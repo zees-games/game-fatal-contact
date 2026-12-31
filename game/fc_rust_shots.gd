@@ -68,58 +68,11 @@ func open(world: Object) -> void:
 
 ## A new weapon exporter, or the world was bound to another player table: everything goes over again.
 func bind(guns: RefCounted) -> void:
-	if native == null:
-		return
-	native.reset()
-	native.exporter = guns
-	native.defs = guns.get(&"defs")  # perf-lint: allow dynamic_call when the roster changed; the exporter is loaded by path
-	guns.set(&"seated", native.owe)
+	GSSimFcShots.bind_exporter(self, guns)
 
 
 func _say_kept(why: String) -> void:
 	GSLog.info(CHANNEL, "sv_rust_tick: shots stay in script: %s" % why)
-
-
-## Follows the effects and the spawn guard this game has now; gs-sim calls it when one of them is another. Rows are kept only for the stock classes, which say when one moved.
-func hear_standings() -> void:
-	var effects: GSEffectManager = _game.effects.manager if _game.effects != null else null
-	var spawns: GSSpawnDirector = _game.player_stack.spawns if _game.player_stack != null else null
-	var guard: GSSpawnProtection = spawns.protection if spawns != null else null
-	var rate: int = _game.tick_rate
-	var tells := _hear_loading()
-	_rate_seen = rate
-	if effects != _effects_heard:
-		if is_instance_valid(_effects_heard) and _effects_heard.is_connected(&"scales_changed", Callable(rust, &"stand_moved")):
-			_effects_heard.disconnect(&"scales_changed", Callable(rust, &"stand_moved"))
-		_effects_heard = effects
-		if effects != null and effects.has_signal(&"scales_changed"):  # perf-lint: allow dynamic_call only when the game's effects were made anew
-			var _c := effects.connect(&"scales_changed", Callable(rust, &"stand_moved"))
-	if guard != _guard_heard:
-		if is_instance_valid(_guard_heard) and _guard_heard.is_connected(&"granted", Callable(rust, &"guard_granted")):
-			_guard_heard.disconnect(&"granted", Callable(rust, &"guard_granted"))
-		_guard_heard = guard
-		if guard != null:
-			var _c := guard.granted.connect(Callable(rust, &"guard_granted"))
-	var keeps: bool = (effects == null or (effects.get_script() == GSEffectManager and effects.has_signal(&"scales_changed"))) \
-			and (guard == null or guard.get_script() == GSSpawnProtection)
-	rust.stand_anew(keeps)
-	if &"standing_moved" in native:
-		native.standing_moved = Callable(rust, &"standings_moved") if keeps and tells else Callable()
-		native.ask_all()
-
-
-## Follows who is loading; false when the game's hook has no signal to say so. Only gs-game's roster is known to.
-func _hear_loading() -> bool:
-	var was: Object = _loading_heard.get_object()
-	if is_instance_valid(was) and was.has_signal(&"loading_changed") and was.is_connected(&"loading_changed", Callable(rust, &"loading_changed")):
-		was.disconnect(&"loading_changed", Callable(rust, &"loading_changed"))
-	_loading_heard = _game.loading_fn
-	if not _loading_heard.is_valid():
-		return true
-	var roster := _loading_heard.get_object() as GSGameRoster
-	if roster == null or roster.get_script() != GSGameRoster or _loading_heard != roster.is_loading:
-		return false
-	return roster.loading_changed.connect(Callable(rust, &"loading_changed")) == OK
 
 
 ## Where [param shooter] was last shown the others this tick, empty for a shot traced unrewound or in script.
