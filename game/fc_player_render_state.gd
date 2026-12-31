@@ -18,19 +18,14 @@ static var replay_on_screen := false
 ## Told each frame by the client. Bubbles already up are hidden here, as a thinned body may not be presented.
 static func set_replay_on_screen(on: bool, bodies: Array) -> void:  # perf-lint: allow untyped_array FcPlayer, which a base cannot name
 	if on and not replay_on_screen:
-		for body: Node3D in bodies:
-			var bubble := body.get(&"protection_bubble") as GSSpawnBubble3D  # perf-lint: allow dynamic_call once a replay
-			if bubble != null:
-				bubble.sync(false)
-	replay_on_screen = on
+	GSSimFcHeld.replay_bubbles(preload("fc_player_render_state.gd"), on, bodies)
+
 
 ## The bubble [code]GSSimFcHeld[/code] draws [member protected_view] with, made on the first frame it is wanted.
 ## Not on your own camera (inside it you would see nothing but its inner edge), and only while alive.
 # hot-script: hud cold: once per body, on the first frame its bubble is wanted; it only builds the node.
 func _new_bubble() -> void:
-	protection_bubble = GSSpawnBubble3D.new()
-	protection_bubble.name = "SpawnBubble"
-	add_child(protection_bubble)
+	GSSimFcHeld.new_bubble(self)
 
 
 ## Makes [member beacon]'s marker; [code]GSSimFcHeld[/code] draws it and says when it pings. [b]Only while alive.[/b] The flag outlives a death — gs-moderation re-applies it on the
@@ -38,14 +33,6 @@ func _new_bubble() -> void:
 ## [code]GSSimFcHeld[/code] places it at the DRAWN position, which is the render state on the local player and the interpolated one on a remote player, for the reason [GSFxBeacon] is top level.
 # hot-script: hud cold: once per marking of a body, when its beacon is first wanted; it only builds the node.
 func _new_beacon() -> void:
-	beacon_marker = GSFxBeacon.new()
-	beacon_marker.name = "Beacon"
-	# Red-orange, the colour nothing else in a dev-textured Fatal Contact is. Ping off: the game
-	# plays its own catalogue ping (BEACON_SOUND) from advance()'s return, so the node's
-	# would be heard twice.
-	beacon_marker.colour = Color(1.0, 0.28, 0.18)
-	beacon_marker.ring_radius = 0.78
-	beacon_marker.column_height = 14.0
-	beacon_marker.column_base = 2.1
-	beacon_marker.ping_enabled = false
-	add_child(beacon_marker)
+	GSSimFcHeld.new_beacon(self)
+
+
