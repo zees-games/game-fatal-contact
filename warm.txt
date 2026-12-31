@@ -339,7 +339,6 @@ addons/gs_player_char/nodes/gs_humanoid_native_clips.gd
 addons/gs_player_char/nodes/gs_humanoid_native_legs.gd
 addons/gs_player_char/nodes/gs_humanoid_own_view.gd
 addons/gs_player_char/core/gs_humanoid_pose_math.gd
-addons/gs_player_char/nodes/gs_humanoid_pose_record.gd
 addons/gs_player_char/nodes/gs_humanoid_stride.gd
 addons/gs_player_char/nodes/gs_humanoid_turn_limit.gd
 addons/gs_audio/core/gs_hurt_sound.gd
@@ -832,16 +831,13 @@ addons/fc_weapons/runtime/aw_weapon_rig_setup.gd
 addons/fc_weapons/runtime/aw_weapon_rig_state.gd
 addons/fc_weapons/view/aw_attachment_dress.gd
 addons/fc_weapons/view/aw_belt_feed.gd
-addons/fc_weapons/view/aw_carry_class.gd
 addons/fc_weapons/view/aw_charge_fx.gd
 addons/fc_weapons/view/aw_equip_cache.gd
-addons/fc_weapons/view/aw_face_extent.gd
 addons/fc_weapons/view/aw_glove_mesh.gd
 addons/fc_weapons/view/aw_hand_reach.gd
 addons/fc_weapons/view/aw_hip_hold.gd
 addons/fc_weapons/view/aw_mag_carve.gd
 addons/fc_weapons/view/aw_own_sight.gd
-addons/fc_weapons/view/aw_pose_breath.gd
 addons/fc_weapons/view/aw_reload_cues.gd
 addons/fc_weapons/view/aw_reload_parts.gd
 addons/fc_weapons/view/aw_reload_props.gd
@@ -919,7 +915,6 @@ addons/gs_player_char/nodes/gs_player_ragdoll_state.gd
 addons/gs_player_char/nodes/gs_player_view_arms_mesh.gd
 addons/gs_player_char/nodes/gs_player_view_arms_pole.gd
 addons/gs_player_char/nodes/gs_player_view_arms_state.gd
-addons/gs_player_char/nodes/gs_view_arms_smooth.gd
 addons/gs_player_controller/fp/core/gs_fps_tunables_base.gd
 addons/gs_player_controller/fp/core/gs_fps_tunables_movement.gd
 addons/gs_player_controller/fp/motion/gs_fps_motor_base.gd
@@ -956,9 +951,7 @@ addons/gs_server/server/gs_server_state.gd
 addons/gs_server/server/gs_server_teardown.gd
 addons/gs_server/server/gs_server_tick.gd
 addons/gs_server/server/gs_server_wire.gd
-addons/gs_weapon/behaviour/gs_weapon_hitscan_native_rows.gd
 addons/gs_weapon/behaviour/gs_weapon_hitscan_native_shot.gd
-addons/gs_weapon/behaviour/gs_weapon_hitscan_renew.gd
 addons/gs_weapon/drops/gs_weapon_drops_bodies.gd
 addons/gs_weapon/drops/gs_weapon_drops_push.gd
 addons/gs_weapon/gs_weapon_api.gd
