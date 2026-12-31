@@ -56,7 +56,7 @@ static func _attack_reason(player: Object, ars: GSWeaponArsenal, prev: GSWeaponC
 		why = "sprint"
 	elif int(player.get(&"_posture_tick")) < int(ars.get(&"_next_use_tick")):
 		why = "cool"
-	elif not ars.call(&"_can_pay", slot):
+	elif not GSSimArsenalTurn.can_pay(ars):
 		why = "dry"
 	return StringName("wc_t_%d_%s_%s" % [slot.fire_mode(), held, why])
 

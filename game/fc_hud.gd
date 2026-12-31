@@ -16,7 +16,6 @@ func build(p_game: FcGame) -> void:
 	_build_widgets()
 	_build_feedback()
 	_prepare_death_label()
-	_prepare_points()
 
 	# No match, nothing to score: a render tool or a suite building the HUD alone.
 	strip.visible = game != null

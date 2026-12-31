@@ -1,7 +1,10 @@
 extends RefCounted
+
 ## The firing hand closed on the handle it holds: the palm stood off by the handle's own half width and each finger bent to come round its front and
 ## lie on its far face. One pose fitted every gun before, so on a wide grip the palm and the fingertips sank into it and only pale ovals showed.
 ## Levers are static; the width is fc-weapons' own measure of the mesh (level 74), so a new gun needs no row here.
+
+const FcPaths := preload("fc_paths.gd")
 
 ## The bare kinds a handle is held in, each with its fitted twin's name.
 const FITTED: Dictionary[StringName, StringName] = {

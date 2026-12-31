@@ -71,7 +71,7 @@ func sync(map: Object) -> bool:
 	_fill.mesh = null
 	_lines.mesh = null
 	if map != null and _native != null:
-		_build(map, root as Node)
+		GSSimFcRadarNode.build_map(self, map, root)
 	return true
 
 

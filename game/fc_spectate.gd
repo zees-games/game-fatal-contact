@@ -1,6 +1,7 @@
 extends GSSpectatorHost
 
 const FcRosterReads := preload("fc_roster_reads.gd")
+const FcPlayerTunables := preload("fc_player_tunables.gd")
 
 ## Where a dead player looks.
 ##
@@ -107,7 +108,7 @@ func _adopt_tuning() -> void:
 	chase_distance = 3.5
 	chase_height = 0.9
 	history_seconds = 4.0
-	eye_height = FcPlayer.eye_height()
+	eye_height = FcPlayerTunables.eye_height_m()
 
 
 ## The camera timers are seconds turned into ticks at setup; a client whose server runs another
