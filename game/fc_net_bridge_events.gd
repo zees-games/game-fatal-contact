@@ -11,7 +11,7 @@ var _watched_projectiles: RefCounted = null
 ## One input packet of one player, and what waited to hear from that peer (GSSimFcReceive).
 static var _receive_native: Object = _make_receive_native()
 ## What goes to the clients: events, and gs-net's own packets as its [code]send_fn[/code] (GSSimFcSend).
-static var _send_native: Object = FcSideLoops.make_native(&"GSSimFcSend", &"packet")
+var _send_native := GSSimFcSend.new()
 ## The RPC surface, on both ends. Created by [method attach].
 var link: FcNetLink = null
 

@@ -28,21 +28,19 @@ var _toy_walkers: Object = GSNativeHooks.make(&"GSSimLivingPlayers", "nobody pus
 var _toy_shots: Object = GSNativeHooks.make(&"GSSimToyShots", "shots pass through loose balls")
 
 ## gs-sim's server tick; every hook and system of this game is still asked by its own name.
-var _driver: Object = GSNativeHooks.make(&"GSSimFcDriver", "the server does not tick")
+var _driver := GSSimFcDriver.new()
 
 
 ## Advances the whole game one tick in gs-sim's order: players simulate and produce shots, the shots are resolved
 ## against the world as it is after everyone has moved, and the match's clock and win check run last, so a kill scored
 ## on this tick can end the round on this tick. [param commands] is `{player id: [GSFpsCommand, GSWeaponCommand]}`; a
 ## player with no entry repeats their last command, as a dropped input packet should look.
-# native-twin: GSSimFcDriver.tick
+# native-twin: GSSimFcDriver.advance_game
 func tick(commands: Dictionary = {}) -> void:
-	var shots: Array[GSShot] = []
-	if _driver != null:
-		_driver.tick(self, commands, shots)
+	_driver.advance_game(self, commands)
 
 
-## The addon objects gs-sim's tick drives, made on its first tick.
+## The addon objects gs-sim drives, prepared before the first tick.
 func _make_batch_parts() -> void:
 	_driver.set_states(GSMatch.State.WARMUP, GSFpsState.Mode.NOCLIP)
 	_motor_batch = GSFpsMotorBatch.new()

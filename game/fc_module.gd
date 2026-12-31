@@ -125,9 +125,12 @@ func _module_load() -> GSResult:
 			+ "this module."
 		)
 
-	# This module's _physics_process is the server tick and opens the gate first: from here a
+	# The module clock opens the tick gate first: from here a
 	# respawn, restart or map change heard between ticks waits for it (gs_tick_gate.gd).
 	game.tick_gate.armed = true
+	if _clock.get_parent() == null:
+		_clock.configure(_native)
+		add_child(_clock)
 	# The scene frees the game before the server unloads modules on shutdown: let go of it then, so no per-tick path touches a freed object.
 	if not game.tree_exiting.is_connected(_on_game_freed):
 		game.tree_exiting.connect(_on_game_freed, 0)

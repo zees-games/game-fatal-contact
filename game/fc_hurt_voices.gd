@@ -1,4 +1,4 @@
-extends Node
+extends GSSimFcHurtVoicesNode
 
 ## Who grunts when hurt, in the voice of the body drawn ([FcHurtRules.voice_of], `fc_hurt_voice*`), when health falls in the
 ## snapshots, so nothing new crosses the wire. Your own is flat, others' positional; lethal damage is left to the death cry.
@@ -6,15 +6,12 @@ extends Node
 
 const FcAvatars := preload("fc_avatars.gd")
 const FcTeamBodies := preload("fc_team_bodies.gd")
-const CrowdLook := preload("fc_crowd_look.gd")
 
 const VOICES: Array[String] = ["man", "gruff", "light"]
 const IDS := {"man": &"hurt_voice_man", "gruff": &"hurt_voice_gruff", "light": &"hurt_voice_light"}
 const SELF_IDS := {"man": &"hurt_voice_man_self", "gruff": &"hurt_voice_gruff_self", "light": &"hurt_voice_light_self"}
 const TAKES := 3
 const DIR := "res://assets/audio/hurt"
-## Seconds between looks at the other players' health.
-const LOOK_SEC := 0.05
 ## Damage that sounds at full strength.
 const FULL_DAMAGE := 40.0
 
@@ -27,9 +24,8 @@ var local_fn: Callable = Callable()
 var ear_fn: Callable = Callable()
 
 var _last_msec: Dictionary = {}  # player id -> when they last grunted
-var _since := 0.0
-## gs-sim's look, holding the healths itself; null (said once): nobody is heard hurt.
-var _native: Object = CrowdLook.make()
+## gs-sim keeps the last observed health of each player.
+var _native := GSSimCrowdLook.new()
 
 
 static func sound_id(voice: String, flat: bool) -> StringName:
@@ -71,34 +67,7 @@ func body_of(player: Object) -> StringName:
 	return StringName(String(body).replace("arena_", "fc_"))
 
 
-func _process(delta: float) -> void:
-	_since += delta
-	if _since < LOOK_SEC:
-		return
-	_since = 0.0
-	look()
-
-
-## One look at everybody's health, in one gs-sim call: a drop since the last one is a grunt. Public so a suite can drive it.
-# hot-script: hud visits only the players gs-sim says lost health
-func look() -> void:
-	if game == null or _native == null:
-		return
-	var rules: Object = game.get(&"hurt_rules")
-	var people: Array = game.call(&"players")
-	var mine: Object = local_fn.call() if local_fn.is_valid() else null
-	# Everybody, whatever the voice rules say: the drop is also how a connected client's bodies flinch.
-	var drops: PackedFloat64Array = _native.call(&"drops", people, mine, true, 0.0)
-	for at in range(0, drops.size(), CrowdLook.STRIDE):
-		var player: Object = people[int(drops[at])]
-		var lethal := drops[at + 2] > 0.0
-		var own := drops[at + 3] > 0.0
-		if not lethal and player.has_method(&"flinch_seen"):  # perf-lint: allow dynamic_call only the players who lost health
-			player.call(&"flinch_seen")  # perf-lint: allow dynamic_call only the players who lost health
-		if own or rules.others:
-			_grunt(player, drops[at + 1], lethal, own)
-
-
+## The game's choice of a voice and a sound, only when this player actually lost health.
 func _grunt(player: Object, amount: float, lethal: bool, own: bool) -> void:
 	if game == null or presentation == null or player == null or lethal:
 		return

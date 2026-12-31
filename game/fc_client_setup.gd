@@ -495,7 +495,7 @@ var _roam_key := ""
 
 
 ## Whether the local player flies the spectator's camera.
-# hot-script: hook for a developer's own client; the stock client's frame and tick ask gs-sim, input events ask this
+# hot-script: hook for a developer's own client; the stock client reads this in gs-sim
 func is_roaming() -> bool:
 	if game == null or game.spectate == null or player == null:
 		return false
@@ -525,13 +525,12 @@ func mouse_drives_view() -> bool:
 const USE_LATCH_TICKS := 8
 
 ## The keys' ticks, the quick grenade's throw and Space held through a death (gs-sim).
-var _fire_keys: Object = FcSideLoops.make_native(&"GSSimFcFireKeys", &"read")
+var _fire_keys := GSSimFcFireKeys.new()
 
 ## The fire command, from the keyboard, the mouse and the touch overlay, in one native call.
 ## [param driven] is [method mouse_drives_view], read once for the whole step.
 func _read_fire(move: GSFpsCommand, driven := mouse_drives_view()) -> void:
-	if _fire_keys != null:
-		_fire_keys.read(self, move, driven, right_mouse_aims(), props_on_e(), is_roaming(), AwWeaponIds.thrown_slot())
+	_fire_keys.read(self, move, driven, right_mouse_aims(), props_on_e(), is_roaming(), AwWeaponIds.thrown_slot())
 
 const TagRules := preload("fc_name_tag_rules.gd")
 const KillPovRules := preload("fc_kill_pov.gd")

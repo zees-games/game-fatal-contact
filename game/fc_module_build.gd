@@ -494,14 +494,9 @@ func _keep_bots() -> void:
 	_last_short = kept.size() if kept.size() < wanted else -1
 
 
-## The module's tick (gs-sim). It asks [member _tick], [member slow_tick_report] and [member keep_tick_costs], and calls [method _keep_bots] once a second.
-var _native: Object = FcSideLoops.make_native(&"GSSimFcServerModule", &"tick")
-
-
-## One authoritative tick.
-# native-twin: GSSimFcServerModule.tick
-func _physics_process(delta: float) -> void:
-	_native.tick(self, delta)
+## The clock is a child because GSModule supplies the module's base class.
+var _native := GSSimFcServerModule.new()
+var _clock := GSSimFcModuleClock.new()
 
 
 ## Where a tick over [member FcFrameProbe.slow_tick_usec] is told (the sim host's dump): tick, usec, objects made.

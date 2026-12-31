@@ -1,4 +1,4 @@
-extends Node
+extends GSSimFcServerNode
 
 const FcConfig := preload("fc_config.gd")
 const FcGame := preload("fc_game.gd")
@@ -57,7 +57,7 @@ var _quiet_keep := false
 var _budget := FcTickBudget.new()
 var _retier := FcTickRetier.new()
 ## This process's frame and tick (gs-sim): the pacing, the step cap, the rate choice and the watch for a gone player.
-var _frame: Object = FcSideLoops.make_native(&"GSSimFcServerFrame", &"frame")
+var _frame := GSSimFcServerFrame.new()
 ## `--sim_grow_bots N --sim_grow_sec S`: S seconds after the server is up the bots grow to N (a bench of the live re-tier: 3 bots at boot, then 64). 0 (default) never.
 var _grow_bots := 0
 
@@ -285,11 +285,6 @@ static func _server_config(port: int, tickrate: int, data: String) -> GSServerCo
 	return config
 
 
-# native-twin: GSSimFcServerFrame.frame
-func _process(delta: float) -> void:
-	_frame.frame(self, delta)
-
-
 # hot-script: rules a slow frame with --sim_slow_tick on, a few times a window at most
 func _report_slow_frame(gap_usec: int, ticks: int) -> void:
 	print("SIM_HOST_SLOW_FRAME ", snappedf(gap_usec / 1000.0, 0.1), " ms | ticks ", ticks,  # check-logging: allow print (bench output)
@@ -306,11 +301,6 @@ func _end_bench() -> void:
 # hot-script: rules once, `--sim_grow_sec` after the server is up
 func _grow() -> void:
 	FcTickRetier.grow_bots(_module, _game, _grow_bots)
-
-
-# native-twin: GSSimFcServerFrame.tick
-func _physics_process(_delta: float) -> void:
-	_frame.tick()
 
 
 ## The slow-tick dump: the module tells each tick over `--sim_slow_tick`, and the game's events are noted on the tick they happen in.

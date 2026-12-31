@@ -1,4 +1,4 @@
-extends Node3D
+extends GSSimFcKnifeTrailNode
 ## A thrown knife's streak: a fading ribbon behind it while it flies, so a spinning knife (a Boomerang above all) reads from across the map instead of as a dark sliver. Put under the knife's model; it draws in world space, follows its parent and empties itself once the knife stops (lying or stuck). Presentation only.
 ## Three things make a flying knife readable from the overview or a third-person camera: the streak is never thinner on screen than [member min_angle] (it widens with the camera's distance), a small glint rides the knife at a fixed screen size, and the model itself is drawn [member flight_scale] times larger while it flies.
 
@@ -25,8 +25,7 @@ extends Node3D
 
 ## The streak in GameSpice Sim: it owns the points, the clock, the near fade and the ribbon, and moves the glint and the model.
 ## The look is handed over once, as the streak is built.
-const _Loops := preload("fc_side_loops.gd")
-var _native: Object = null
+var _native := GSSimKnifeTrail.new()
 var _mesh: ImmediateMesh = null
 var _drawn: MeshInstance3D = null
 var _material: StandardMaterial3D = null
@@ -58,11 +57,9 @@ func _build() -> void:
 	if glint_size > 0.0:
 		_glint = _make_glint()
 		add_child(_glint)
-	_native = _Loops.make_native(&"GSSimKnifeTrail", &"fly")
-	if _native != null:
-		_native.attach(_mesh, _material)
-		_native.set_style(life, width, min_angle, min_speed, color)
-		_native.set_near(near_hide, near_full, near_window)
+	_native.attach(_mesh, _material)
+	_native.set_style(life, width, min_angle, min_speed, color)
+	_native.set_near(near_hide, near_full, near_window)
 
 
 ## The streak's material: shared with cl_trail_share on, a new one per knife off.
@@ -146,11 +143,3 @@ func _make_glint() -> MeshInstance3D:
 	glint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glint.visible = false
 	return glint
-
-
-# native-twin: GSSimKnifeTrail.fly
-func _process(delta: float) -> void:
-	if _drawn == null:
-		_build()
-	if _native != null:
-		_native.fly(self, _glint, delta, flight_scale)

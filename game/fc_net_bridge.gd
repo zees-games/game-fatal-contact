@@ -45,7 +45,7 @@ func client_tick(tick: int, move: GSFpsCommand, fire: GSWeaponCommand) -> void:
 
 
 ## What a networked client's tick runs in; the scripts it reads are handed over once.
-static var _client_native: Object = _make_client_native()
+var _client_native: Object = _make_client_native()
 
 static func _make_client_native() -> Object:
 	var native := FcSideLoops.make_native(&"GSSimFcClientTick", &"tick")

@@ -1,4 +1,4 @@
-extends Node3D
+extends GSSimFcArmsNode
 
 ## Your own arms on gs-player-char's GSPlayerViewArms, holding the weapon where AwViewModel
 ## measured its grip. Absent below API 8: the view model draws its own hands then.
@@ -74,7 +74,7 @@ static var real_hand_setback := 0.06
 ## launcher to the chest, or a wall that pushes the gun back, slides the hand out along the gun instead of into the camera's near plane (0.05); at 0 a
 ## launcher reload's support fingers came 0.012 m from the eye. 0 is off.
 static var hand_min_depth := 0.28
-## The same down the sights ([method _process] eases to it with the aim): an aimed rifle's grip hand is nearer than the hip's floor on purpose.
+## The same down the sights (the native frame eases to it with the aim): an aimed rifle's grip hand is nearer than the hip's floor on purpose.
 static var aimed_hand_min_depth := 0.1
 ## The two-handed sidearm support hand (pistol, revolver), laid over gs-player-char's pistol support pose: the palm faces the grip from the left and
 ## a little back, so the fingers close over the front of the firing hand's and the thumb lies forward along the frame. With the palm square to
@@ -287,7 +287,7 @@ static func dress_for(rig: GSPlayerViewArms, look: GSHumanoidLook) -> void:
 	_dress_rig(rig, look.body)
 
 
-## Dresses the kill view's [param rig] for its killer's [param look] as [method _process] dresses the live view's own
+## Dresses the kill view's [param rig] for its killer's [param look] as the native frame dresses the live view's own
 ## arms: a team body ([param worn], with no server arm set on) shows only its arms and hands, anything else its whole
 ## mesh. Without it the replay drew a team killer's collar and chest rig over the gun, unlike the arms they had held.
 static func dress_killer(rig: GSPlayerViewArms, look: GSHumanoidLook, worn: bool) -> void:
@@ -505,10 +505,6 @@ static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
 
 ## Holding, follows the whole look like the drawn weapon, so pitch never takes the grip out of reach; empty-handed
 ## (a downed crawl), by yaw only. Hidden with the view model or a scope. Stops once the plain hands had to take over.
-# native-twin: GSSimFcArms.frame
-func _process(delta: float) -> void:
-	if _frame_native != null and not _frame_native.frame(self, _follow, delta):  # perf-lint: allow dynamic_call GameSpice Sim is optional, so its class is not typed
-		set_process(false)
 
 
 static var _port_arms: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
@@ -535,5 +531,3 @@ func _wear_look() -> void:
 
 func holding() -> bool:
 	return arms != null and arms.shown and _grip != null and _grip.is_valid()
-
-

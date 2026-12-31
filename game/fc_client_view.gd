@@ -555,25 +555,8 @@ func _suspend_input(blocked: bool) -> void:
 		_sampler.suspended = blocked
 
 
-## Whether the menu, its help, the console, the workbench or a ballot in pointer mode is up, in which case the mouse is a pointer.
-func _menu_open() -> bool:
-	return _workbench_open or _attach_open() or game_menu != null and game_menu.any_open() or _pointer_modal_up()
-
-
 func _attach_open() -> bool:
 	return attach_panel != null and attach_panel.is_open()
-
-
-## A `gs_pointer_modal` node (gs-ui's ballot) that has freed the mouse; a click must not recapture it.
-func _pointer_modal_up() -> bool:
-	var tree := Engine.get_main_loop() as SceneTree
-	# Asked several times a frame; with no ballot in the tree (nearly always) no group array is built.
-	if tree == null or not tree.has_group(&"gs_pointer_modal"):
-		return false
-	for node in tree.get_nodes_in_group(&"gs_pointer_modal"):
-		if node.has_method(&"is_pointer_mode") and bool(node.call(&"is_pointer_mode")):
-			return true
-	return false
 
 
 ## What a player typed, on its way to the server.

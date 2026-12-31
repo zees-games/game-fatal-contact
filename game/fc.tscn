@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://game/fc_client.gd" id="1_client"]
 
-[node name="ArenaClient" type="Node"]
+[node name="ArenaClient" type="GSSimFcClientNode"]
 script = ExtResource("1_client")

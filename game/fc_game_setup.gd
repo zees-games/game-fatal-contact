@@ -264,6 +264,8 @@ var _setup_step := 0
 
 ## The mode and the map; then [method setup_step] until [method setup_done]. Not re-entrant, like setup.
 func setup_begin(p_map: FcMap = null) -> GSResult:
+	if _motor_batch == null:
+		_make_batch_parts()
 	_setup_step = 0
 	# The mode first: the map default, the damage rules and the match rules all come
 	# out of it, so resolving it after any of them would build them from the old one.

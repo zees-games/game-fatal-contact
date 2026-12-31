@@ -24,7 +24,7 @@ signal bots_due(tick: int)
 
 static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
 ## The bridge's own tick.
-var _bridge_native: Object = GSNativeHooks.make(&"GSSimFcBridge", "the server does not tick and sends no flags, sides or scores")
+var _bridge_native := GSSimFcBridge.new()
 
 ## Tools only (tools/motion_course/driver.gd), never set by the game: no bot thinks, [signal bots_due] writes their commands.
 var bots_scripted := false

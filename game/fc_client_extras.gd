@@ -298,7 +298,7 @@ func is_talking() -> bool:
 	return _talking
 
 
-var _speaker_places: Object = ClassDB.instantiate(&"GSSimFcRows")
+var _speaker_places := GSSimFcRows.new()
 
 
 ## Pushes each speaker's position, so proximity playback puts a voice where its player

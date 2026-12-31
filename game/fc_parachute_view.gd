@@ -1,4 +1,4 @@
-extends Node3D
+extends GSSimFcParachuteNode
 ## Client only: a canopy over every player under a parachute, your own included, and what becomes of it afterwards.
 ## Who is under one is looked for ten times a second; an open canopy is carried by the engine (a [RemoteTransform3D]
 ## on the wearer's body) and everything it does is a tween, so there is no per-player script work in the frame.
@@ -54,12 +54,6 @@ func clear() -> void:
 
 
 # native-twin: GSSimParachute.place
-func _process(_delta: float) -> void:
-	var lib := FcParachuteMode.native()
-	if lib == null or _own == null or not is_instance_valid(_own_player):
-		set_process(false)
-		return
-	lib.call(&"place", _own_player, _own, _own_player.eye_height()) # perf-lint: allow dynamic_call an optional native class
 
 
 # native-twin: GSSimParachute.scan
@@ -98,7 +92,7 @@ func _deploy(p: FcPlayer, own: bool) -> void:
 		_own = canopy
 		_own_player = p
 		set_process(true)
-		_process(0.0)
+		place_canopy()
 	else:
 		carrier = _carry(p, canopy)
 	canopy.set_amount(&"inflate", 0.0)

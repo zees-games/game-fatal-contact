@@ -1,4 +1,4 @@
-extends Node
+extends GSSimFcSeatNode
 ## The drawn half of the vehicles: the seat keys, the vehicle camera (the one writer of the camera
 ## besides [code]FcPlayer.present[/code], after it), HUD, engine sound and texture tier.
 ## Made only while [code]game.vehicles[/code] exists, by [code]fc_vehicle_follow.gd[/code].
@@ -17,7 +17,7 @@ const EXPLOSION := "res://addons/gs_vehicle/runtime/gs_vehicle_explosion.gd"
 
 var client = null
 ## The seat view's frame (GSSimFcVehicleView).
-var _walk: Object = FcSideLoops.make_native(&"GSSimFcVehicleView", &"frame")
+var _walk := GSSimFcVehicleView.new()
 ## Every vehicle's audio and every rider's body, walked in gs-sim.
 var _draw: RefCounted = ClassDB.instantiate(&"GSSimFcVehicleDraw")
 var _surfaces: GDScript = null
@@ -43,6 +43,8 @@ func _ready() -> void:
 	process_priority = 100
 	_camera = load(DIR + "gs_vehicle_camera.gd").new()
 	_camera.obstruction = _walk.blocked.bind(client)
+	configure_seat(Follow, Readout, Input_, _camera.THIRD, _camera.FIRST,
+		GSWeaponCommand.BUTTON_ALT | FcPlayer.BUTTON_AIM)
 	_kicks = _camera.has_method(&"kick")
 	_textures = load(DIR + "gs_vehicle_textures.gd")
 	_audio_script = load(DIR + "gs_vehicle_audio.gd")
@@ -89,10 +91,6 @@ func _ask(action: int) -> void:
 		client.bridge.send_request(FcEvents.Ask.VEHICLE, PackedByteArray([action]))
 
 
-# native-twin: GSSimFcVehicleView.frame
-func _process(delta: float) -> void:
-	_walk.frame(self, delta, Follow, Readout, Input_, _camera.THIRD, _camera.FIRST,
-		GSWeaponCommand.BUTTON_ALT | FcPlayer.BUTTON_AIM)
 
 
 ## Back on foot: the camera's field of view, the hands and the overlay as they were.

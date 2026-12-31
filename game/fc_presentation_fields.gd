@@ -1,4 +1,4 @@
-extends Node
+extends GSSimFcPresentationNode
 
 const FcParachuteView := preload("fc_parachute_view.gd")
 const FcRecoilView := preload("fc_recoil_view.gd")
@@ -69,6 +69,9 @@ var settings: GSSettingsManager = null
 var audio: GSAudioManager = null
 ## Which announcer line an event earns and when it may play (read from the announce_* settings).
 var announcer := FcAnnouncer.new()
+
+func _init() -> void:
+	configure_announcer(FcAnnouncer)
 
 
 ## Everybody's footsteps by surface, their gear, and a bed per map: gs-audio's stock (recorded footsteps
@@ -319,14 +322,6 @@ func on_match_phase(live: bool, match_end: bool, ended := false, result := 0) ->
 		if parachutes != null:
 			parachutes.clear()
 	_phase_live = live
-
-
-static var _idle_native: Object = ClassDB.instantiate(&"GSSimFcClientLoop") if ClassDB.class_exists(&"GSSimFcClientLoop") else null
-
-## The announcer's next line, a slice of a queued shot or bake, and the chat box fitted to a resized window.
-# native-twin: GSSimFcClientLoop.idle
-func _process(_delta: float) -> void:
-	_idle_native.idle(self, FcAnnouncer)
 
 
 ## Puts one binding from the settings document onto its action. Empty is left alone rather than

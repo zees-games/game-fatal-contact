@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://game/fc_sim_server.gd" id="1_sim"]
 
-[node name="ArenaSimServer" type="Node"]
+[node name="ArenaSimServer" type="GSSimFcServerNode"]
 script = ExtResource("1_sim")

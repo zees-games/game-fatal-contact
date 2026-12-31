@@ -1,4 +1,4 @@
-extends Node3D
+extends GSSimFcProjectileNode
 
 const FcProjectiles := preload("fc_projectiles.gd")
 
@@ -53,7 +53,7 @@ signal launched(at: Vector3, direction: Vector3, weapon_id: StringName)
 signal knocked(at: Vector3, heard: float, away: Vector3)
 ## The drawn rounds (gs-sim's GSSimRounds): it places each one's node every frame, eases it off the muzzle and keeps a
 ## landed rocket's smoke.
-var _rounds: Object = ClassDB.instantiate(&"GSSimRounds")
+var _rounds := GSSimRounds.new()
 ## The frame being drawn, in seconds: a new round is moved by it at once.
 var _delta := 0.0
 
@@ -101,18 +101,6 @@ func _ready() -> void:
 	top_level = true
 	if GSAddonApi.build_level("fc_weapons") >= MISSILE_LEVEL:
 		_missile_art = load(MISSILE_ART) as Script
-
-
-func _process(delta: float) -> void:
-	present(delta)
-
-
-## Moves every drawn node to where its round is, adding and taking back as they come and go.
-## Public so a suite can step it with no frame.
-# native-twin: GSSimRounds.step
-func present(delta: float = 0.0) -> void:
-	_delta = delta
-	_rounds.call(&"step", projectiles.flights if projectiles != null else null, delta)  # perf-lint: allow dynamic_call the one native call a frame
 
 
 ## Gives the round [param id] its node. It starts at the shooter's muzzle (a thrown grenade, at the hand), not the eye the

@@ -1,4 +1,4 @@
-extends Node3D
+extends GSSimFcJailNode
 
 ## The jail's gate and button, drawn. Presentation only: the gate is a volume that puts a player
 ## back (`maps/fc_jail.gd`), and nothing here is solid, so a client that drew it wrong would
@@ -24,7 +24,7 @@ var _slab_materials: Array[StandardMaterial3D] = []
 var _disc: MeshInstance3D = null
 var _disc_material: StandardMaterial3D = null
 ## Paints both, every frame (gs-sim): shut, open and fading, cooling down.
-var _native: Object = FcSideLoops.make_native(&"GSSimFcJailView", &"draw")
+var _native := GSSimFcJailView.new()
 
 
 func build(p_jail: RefCounted, p_tick_fn: Callable) -> void:
@@ -55,8 +55,7 @@ func build(p_jail: RefCounted, p_tick_fn: Callable) -> void:
 	_disc.material_override = _disc_material
 	add_child(_disc)
 	_disc.global_position = Vector3(button.get_center().x, button.position.y + 0.08, button.get_center().z)
-	if _native != null:
-		_native.setup(jail, tick_fn, _slab_materials, _disc_material)
+	_native.setup(jail, tick_fn, _slab_materials, _disc_material)
 
 
 func _material(color: Color) -> StandardMaterial3D:
@@ -66,8 +65,3 @@ func _material(color: Color) -> StandardMaterial3D:
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	material.albedo_color = color
 	return material
-
-
-func _process(_delta: float) -> void:
-	if _native != null and jail != null:
-		_native.draw(self)

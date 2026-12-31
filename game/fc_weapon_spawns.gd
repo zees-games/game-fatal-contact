@@ -1,9 +1,8 @@
-extends Node
+extends GSSimFcWeaponSpawnNode
 ## The map's authored weapons (the `weapon_spawn` profile): each lies on its point until someone takes it, then comes back after its respawn time. Server only.
 
 const FcContent := preload("fc_content.gd")
 const FcMapLayer := preload("fc_map_layer.gd")
-const FcNativePhases := preload("fc_native_phases.gd")
 const CHANNEL := &"fc.weapon_spawns"
 
 var game: Object = null
@@ -11,8 +10,7 @@ var game: Object = null
 var _on_point: Dictionary = {}
 var _drop_point: Dictionary = {}
 ## The waits of the points whose weapon was taken (gs-sim's deadlines), by a key per point.
-## Null when gs-sim is missing or older than `tell`: weapons are laid out but a taken one does not come back.
-var _due: Object = null
+var _due := GSSimDeadlines.new()
 ## Its key -> point id, and back.
 var _due_ids: Array[String] = []
 var _due_keys: Dictionary[String, int] = {}
@@ -22,11 +20,7 @@ var _wired: GSWeaponDrops = null
 
 
 func _ready() -> void:
-	if ClassDB.class_has_method(&"GSSimDeadlines", &"tell"):
-		_due = ClassDB.instantiate(&"GSSimDeadlines")
-	else:
-		FcNativePhases.warn_off("map weapon respawns", "GSSimDeadlines.tell")
-	set_physics_process(_due != null and not _points.is_empty())
+	set_physics_process(not _points.is_empty())
 
 
 ## Reads the shown map's points and lays out every weapon; call after a map change or a live edit.
@@ -42,8 +36,7 @@ func refresh() -> void:
 		drops.remove(id)
 	_on_point.clear()
 	_drop_point.clear()
-	if _due != null:
-		_due.reset()
+	_due.reset()
 	_due_ids.clear()
 	_due_keys.clear()
 	_points.clear()
@@ -54,7 +47,7 @@ func refresh() -> void:
 	for p: Dictionary in FcMapLayer.weapon_points(stack.get("weapon_spawn_overrides"), String(map.get("id"))):
 		_points[p["id"]] = p
 		_fill(str(p["id"]))
-	set_physics_process(_due != null and not _points.is_empty())
+	set_physics_process(not _points.is_empty())
 
 
 func _fill(point_id: String) -> void:
@@ -92,15 +85,9 @@ func _on_removed(drop_id: int, _taker: int) -> void:
 	_drop_point.erase(drop_id)
 	_on_point.erase(point_id)
 	var wait := float(_points.get(point_id, {}).get("respawn_sec", 0.0))
-	if wait <= 0.0 or _due == null:
+	if wait <= 0.0:
 		return
 	if not _due_keys.has(point_id):
 		_due_keys[point_id] = _due_ids.size()
 		_due_ids.append(point_id)
 	_due.wait(_due_keys[point_id], wait)
-
-
-## The points due this tick come back, in the order they emptied.
-# native-twin: GSSimDeadlines.tell
-func _physics_process(delta: float) -> void:
-	_due.tell(delta, _fill, _due_ids)

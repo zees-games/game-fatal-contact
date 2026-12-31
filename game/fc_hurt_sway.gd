@@ -1,11 +1,10 @@
-extends Node
+extends GSSimFcHurtSwayNode
 
 ## A hit knocks the gun in your hands: it jolts away from the shot and sways back to rest, by the server's `fc_hurt_sway*`
 ## cvars ([FcHurtRules]). Only the view model turns, so aim and bullets are untouched. Runs only while the gun is moving.
 
 const FcPlayer := preload("fc_player.gd")
 const FcConcussion := preload("fc_concussion.gd")
-const _Loops := preload("fc_side_loops.gd")
 
 var rules: RefCounted = null
 ## `() -> FcPlayer`: the local player.
@@ -16,7 +15,7 @@ var model_fn: Callable = Callable()
 ## A close grenade's stun, which also swims the gun.
 var stun := FcConcussion.new()
 ## The gun's spring in GameSpice Sim.
-var _spring: Object = _Loops.make_native(&"GSSimHurtSway", &"frame")
+var _spring := GSSimHurtSway.new()
 var _side := 1.0
 
 
@@ -43,7 +42,7 @@ func _ready() -> void:
 
 ## Knocks the gun for [param amount] of damage. [param side] is 1 for a shove to the right, -1 to the left.
 func push(amount: float, side: float) -> void:
-	if rules != null and _spring != null \
+	if rules != null \
 			and _spring.push(amount, side, rules.sway, rules.sway_degrees, rules.sway_sec, rules.sway_aimed):
 		set_process(true)
 
@@ -56,10 +55,3 @@ func _on_damaged(damage: GSDamage) -> void:
 	# A hit with no direction of its own (a fall) shoves to alternate sides.
 	_side = signf(across) if absf(across) > 0.1 else -_side
 	push(damage.amount, _side)
-
-
-## Runs while the gun moves or a stun lasts.
-# native-twin: GSSimHurtSway.frame
-func _process(delta: float) -> void:
-	if _spring != null:
-		_spring.frame(self, delta)
