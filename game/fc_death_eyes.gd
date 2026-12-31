@@ -51,110 +51,26 @@ var _seen_dead := false
 
 ## Where the head of the body drawn by [param body] is, or `Vector3.INF`. Read before the death breaks or drops it.
 static func head_at(body: Node3D) -> Vector3:
-	if body == null:
-		return Vector3.INF
-	var skeletons := body.find_children("*", "Skeleton3D", true, false)
-	for node in skeletons:
-		var skeleton := node as Skeleton3D
-		var bone := skeleton.find_bone("Head")
-		if bone >= 0:
-			return skeleton.global_transform * skeleton.get_bone_global_pose(bone).origin
-	var part := body.find_child("head*", true, false) as Node3D
-	return part.global_position if part != null else Vector3.INF
+	return GSSimDeathEyes.head_at(body)
 
 
 ## Before [param victim]'s body breaks or falls: reads where its head is, and which meshes are its crest (a mesh of its
 ## own, which the falling copy wears in front of the eye until [method start] hides it there).
 # hot-script: once a death.
 func ready_body(victim: Node) -> void:
-	# Its own view shrinks bones out of sight: read the head from the whole body.
-	victim.call(&"_show_whole_body")  # perf-lint: allow dynamic_call once a death
-	var crest: Variant = victim.get(&"_crest")  # perf-lint: allow dynamic_call once a death
-	_crest.clear()
-	if is_instance_valid(crest):
-		var found := (crest as Node).find_children("*", "MeshInstance3D", true, false)
-		found.append(crest)
-		for node in found:
-			if node is MeshInstance3D:
-				_crest.append((node as MeshInstance3D).mesh)
-	_head = head_at(victim.get(&"body_mesh"))  # perf-lint: allow dynamic_call once a death
+	GSSimDeathEyes.ready_body(self, victim)
 
 
 ## Starts looking through [param camera] from what is left of its player: the head piece of [param broke] if the head
 ## came off, else the head of [param ragdoll]. False when neither is there (bodies hidden) or gs-sim is not: the view stays as it was.
 # hot-script: once a death.
 func start(camera: Camera3D, broke: Node3D, ragdoll: Node3D, seconds: float, was_headshot: bool) -> bool:
-	var head := _head
-	if camera == null or head == Vector3.INF or not camera.is_inside_tree() or not ClassDB.class_exists(NATIVE_CLASS):
-		return false
-	var view := camera.global_transform.basis.orthonormalized()
-	# The offset is from the heading alone: looking straight down must not put the eye in the neck.
-	var level := Vector3(view.x.x, 0.0, view.x.z).normalized()
-	var ahead := Vector3.UP.cross(level)
-	var eye := Transform3D(view, head + Vector3.UP * EYE_UP + ahead * EYE_OUT)
-	var piece := _head_piece(broke, head)
-	var anchor_at := Transform3D.IDENTITY
-	if piece != null:
-		_anchor = piece
-		_bone = -1
-		anchor_at = piece.global_transform
-		_hide_meshes(piece)
-		eye.origin = anchor_at.origin + Vector3.UP * PIECE_UP + ahead * PIECE_OUT
-	elif ragdoll != null:
-		var skeleton: Skeleton3D = ragdoll.call(&"skeleton_copy")  # perf-lint: allow dynamic_call once a death
-		var bone := skeleton.find_bone("Head") if skeleton != null else -1
-		if bone >= 0:
-			_anchor = skeleton
-			_bone = bone
-			anchor_at = skeleton.global_transform * skeleton.get_bone_global_pose(bone)
-			_hide_bone(skeleton)
-		else:
-			var part := ragdoll.get_node_or_null(^"Head") as Node3D
-			if part == null:
-				return false
-			_anchor = part
-			_bone = -1
-			anchor_at = part.global_transform
-			_hide_meshes(part)
-		# Its bones are drawn between physics steps in its own _process: before the client reads them.
-		ragdoll.process_priority = -1
-	else:
-		return false
-	_bodies = [broke, ragdoll]
-	for body: Node3D in [broke, ragdoll]:
-		if body != null and not _crest.is_empty():
-			_hide_meshes(body, _crest)
-	_offset = anchor_at.affine_inverse() * eye
-	_before = anchor_at
-	_last = anchor_at
-	_step = Engine.get_physics_frames()
-	headshot = was_headshot
-	_camera = camera
-	_near_was = camera.near
-	camera.near = NEAR
-	_space = camera.get_world_3d().direct_space_state
-	_query = PhysicsRayQueryParameters3D.new()
-	_query.collide_with_areas = false
-	_since_ms = Time.get_ticks_msec()
-	_until_ms = _since_ms + int(seconds * 1000.0)
-	_native = ClassDB.instantiate(NATIVE_CLASS)
-	# A severed head rolls against the body it came off: the library keeps its eye out of the trunk.
-	if piece != null and ragdoll != null and _native.has_method(&"keep_out"):
-		_native.call(&"keep_out", ragdoll.call(&"skeleton_copy"))  # perf-lint: allow dynamic_call once a death
-	return true
+	return GSSimDeathEyes.start_view(self, camera, broke, ragdoll, seconds, was_headshot)
 
 
 ## False once the look is over: the time is up, the body is gone or its player is back.
 func running(alive: bool) -> bool:
-	if _anchor == null or not is_instance_valid(_anchor) or not is_instance_valid(_camera):
-		return false
-	var now := Time.get_ticks_msec()
-	if now >= _until_ms:
-		return false
-	if not alive:
-		_seen_dead = true
-		return true
-	return not _seen_dead and now - _since_ms < SNAPSHOT_GRACE_MS
+	return GSSimDeathEyes.running(self, alive)
 
 
 ## This frame's eye, gs-sim's; [param mask] is what the level is made of.
@@ -165,72 +81,9 @@ func pose(mask: int) -> Transform3D:
 
 ## Gives the lens back, and the body its head.
 func stop() -> void:
-	if is_instance_valid(_camera):
-		_camera.near = _near_was
-	_anchor = null
-	if is_instance_valid(_hider):
-		var skeleton := _hider.get_parent() as Skeleton3D
-		skeleton.remove_child(_hider)
-		# A body at rest writes no pose: without one the skin stays as it was last drawn.
-		var bone: int = _hider.get(&"bone")
-		skeleton.set_bone_pose_scale(bone, skeleton.get_bone_pose_scale(bone))
-		_hider.queue_free()
-	_hider = null
-	for key: Variant in _hidden:
-		if is_instance_valid(key):
-			var mesh := key as MeshInstance3D
-			mesh.visible = _hidden[key][0]
-			mesh.cast_shadow = _hidden[key][1]
-	# A body that fell on its face was jointed after the look began, with new copies of its crest
-	# that carried the shadow-only setting over.
-	for body: Variant in _bodies:
-		if not is_instance_valid(body) or _crest.is_empty():
-			continue
-		for node: Node in (body as Node).find_children("*", "MeshInstance3D", true, false):
-			var mesh := node as MeshInstance3D
-			if _crest.has(mesh.mesh) and mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY:
-				mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	_bodies.clear()
-	_hidden.clear()
+	GSSimDeathEyes.stop(self)
 
 
 # hot-script: once a death.
-func _hide_bone(skeleton: Skeleton3D) -> void:
-	for bone_name in HIDDEN_BONES:
-		var bone := skeleton.find_bone(bone_name)
-		if bone >= 0:
-			_hider = ClassDB.instantiate(&"GSSimHideHead")
-			_hider.name = "HideHead"
-			_hider.set(&"bone", bone)
-			skeleton.add_child(_hider)
-			return
-
-
 ## Takes the meshes under [param head] (only those drawing one of [param which], when given) off the screen; their shadow stays.
 # hot-script: once a death, a head of its own has a mesh or two.
-func _hide_meshes(head: Node, which: Array[Mesh] = []) -> void:
-	for node in head.find_children("*", "MeshInstance3D", true, false):
-		var mesh := node as MeshInstance3D
-		if _hidden.has(mesh) or not mesh.visible or (not which.is_empty() and not which.has(mesh.mesh)):
-			continue
-		_hidden[mesh] = [mesh.visible, mesh.cast_shadow]
-		if mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
-			mesh.visible = false
-		else:
-			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-
-
-static func _head_piece(broke: Node3D, head: Vector3) -> Node3D:
-	if broke == null:
-		return null
-	var best: Node3D = null
-	var near := HEAD_PIECE_WITHIN * HEAD_PIECE_WITHIN
-	for child in broke.get_children():
-		var piece := child as RigidBody3D
-		if piece == null:
-			continue
-		var d := piece.global_position.distance_squared_to(head)
-		if d < near:
-			near = d
-			best = piece
-	return best
