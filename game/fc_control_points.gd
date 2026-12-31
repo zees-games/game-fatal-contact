@@ -160,16 +160,3 @@ static func rows_of(objectives: Variant) -> Array[Dictionary]:
 			"locked": not open_to(manager, obj, RED) and not open_to(manager, obj, BLUE),
 		})
 	return out
-
-
-## Sends a bot's [param objective] to [param point]: beside the bomb target that wins it on a Day of Defeat map, else to its own area.
-# hot-script: rules once per objective refresh
-static func aim(objective: GSBotObjective, game, point: GSObjective) -> void:
-	var area := point.def.area
-	if game.map_io != null:
-		var rounds = game.map_io.rounds
-		var bomb: Variant = rounds.bombs.goal(rounds.entity_of(point.def.id))
-		if bomb != null:
-			objective.set_point(bomb, rounds.bombs.STAND, point.owner_team)
-			return
-	objective.set_point(area.centre, area.radius, point.owner_team)

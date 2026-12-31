@@ -11,4 +11,4 @@ const STRIDE := 4
 
 ## A new watch, or null (said once) without the library.
 static func make() -> Object:
-	return FcSideLoops.make_native(CLASS, &"figures")
+	return FcSideLoops.make_native(CLASS, &"others")
