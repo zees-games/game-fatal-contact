@@ -59,18 +59,19 @@ func _run() -> void:
 	FcPlayer._set_rule(short, "wall_run_min_length", 500.0)
 	_check(not _runs_beside(short, 4.0), "a minimum length longer than the wall refuses the run")
 
+	var who := GSSimFcWho.new()
 	var def := GSPlayerClassDef.new()
 	def.attributes = {"wall_run_min_height": 0.0}
 	var classed := FcPlayer.fc_tunables()
-	_check(FcPlayerTunables.apply_class_attributes(def, classed) == 1 and _runs_beside(classed, 1.0),
+	_check(who.class_attributes(def, classed) == 1 and _runs_beside(classed, 1.0),
 		"a class attribute overrides the height for its players")
 	var plain := FcPlayer.fc_tunables()
-	FcPlayerTunables.apply_class_attributes(GSPlayerClassDef.new(), plain)
+	who.class_attributes(GSPlayerClassDef.new(), plain)
 	_check(plain.wall_run_min_height == t.wall_run_min_height, "a class that sets none keeps the server's value")
 
 	var tall_def := GSPlayerClassDef.new()
 	tall_def.attributes = {"look_down_back": 0.8}
-	_check(is_equal_approx(FcPlayer.look_down_back_of(tall_def), 0.8) and is_equal_approx(FcPlayer.look_down_back_of(GSPlayerClassDef.new()), FcPlayer.LOOK_DOWN_BACK),
+	_check(is_equal_approx(who.look_down_back(tall_def, FcPlayer.LOOK_DOWN_BACK), 0.8) and is_equal_approx(who.look_down_back(GSPlayerClassDef.new(), FcPlayer.LOOK_DOWN_BACK), FcPlayer.LOOK_DOWN_BACK),
 		"a class profile sets how far the own body trails back looking down; none keeps the default")
 
 	var st := GSFpsState.new()

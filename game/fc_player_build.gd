@@ -127,9 +127,6 @@ func use_hull_world(world: Object, slot: int, native: bool) -> bool:
 		_hull_body_ok = body != null and body.set_hull_world(world, slot)
 	return _hull_body_ok
 
-func _on_alive_changed(_alive: bool) -> void:
-	flash_revision += 1
-
 func _build_health() -> void:
 	health = GSHealth.new()
 	health.name = "Health"
@@ -143,7 +140,7 @@ func _build_health() -> void:
 
 	flash_hears_lives = health.has_signal(&"alive_changed")
 	if flash_hears_lives:
-		var _heard := health.connect(&"alive_changed", _on_alive_changed)
+		var _heard := health.connect(&"alive_changed", Callable(_port_who, &"alive_changed").bind(self))
 	flash_revision += 1
 	health.died.connect(Callable(_port_who, &"died").bind(self))
 	health.damaged.connect(Callable(_port_who, &"damaged").bind(self))
@@ -363,27 +360,10 @@ func _on_side_changed() -> void:
 	if weapons != null:
 		weapons.wall_extra_mask = _walk_mask
 
-## The class profile's `look_down_back` attribute (metres your body trails back looking down), else the default.
-static func look_down_back_of(def: GSPlayerClassDef) -> float:
-	var attrs: Variant = def.get("attributes") if def != null else null
-	if attrs is Dictionary and (attrs as Dictionary).has("look_down_back"):
-		return clampf(float((attrs as Dictionary)["look_down_back"]), 0.0, 2.0)
-	return LOOK_DOWN_BACK
-
 ## Scales this player's movement by their class.
 func apply_class_movement(def: GSPlayerClassDef) -> void:
-	if controller == null or controller.tunables == null or def == null:
-		return
-
-	if _class_base == null:
-		_class_base = ClassBase.new()
-		_class_base.max_speed = controller.tunables.max_speed
-		_class_base.jump_height = controller.tunables.jump_height
-
-	var _n := GSPlayerClassApply.to_movement(def, controller.tunables, _class_base)
-	FcPlayerTunables.apply_class_attributes(def, controller.tunables)
-	FcSideLoops.speed_writes += 1
-	first_person_look_down_back = look_down_back_of(def)
+	if def != null:
+		_port_who.apply_class_movement(self, def)
 
 ## Puts this player's movement on what the map asks for: [param overrides] (keys from [constant
 ## SURF_TUNABLES]) on top of [method fc_tunables], and every key it does not name back to the
@@ -455,41 +435,14 @@ func _volumes_skip(tick: int, start: Vector3) -> bool:
 	return FcOwnTick.native.volumes_skip(self, tick, start)
 
 
-func _apply_body_rules() -> void:
-	if body_motion == null:
-		return
-	if _row_armed:
-		_row_drop()
-	for key in _body_rules:
-		body_motion.set(key, _body_rules[key])
-
 static func _set_rule(tunables: Object, key: String, value: Variant) -> void:
-	if key.ends_with("_enabled") or typeof(tunables.get(key)) == TYPE_BOOL:
-		tunables.set(key, float(value) != 0.0)
-	elif typeof(tunables.get(key)) == TYPE_INT:
-		# RULES carries every value as a float32; a count (wall_jump_max_per_air) is an int.
-		tunables.set(key, roundi(float(value)))
-	else:
-		tunables.set(key, float(value))
+	_port_who.set_rule(tunables, key, value)
 
 ## Writes [param rules] (key -> number, from [constant MOVEMENT_RULES]) into this player's
 ## movement, and into the class base it is re-derived from, or the next class change would
 ## put the old value back. A key not in the list is ignored: RULES came over the wire.
 func apply_movement_rules(rules: Dictionary) -> void:
-	if controller == null or controller.tunables == null:
-		return
-
-	FcSideLoops.speed_writes += 1
-	for key in rules:
-		if not MOVEMENT_RULES.has(String(key)):
-			continue
-		if BODY_RULES.has(String(key)):
-			_body_rules[String(key)] = float(rules[key])
-			_apply_body_rules()
-			continue
-		_set_rule(controller.tunables, String(key), rules[key])
-		if _class_base != null:
-			_set_rule(_class_base, String(key), rules[key])
+	_port_who.apply_movement_rules(self, rules)
 
 ## The wall run's lean and turn of the drawn body, made once by the first turn (`GSSimFcOwnView`).
 func _make_body_motion() -> GSFpsViewMotion:
@@ -559,14 +512,6 @@ func leave_combat() -> void:
 	if _combat != null and is_instance_valid(_combat):
 		_combat.forget(player_id)
 	_combat = null
-
-## Which of two slots to spawn holding: the heaviest GUN, never the grenade.
-static func _better_hand(have: int, slot: int) -> int:
-	if FcContent.is_grenade_slot(slot):
-		return have if have > 0 else slot
-	if have == 0 or FcContent.is_grenade_slot(have) or slot > have:
-		return slot
-	return have
 
 ## Holds [param slot] at once. A spawn into a round's freeze has the arsenal disabled, where `select`
 ## refuses and a bot (which presses no slot key) would stay on the knife it was given first.

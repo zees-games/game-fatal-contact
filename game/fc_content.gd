@@ -397,16 +397,6 @@ static func give_rank(slot: int) -> int:
 	return 3 if is_grenade_slot(slot) else 4
 
 
-## [param entries] (`GSLoadoutManager.resolve`'s) in [method give_rank] order, stably.
-static func in_give_order(entries: Array[Dictionary]) -> Array[Dictionary]:
-	var ranked: Array[Dictionary] = []
-	for rank in range(5):
-		for e in entries:
-			if give_rank(int(e.get("arsenal_slot", 0))) == rank:
-				ranked.append(e)
-	return ranked
-
-
 ## The items a loadout can name. One per weapon, plus armour.
 ##
 ## Note that the item ids match the weapon ids. That is a convention this game chose,
@@ -472,7 +462,7 @@ static func loadout_schema() -> GSLoadoutSchema:
 	melee.arsenal_slot = AwWeaponIds.SLOT_MELEE
 	# After the guns: the order is the B menu's, where a player looks for the primary first.
 	# Nothing stored depends on it (a loadout is keyed by slot id), and the hand a spawn
-	# holds is FcPlayer._better_hand's, not the first slot given.
+	# holds is gs-sim's pick (GSSimFcTickGame.give_loadout), not the first slot given.
 	melee.order = 22
 
 	var primary := GSLoadoutSlot.make(&"primary", true, Roles.resolve(&"primary"))

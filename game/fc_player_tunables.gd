@@ -198,23 +198,6 @@ const MOVEMENT_RULES: PackedStringArray = [
 const BODY_RULES := {"wall_run_body_roll": 25.0, "wall_run_body_yaw": 12.0}
 
 
-## Tunables a class (or a per-server profile entry) may override through its `attributes`
-## dictionary, keyed by the tunable's own name; the typed class fields live in gs-player-class.
-const CLASS_ATTRIBUTES: PackedStringArray = ["wall_run_min_height", "wall_run_min_length"]
-
-
-## Writes the [constant CLASS_ATTRIBUTES] a class sets onto [param tunables]; one it leaves out
-## keeps the server's value, so a cvar is never undone by a respawn.
-static func apply_class_attributes(def: Object, tunables: Object) -> int:
-	var attrs: Variant = def.get("attributes") if def != null else null
-	var written := 0
-	for key: String in CLASS_ATTRIBUTES:
-		if attrs is Dictionary and (attrs as Dictionary).has(key):
-			tunables.set(key, float((attrs as Dictionary)[key]))
-			written += 1
-	return written
-
-
 ## What a combat surf map plays with, as overrides on [method fc_tunables].
 ##
 ## [b]The genre's air control, because the map was built for it.[/b] A surf ramp is ridden

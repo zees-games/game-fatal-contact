@@ -83,7 +83,7 @@ func _check_built_memo(game: FcGame, pool: FcBotLoadouts) -> void:
 	for kit in pool.kits:
 		var built := pool.built_for(kit, game.loadouts, key)
 		shared = shared and pool.built_for(kit, game.loadouts, key)[1] == built[1] and is_same(pool.built_for(kit, game.loadouts, key)[0], built[0])
-		var fresh := FcContent.in_give_order(game.loadouts.resolve(FcBotLoadouts.build(kit, game.loadouts, key)))
+		var fresh := GSSimFcTickGame.in_give_order(game.loadouts.resolve(FcBotLoadouts.build(kit, game.loadouts, key)))
 		if _entries_text(built[1]) != _entries_text(fresh):
 			differ.append("%s: %s vs %s" % [kit.id, _entries_text(built[1]), _entries_text(fresh)])
 	_check(shared and pool.built_count() == pool.kits.size(), "a kit is built once and shared", "%d for %d kits" % [pool.built_count(), pool.kits.size()])

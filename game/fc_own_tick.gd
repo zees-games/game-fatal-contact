@@ -26,7 +26,7 @@ static func setup() -> Object:
 	# Loaded when first asked, not preloaded: the player's script reaches this one.
 	out.setup(func(player: Object) -> bool: return not GSNativeHooks.overridden(player, load(here.path_join("fc_player_sim.gd")), HOOKS, "own tick"),
 		func() -> GSWeaponOutcome: return GSWeaponOutcome.nothing("Dead."),
-		FcContent.weapon_at,
+		FcContent.Roles,
 		FcFrameProbe, FcNativeVitals, AwWeaponIds, Vector2i(AwWeaponIds.SLOT_SIDEARM, AwWeaponIds.SLOT_MELEE))
 	out.set_scripts(FcPlayerTunables, FcWeaponCensus)
 	return out

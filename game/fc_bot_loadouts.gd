@@ -54,7 +54,7 @@ class Kit extends RefCounted:
 class Draw extends RefCounted:
 	var kit: Kit = null
 	var loadout: GSLoadout = null
-	## [member loadout] resolved by the manager, in [method FcContent.in_give_order]; read-only.
+	## [member loadout] resolved by the manager, in give order; read-only.
 	var entries: Array[Dictionary] = []
 
 
@@ -66,8 +66,6 @@ var _lives: Dictionary = {}
 ## [kit, schema, catalogue, rules, unrestricted, entitlement ids, default ids] -> [loadout, entries],
 ## see [method built_for].
 var _built: Dictionary = {}
-## Difficulty -> [method candidates]' read-only list, until [method load_from] or [member mode] changes it.
-var _candidates: Dictionary = {}
 
 
 ## The profile schema.
@@ -93,7 +91,6 @@ func load_from(profiles: GSProfileSet = null) -> int:
 		profiles = GSProfileSet.create("", "game-fatal-contact", KIND, schema())
 	kits.clear()
 	_built.clear()
-	_candidates.clear()
 	_override_text = "\u0001"
 	var catalogue := FcContent.weapon_catalogue()
 	for id in profiles.list_ids():
@@ -175,98 +172,15 @@ static func parse_mode(text: String) -> Dictionary:
 	return out
 
 
-## The kits a bot at [param difficulty] can draw under [member mode]. A difficulty no kit
-## allows is ignored rather than leaving the bot nothing. Memoed per difficulty and read-only:
-## a respawn wave filters the kits once instead of once per bot.
-func candidates(difficulty: String = "") -> Array[Kit]:
-	_refresh_override()
-	var hit: Variant = _candidates.get(difficulty)
-	if hit != null:
-		return hit
-	var out := _filter(difficulty)
-	out.make_read_only()
-	_candidates[difficulty] = out
-	return out
-
-
-func _filter(difficulty: String) -> Array[Kit]:
-	var out: Array[Kit] = []
-	for kit in kits:
-		if weight_of(kit) <= 0.0:
-			continue
-		if difficulty != "" and not kit.difficulty.is_empty() and not kit.difficulty.has(difficulty):
-			continue
-		out.append(kit)
-	if out.is_empty() and difficulty != "":
-		return candidates("")
-	return out
-
-
-## The weight [param kit] has under [member mode].
-func weight_of(kit: Kit) -> float:
-	_refresh_override()
-	if _override.is_empty():
-		return kit.weight
-	return float(_override.get(kit.id, 0.0)) * kit.share
-
-
-## The kit [param roll] (0..1) lands on among [param from], by weight; null when none can be drawn.
-func pick(from: Array[Kit], roll: float) -> Kit:
-	var total := 0.0
-	for kit in from:
-		total += weight_of(kit)
-	if total <= 0.0:
-		return null
-	var at := clampf(roll, 0.0, 0.999999) * total
-	for kit in from:
-		at -= weight_of(kit)
-		if at < 0.0:
-			return kit
-	return from[from.size() - 1]
-
-
-## Draws the next life's kit for bot [param bot_id]; null when nothing can be drawn.
+## Draws the next life's kit for bot [param bot_id], by weight; null when nothing can be drawn.
 func draw_kit(bot_id: int, difficulty: String = "") -> Kit:
-	var life := int(_lives.get(bot_id, 0))
-	_lives[bot_id] = life + 1
-	var rng := RandomNumberGenerator.new()
-	rng.seed = (seed * 1_000_003 + bot_id * 7919 + life * 104_729) & 0x7fffffffffffffff
-	return pick(candidates(difficulty), rng.randf())
+	return GSSimFcTickGame.draw_bot_kit(self, bot_id, difficulty)
 
 
-## Draws the next kit and builds its loadout against [param manager]; null when there is none.
-func draw(manager: GSLoadoutManager, key: String, bot_id: int, difficulty: String = "") -> Draw:
-	if manager == null or manager.schema == null:
-		return null
-	var kit := draw_kit(bot_id, difficulty)
-	if kit == null:
-		return null
-	var out := Draw.new()
-	out.kit = kit
-	var built := built_for(kit, manager, key)
-	out.loadout = built[0]
-	out.entries = built[1]
-	return out
-
-
-## [method build] and the manager's resolve in give order, memoed per [param kit]: [loadout, entries], kept while the schema, catalogue,
-## rules instance, [param key]'s entitlements and default loadout are unchanged, so a round start resolves each kit once, not once per
-## bot. The entries are read-only, so an edit fails loudly instead of reaching other bots.
+## [loadout, entries] of [param kit]: [method _build] and the manager's resolve in give order, made once while the schema, catalogue,
+## rules instance, [param key]'s entitlements and default loadout are unchanged. The entries are read-only.
 func built_for(kit: Kit, manager: GSLoadoutManager, key: String) -> Array:
-	var ents := manager.entitlements_for(key)
-	var defaults := FcContent.default_loadout()
-	var memo := [kit, manager.schema, manager.schema.catalogue, manager.rules, ents.unrestricted, ents.to_list(), defaults]
-	var hit: Array = _built.get(memo, [])
-	if not hit.is_empty():
-		return hit
-	var loadout := _build(kit, manager, ents, defaults)
-	var entries := FcContent.in_give_order(manager.resolve(loadout))
-	for e in entries:
-		e.make_read_only()
-	entries.make_read_only()
-	hit = [loadout, entries]
-	_built[memo] = hit
-	return hit
+	return GSSimFcTickGame.bot_kit_built(self, kit, manager, key)
 
 
 ## How many (kit, rules, entitlements) pairs [method built_for] holds.
@@ -276,7 +190,7 @@ func built_count() -> int:
 
 ## [param kit] over the default loadout, conformed to [param manager]'s schema, the owner's rules and
 ## [param key]'s entitlements: an unknown or forbidden item falls back to its slot's default.
-## Always a new loadout; [method draw] memoes it through [method built_for].
+## Always a new loadout; [method built_for] memoes it.
 static func build(kit: Kit, manager: GSLoadoutManager, key: String) -> GSLoadout:
 	return _build(kit, manager, manager.entitlements_for(key), FcContent.default_loadout())
 
@@ -303,7 +217,6 @@ func _refresh_override() -> void:
 		return
 	_override_text = mode
 	_override = parse_mode(mode)
-	_candidates.clear()
 	for id: StringName in _override:
 		var found := false
 		for kit in kits:

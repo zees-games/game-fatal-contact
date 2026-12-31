@@ -22,7 +22,7 @@ func apply_loadout(id: int, at_spawn := false) -> void:
 		var rolled: GSLoadout = await loadout_command.roll_for_spawn(_loadout_key(id))
 		player = player_for(id)
 		if rolled != null and player != null:
-			player.give_loadout(FcContent.in_give_order(loadouts.resolve(rolled)))
+			player.give_loadout(GSSimFcTickGame.in_give_order(loadouts.resolve(rolled)))
 			arm_for_mode(player)
 			FcLoadoutGuard.ensure_armed(player)
 			if loadout_roll_text:
@@ -42,7 +42,7 @@ func apply_loadout(id: int, at_spawn := false) -> void:
 		FcLoadoutGuard.ensure_armed(player)
 		return
 
-	player.give_loadout(FcContent.in_give_order(loadouts.resolve(res.value)))
+	player.give_loadout(GSSimFcTickGame.in_give_order(loadouts.resolve(res.value)))
 	arm_for_mode(player)
 	FcLoadoutGuard.ensure_armed(player)
 

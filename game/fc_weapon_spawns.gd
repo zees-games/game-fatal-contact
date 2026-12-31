@@ -17,6 +17,9 @@ var _due_keys: Dictionary[String, int] = {}
 var _points: Dictionary = {}
 var _rules: GSWeaponDropRules = null
 var _wired: GSWeaponDrops = null
+## Weapon id -> def, built once per role table: a refill must not build the whole list again.
+var _table: Dictionary = {}
+var _table_generation := -1
 
 
 func _ready() -> void:
@@ -40,6 +43,7 @@ func refresh() -> void:
 	_due_ids.clear()
 	_due_keys.clear()
 	_points.clear()
+	_table = {}
 	var map: Object = game.get("map")
 	var stack: Object = game.get("player_stack")
 	if map == null or stack == null:
@@ -52,7 +56,10 @@ func refresh() -> void:
 
 func _fill(point_id: String) -> void:
 	var p: Dictionary = _points.get(point_id, {})
-	var def: GSWeaponDef = FcContent.weapon_table().get(FcContent.Roles.stand_in(StringName(p.get("weapon", "")))) as GSWeaponDef
+	if _table.is_empty() or _table_generation != FcContent.Roles.generation:
+		_table = FcContent.weapon_table()
+		_table_generation = FcContent.Roles.generation
+	var def: GSWeaponDef = _table.get(FcContent.Roles.stand_in(StringName(p.get("weapon", "")))) as GSWeaponDef
 	if def == null:
 		GSLog.warn(CHANNEL, "unknown weapon on a map point", {"point": point_id, "weapon": p.get("weapon", "")})
 		return
