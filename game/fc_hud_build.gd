@@ -73,34 +73,6 @@ func set_radar_settings(settings: Object) -> void:
 		arrange_around_radar()
 
 
-## Puts the radar in its corner and moves what stood there: the kill feed goes top left under a top right radar, and
-## the points and the key list step aside for a top left one.
-func arrange_around_radar() -> void:
-	if radar == null:
-		return
-	_around_radar = radar.visible
-	var frame := size.max(DESIGN_FRAME)
-	var wide := RadarRules.fitted(RadarRules.size_of(radar.shape, radar.height), frame)
-	var offset := RadarRules.held(radar.corner, wide, radar.offset, frame)
-	_anchor(radar, RadarRules.preset_of(radar.corner), RadarRules.placement(radar.corner, wide, offset))
-	radar.restyle()
-	var feed_left := radar.visible and radar.corner == &"top_right"
-	feed.align_left = feed_left
-	if feed_left:
-		_anchor(feed, Control.PRESET_TOP_LEFT, Rect2(0.0, 0.0, 460.0, 170.0))
-	else:
-		_anchor(feed, Control.PRESET_TOP_RIGHT, Rect2(-470.0, 0.0, 460.0, 170.0))
-	feed.queue_redraw()
-	# A tall bottom left radar reaches the key list as a top left one does.
-	var at_hints := radar.corner == &"top_left" or (radar.corner == &"bottom_left" \
-			and frame.y - RadarRules.VITALS_HEIGHT - RadarRules.GAP - offset.y - wide.y < frame.y * 0.5 + 26.0)
-	var beside := offset.x + wide.x + RadarRules.GAP if radar.visible and at_hints else 0.0
-	var below := feed.max_lines * (FcHudGlance.KillFeed.ROW_H + FcHudGlance.KillFeed.ROW_GAP) if feed_left else 0.0
-	_points_shift = Vector2(beside if radar.corner == &"top_left" else 0.0, below)
-	_anchor(hints, Control.PRESET_CENTER_LEFT, Rect2(maxf(62.0, beside), -170.0, 200.0, 196.0))
-	_place_points()
-
-
 func _dim_radar(cover: Rect2) -> void:
 	if radar != null:
 		radar.dim_under(cover)

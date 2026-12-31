@@ -84,35 +84,3 @@ func set_rect(rect: Rect2) -> void:
 func set_uniform(key: StringName, value: Variant) -> void:
 	(_fill.material as ShaderMaterial).set_shader_parameter(key, value)
 	(_lines.material as ShaderMaterial).set_shader_parameter(key, value)
-
-
-func _build(map: Object, root: Node) -> void:
-	# A built-in map is its boxes; an imported one is its brushes.
-	var imported: bool = map.call(&"is_imported")
-	var boxes := PackedVector3Array()
-	if not imported:
-		for box: AABB in map.get(&"boxes"):
-			boxes.push_back(box.position)
-			boxes.push_back(box.size)
-	if not imported or (root != null and not root.is_inside_tree()):
-		root = null
-	var made: Array[Variant] = _native.call(&"map_mesh", root, boxes)
-	_show(made[0], made[1], made[2], made[3])
-
-
-func _show(vertices: PackedVector2Array, heights: PackedVector2Array, fill: PackedInt32Array, lines: PackedInt32Array) -> void:
-	_fill.mesh = _surface(vertices, heights, fill, Mesh.PRIMITIVE_TRIANGLES)
-	_lines.mesh = _surface(vertices, heights, lines, Mesh.PRIMITIVE_LINES)
-
-
-static func _surface(vertices: PackedVector2Array, heights: PackedVector2Array, indices: PackedInt32Array, kind: Mesh.PrimitiveType) -> ArrayMesh:
-	if indices.is_empty():
-		return null
-	var arrays := []  # perf-lint: allow alloc once a map build
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	arrays[Mesh.ARRAY_TEX_UV] = heights
-	arrays[Mesh.ARRAY_INDEX] = indices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(kind, arrays)
-	return mesh

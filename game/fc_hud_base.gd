@@ -311,25 +311,6 @@ const POPUP_PITCH := 34.0
 ## A "+N" beside the crosshair: the genre's way of saying a kill or a pickup counted, drawn in the theme's look
 ## ([code]fc_hud_kill_tag.gd[/code]). Several stack upward rather than overwriting each other. [param tail] follows:
 ## the victim's name after a kill's points.
-func popup(text: String, tail: String = "", life: float = POPUP_SEC) -> void:
-	var row := KillTag.new()
-	row.setup(text, tail)
-	row.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	# Level with the crosshair and right of it, clear of the hit marker: the damage number
-	# of the shot that killed rises from about where the crosshair is, so a line above it
-	# was drawn over that number in the first render.
-	row.offset_left = ScopeRoom.popup_left(size, _scoped)
-	row.offset_right = row.offset_left + 464.0
-	_place_popup(row, _popups.size())
-	add_child(row)
-	_popups.append([row, 0.0, life]) # perf-lint: allow alloc once per kill
-
-
-func _place_popup(row: Control, index: int) -> void:
-	row.offset_top = -16.0 - POPUP_PITCH * float(index)
-	row.offset_bottom = row.offset_top + 32.0
-
-
 ## Whether the kill feedback and the prompt are laid out round a scope, and the frame they were laid out for.
 var _scoped := false
 var _scoped_size := Vector2.ZERO

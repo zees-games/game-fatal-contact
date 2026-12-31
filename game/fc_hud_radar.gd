@@ -1,7 +1,7 @@
 ## The radar: a plate in the HUD's colours, the map's buildings ([code]fc_hud_radar_map.gd[/code]), every dot as one
 ## MultiMesh ([code]fc_hud_radar_dots.gd[/code]) and you in the middle. Static parts redraw only when the settings or
 ## the theme change; a frame moves uniforms, two transforms and one buffer.
-extends Control
+extends GSSimFcRadarNode
 
 const Rules := preload("fc_radar_rules.gd")
 const Dots := preload("fc_hud_radar_dots.gd")
@@ -152,28 +152,6 @@ func dim_under(cover: Rect2) -> void:
 		modulate.a = opacity * (COVERED if covered else 1.0)
 
 
-## Lays the parts out for a new size, shape or theme.
-func restyle() -> void:
-	var half := size * 0.5
-	_dots_due = 0.0
-	_rings.size = size
-	_dots.position = half
-	_arrow.position = half
-	_north.position = half - Vector2(0.0, half.y - MARGIN)
-	_map.set_rect(Rect2(Vector2.ZERO, size))
-	_map.set_uniform(&"half_size", half)
-	_map.set_uniform(&"circle", shape == &"circle")
-	var text := _ink(&"text")
-	_map.set_uniform(&"wall_colour", Color(text.r, text.g, text.b, 0.34))
-	_map.set_uniform(&"floor_colour", Color(text.r, text.g, text.b, 0.08))
-	_map.set_uniform(&"line_colour", Color(text.r, text.g, text.b, 0.62))
-	(_dots.material as ShaderMaterial).set_shader_parameter(&"ink", _ink(&"ink"))
-	queue_redraw()
-	_rings.queue_redraw()
-	_north.queue_redraw()
-	_arrow.queue_redraw()
-
-
 func _notification(what: int) -> void:
 	if (what == NOTIFICATION_RESIZED or what == NOTIFICATION_THEME_CHANGED) and is_inside_tree():
 		restyle()
@@ -186,56 +164,6 @@ func _ready() -> void:
 func _ink(key: StringName) -> Color:
 	return Ink.c(self, key)
 
-
-
-## The plate, under everything.
-func _draw() -> void:
-	var half := size * 0.5
-	var plate := _ink(&"plate")
-	# Solid enough that the buildings read over a bright sky.
-	plate.a = maxf(plate.a, 0.62)
-	if shape == &"circle":
-		draw_circle(half, half.x, plate, true, -1.0, true)
-	else:
-		Ink.plate(self, Rect2(Vector2.ZERO, size), plate, CORNER, Color(0, 0, 0, 0), 0)
-
-
-## The range ring, the cross hairlines, the view's wedge and the rim.
-func _draw_rings() -> void:
-	var half := size * 0.5
-	var line := _ink(&"text")
-	var accent := _ink(&"highlight")
-	var reach := minf(half.x, half.y) - 3.0
-	var wedge := PackedVector2Array([half])  # perf-lint: allow alloc redrawn on restyle only
-	var shades := PackedColorArray([Color(accent, 0.20)])  # perf-lint: allow alloc redrawn on restyle only
-	for i in 9:
-		wedge.push_back(half + Vector2(0.0, -reach).rotated(lerpf(-0.72, 0.72, i / 8.0)))
-		shades.push_back(Color(accent, 0.0))
-	if rotate_map:
-		_rings.draw_polygon(wedge, shades)
-	_rings.draw_arc(half, reach * 0.5, 0.0, TAU, 64, Color(line, 0.10), 1.0, true)
-	_rings.draw_line(Vector2(half.x, 8.0), Vector2(half.x, size.y - 8.0), Color(line, 0.06), 1.0)
-	_rings.draw_line(Vector2(8.0, half.y), Vector2(size.x - 8.0, half.y), Color(line, 0.06), 1.0)
-	var edge := _ink(&"plate_edge")
-	if shape == &"circle":
-		_rings.draw_arc(half, half.x - 1.0, 0.0, TAU, 96, Color(edge, maxf(edge.a, 0.35)), 2.0, true)
-		# An accent arc at the top of the rim.
-		_rings.draw_arc(half, half.x - 1.0, -PI * 0.5 - 0.55, -PI * 0.5 + 0.55, 24, accent, 2.5, true)
-	else:
-		Ink.plate(_rings, Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0), CORNER, Color(edge, maxf(edge.a, 0.35)), 2)
-		_rings.draw_line(Vector2(half.x - 34.0, 1.0), Vector2(half.x + 34.0, 1.0), accent, 2.5, true)
-
-
-func _draw_north() -> void:
-	_north.draw_circle(Vector2.ZERO, 8.0, _ink(&"ink"), true, -1.0, true)
-	Ink.text(_north, Vector2(-8.0, 4.0), "N", 11, _ink(&"text"), HORIZONTAL_ALIGNMENT_CENTER, 16.0, 0)
-
-
-func _draw_arrow() -> void:
-	var points := PackedVector2Array([Vector2(0.0, -8.0), Vector2(6.0, 6.0), Vector2(0.0, 3.0), Vector2(-6.0, 6.0)])  # perf-lint: allow alloc redrawn on restyle only
-	_arrow.draw_colored_polygon(points, _ink(&"highlight"))
-	points.push_back(points[0])
-	_arrow.draw_polyline(points, _ink(&"ink"), 1.5, true)
 
 
 static func _make_quad() -> ArrayMesh:
