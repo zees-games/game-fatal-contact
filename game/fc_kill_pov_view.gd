@@ -151,14 +151,6 @@ func _exit_tree() -> void:
 	_parked_arms.clear()
 
 
-## The killer's [key, look]: their avatar's person, or a stock one when nobody is known.
-func _killer_look() -> Array:
-	var got: Variant = killer_look_fn.call() if killer_look_fn.is_valid() else null
-	if got is Array and (got as Array).size() == 2 and got[1] is GSHumanoidLook:
-		return got
-	return ["", GSHumanoidLook.stock(1)]
-
-
 ## Builds the spare view model, arms, effects, crosshair and ammo line a kill would otherwise make on its first frame.
 func prepare_spare() -> void:
 	_prepare_spare()

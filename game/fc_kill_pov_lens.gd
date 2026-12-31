@@ -30,6 +30,7 @@ func _native_screen() -> RefCounted:
 ## Returns [key, look] of the killer now playing; unset draws a stock person.
 var killer_look_fn: Callable = Callable()
 var _replay_target: Object
+var _replay_game: Object
 var _replay_killer := 0
 var _replay_attachments: Script = FcAttach
 
@@ -37,7 +38,7 @@ var _replay_attachments: Script = FcAttach
 # hot-script: hook wired once, when the kill view is mounted.
 ## The killer of [param target]'s kill: their arms' look, and their gun's fittings each time the replay shows another gun.
 func _wire_killer(game: Object, target: Object) -> void:
-	killer_look_fn = func() -> Array: return look_for(game, killer_of(target))
+	_replay_game = game
 	_replay_target = target
 	if _screen != null:
 		recoil.on_weapon = Callable(_screen, &"replay_fitting").bind(self)

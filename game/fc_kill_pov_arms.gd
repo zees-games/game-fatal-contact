@@ -65,16 +65,3 @@ static func killer_of(target: Object) -> int:
 			if data is Dictionary:
 				return int((data as Dictionary).get("killer", 0))
 	return 0
-
-
-## [key, look] for player [param id] of [param game], keyed like the live view's own arms.
-static func look_for(game: Object, id: int) -> Array:
-	var key := StringName("arena-player-%08d" % id)
-	var player: Variant = game.call(&"player_for", id) if id != 0 and game != null and game.has_method(&"player_for") else null
-	var avatar: GSAvatar = (player as Object).get(&"avatar") as GSAvatar if player is Object else null
-	# A team body is part of the key, so a killer who changed sides is a rebuild of the parked rig.
-	var team := int((player as Object).get(&"team")) if player is Object else -1
-	var wear := FcTeamBodies.wear_key(team, id, avatar)
-	var look := FcTeamBodies.look_of(avatar, key, team, id)
-	# A team body's arms as the live view draws them (FcViewArms.team_look).
-	return [String(key) if wear == "" else String(key) + "|" + wear, look if wear == "" else FcViewArms.arms_of(look)]
