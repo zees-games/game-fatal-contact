@@ -476,22 +476,7 @@ static func _name_camo(sleeve: Color, light: Color, brown: Color, dark: Color) -
 
 
 static func _dress_rig(rig: GSPlayerViewArms, body_id: StringName) -> void:
-	var bare: bool = team_bare_forearms.get(body_id, false)
-	# Every look but a bare-forearm body wears sleeves: an FFA player's own look in short sleeves drew a flat, untextured
-	# skin tube from the cuff to the elbow (FC judge, rifle/pistol/sniper forearm defects).
-	rig.long_sleeves = not bare
-	# The addon's default sleeve (2b2f2a) read as a black pipe under the real-match light (FC judge, marksman/sniper arms): a mid olive drab.
-	rig.sleeve_colour = sleeve_for(body_id)
-	var level := GSAddonApi.build_level("gs_player_char")
-	if level >= BODY_SLEEVES_LEVEL and body_sleeves.has(body_id):
-		var tones: PackedColorArray = body_sleeves[body_id]
-		_name_camo(tones[0], tones[1], tones[2], tones[3])
-	elif level >= CAMO_LEVEL and tan_bodies.get(body_id, false):
-		_name_camo(SLEEVE_TAN, CAMO_TAN[0], CAMO_TAN[1], CAMO_TAN[2])
-	elif level >= CAMO_LEVEL:
-		_name_camo(SLEEVE_DRAB, CAMO_DRAB[0], CAMO_DRAB[1], CAMO_DRAB[2])
-	# Bare forearms end in the wearer's own skin (no tan glove against an orange arm: FC judge, glove/skin mismatch).
-	rig.glove_colour = Color(0, 0, 0, 0) if bare else glove_for(body_id)
+	GSSimViewFollow.dress_rig(preload("fc_view_arms.gd"), rig, body_id)
 
 
 ## Holding, follows the whole look like the drawn weapon, so pitch never takes the grip out of reach; empty-handed
@@ -509,15 +494,7 @@ static func _new_frame() -> RefCounted:
 ## else the player's own.
 # hot-script: hook the native frame calls it on a change of look only
 func _wear_look() -> void:
-	var over := arm_set_look(rules, _arm_set)
-	var team := team_look(body, _team_set) if over == null else null
-	# Only a team body's arms are drawn, so no collar or chest rises into the bottom of the view as the clip breathes.
-	# Set before the override, which rebuilds the mesh with it.
-	arms.hide_vertex_fn = _arms_only_fn if team != null else _no_hide_fn
-	# Dressed by the body drawn: a team body's id, else the override's or the player's own (an FFA look's gloves too).
-	var drawn: GSHumanoidLook = over if over != null else arms.own_look
-	_dress(_team_set[2] if team != null else (drawn.body if drawn != null else &""))
-	arms.set_look_override(over if over != null else team)
+	_follow.wear(self, body, arms)
 
 
 func holding() -> bool:
