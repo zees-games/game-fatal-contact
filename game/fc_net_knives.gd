@@ -70,12 +70,6 @@ func air_net() -> RefCounted:
 	return _air_net
 
 
-## A client's `use` or seat-change press.
-func _on_vehicle_ask(player: Object, reader: GSNetReader) -> void:
-	if player != null and game.vehicles != null:
-		game.vehicles.ask(player.player_id, reader.read_uint(8))
-
-
 ## One knife event with the boomerang curve (glide and turn) the layer holds for it.
 func _knife_body(id: int, owner: int, phase: int, victim: int, at: Vector3, motion: Vector3) -> PackedByteArray:
 	var layer: Node = game.knives

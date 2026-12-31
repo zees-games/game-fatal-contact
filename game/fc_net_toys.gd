@@ -1,4 +1,4 @@
-extends Node
+extends GSSimFcTransportNode
 ## The map's toys on the wire, the base of [FcNetBridge] (split off for length). It owns
 ## the game and net the bridge binds, and reaches `send_event` by name since that is declared below.
 

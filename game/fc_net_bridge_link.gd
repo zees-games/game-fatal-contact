@@ -1,5 +1,8 @@
 extends "fc_net_bridge_world.gd"
 
+var _wire_clip: Script = GSKillViewClip
+var _wire_content: Script = FcContent
+
 const KillPov := preload("fc_kill_pov.gd")
 const FcAttach := preload("fc_attach.gd")
 const FcLinkRtt := preload("fc_link_rtt.gd")
@@ -540,117 +543,6 @@ func _on_stomped(attacker: int, victim: int, fall_speed: float, point: Vector3, 
 
 func _on_medals_awarded(killer: int, victim: int, medals: Array, points: int, streak: int) -> void:
 	send_event(0, FcEvents.Kind.AWARD, FcEvents.write_award(killer, victim, points, streak, medals))
-
-
-func _on_event(message: GSNetMessage) -> void:
-	var event := message as FcEvent
-
-	if event == null or game == null or net == null or net.is_server:
-		return
-
-	if GSSimFcEventWire.emit_event(self, event.kind, event.body):
-		return
-
-	var reader := event.reader()
-
-	match event.kind:
-		FcEvents.Kind.HELLO:
-			var info := FcEvents.read_hello(reader)
-			if not bool(info["ok"]):
-				return
-			_hello = info
-			_adopt_tick_rate(int(info["tick_rate"]), int(info["snapshot_rate"]))
-			hello_received.emit(info)
-		FcEvents.Kind.JOIN:
-			apply_join(event.body)
-		FcEvents.Kind.LEAVE:
-			var left := FcEvents.read_leave(reader)
-			if bool(left["ok"]):
-				_drop_session(int(left["session_id"]))
-		FcEvents.Kind.KILL:
-			var kill := FcEvents.read_kill(reader)
-			if bool(kill["ok"]):
-				# The client's death camera. Fed here rather than by `player_killed`,
-				# which only the authority emits. See `FcSpectate.on_kill_event`.
-				if game.spectate != null:
-					game.spectate.on_kill_event(kill)
-				kill_received.emit(kill)
-		FcEvents.Kind.NPC:
-			var monster := FcEvents.read_npc(reader)
-			if bool(monster["ok"]):
-				_mirror_monster(monster)
-		FcEvents.Kind.NPC_GONE:
-			var gone := FcEvents.read_npc_gone(reader)
-			if bool(gone["ok"]):
-				_drop_monster_mirror(int(gone["net_id"]))
-		FcEvents.Kind.LAUNCH:
-			var launch := FcEvents.read_launch(reader)
-			if bool(launch["ok"]):
-				_mirror_launch(launch)
-		FcEvents.Kind.KILLVIEW:
-			var view := GSKillViewClip.unpack(event.body)
-			if bool(view["ok"]):
-				killview_received.emit(view["clip"], view["info"])
-		_:
-			_on_world_event(event, reader)
-
-
-func _on_request(message: GSNetMessage) -> void:
-	var request := message as FcRequest
-
-	if request == null or net == null or not net.is_server:
-		return
-
-	# The sender the TRANSPORT reported, carried onto the message by
-	# `GSNetManager.receive`. Never a peer id out of the body: that would be a claim.
-	var peer_id := request.sender_peer_id
-
-	if peer_id <= 0:
-		return
-
-	match request.kind:
-		# A spawn's sight test traces the physics space on the next server tick.
-		FcEvents.Ask.READY, FcEvents.Ask.RESPAWN:
-			_tick_asks.append([peer_id, request.kind])
-		FcEvents.Ask.FOV:
-			var who: Object = game.player_for(session_for_peer(peer_id)) if game != null else null
-			if who != null:
-				KillPov.note_field_of_view(who, FcEvents.read_fov(request.reader()))
-		FcEvents.Ask.PROP_TOOL:
-			_on_prop_act(peer_id, FcEvents.read_prop_act(request.reader()))
-		FcEvents.Ask.LOCK:
-			if game != null and game.projectiles != null:
-				game.projectiles.gadgets.asked(session_for_peer(peer_id), request.reader())
-		FcEvents.Ask.HOST:
-			_on_host_ask(peer_id, request.reader())
-		FcEvents.Ask.VEHICLE:
-			_on_vehicle_ask(game.player_for(session_for_peer(peer_id)) if game != null else null, request.reader())
-		FcEvents.Ask.ATTACH, FcEvents.Ask.FITTINGS:
-			var wearer: Object = game.player_for(session_for_peer(peer_id)) if game != null else null
-			FcAttach.serve_wearer(wearer, request.reader(), request.kind == FcEvents.Ask.FITTINGS)
-		_:
-			pass
-
-
-## A client asked to do something with a prop, answered in the next tick. [b]The origin comes from the simulation and only the direction comes off the wire[/b]: the server knows where the player is, and a client naming its own origin could grab a prop from anywhere.
-## What it cannot know is where they were looking between two ticks, so that is the one thing the payload carries, and a claim.
-## The tool decides whether it reaches: `GSPropTool.may_act_on` enforces the range, the mass limit and whose prop it is.
-func _on_prop_act(peer_id: int, body: Dictionary) -> void:
-	if not bool(body.get("ok", false)) or game == null or game.props == null:
-		return
-
-	var session_id := session_for_peer(peer_id)
-
-	if session_id <= 0:
-		return
-
-	var player := game.player_for(session_id)
-
-	if player == null or not player.is_alive():
-		return
-
-	# Queued: a grab, punt or pull traces the physics space, so it runs in the next tick (`FcProps.queue_act`).
-	game.props.queue_act(session_id, int(body["act"]), GSFpsMotor.aim_for(float(body["yaw"]), float(body["pitch"])))
 
 
 ## Forgets a player a LEAVE named. Client side.
