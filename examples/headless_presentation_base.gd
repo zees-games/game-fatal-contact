@@ -720,12 +720,12 @@ func _check_tags_apart(g: FcGame, client: FcClient) -> void:
 		tag.update(1.0, false, true, body.display_name, false, 0.016)
 		tag.visible = true
 		tags.append(tag)
-	var swept := GSAddonApi.build_level("gs_ui") >= client.TAG_DECLUTTER_LEVEL
-	client._sync_tag_settings()
-	client._sweep_tags(camera)
+	var swept := tags[0].has_method(&"declutter")  # an older gs-ui has none
+	GSSimFcTagRules.sync(client)
+	GSSimFcTagRules.sweep(client, camera)
 	_check(not swept or (not tags[0].cluttered and tags[1].cluttered), "of two tags in one place the nearer is drawn and the other makes way")
 	client.TagRules.declutter = false
-	client._sweep_tags(camera)
+	GSSimFcTagRules.sweep(client, camera)
 	client.TagRules.declutter = true
 	_check(not swept or not tags[1].cluttered, "and cl_nametag_declutter 0 draws them both")
 	for i in 2:

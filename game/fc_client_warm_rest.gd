@@ -168,7 +168,7 @@ func _build_platform() -> void:
 		gate.opened.connect(func() -> void: GSWeb.publish("arena_gate_open", "1"))
 	# The chat box and console have the keyboard, and so does the menu: the platform polls
 	# this every frame, so there is no signal to forward from each of them.
-	platform.busy_fn = _input_busy
+	platform.busy_fn = GSSimFcClientLoop.input_busy(self)
 	platform.input_blocked_changed.connect(_suspend_input)
 
 

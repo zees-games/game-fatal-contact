@@ -28,10 +28,6 @@ static func warm_health_tag() -> void:
 ## alone, made with the first body it watches; null, with one error logged, when the library lacks it: then no tag is drawn.
 static var _names: Object = null
 static var _names_asked: bool = false
-## [method tell_tag_rules]'s lists, kept between calls: the modes, the numbers, and what only changes how a tag is drawn.
-static var _tag_modes := PackedInt64Array()
-static var _tag_numbers := PackedFloat64Array()
-static var _tag_look: Array[Variant] = []
 ## Whether [member _names] watches this body.
 var _tag_watched: bool = false
 ## Whether a game script replaces a rule of this body's tag, so gs-sim asks it: -1 until asked, once a body.
@@ -50,48 +46,15 @@ static func make_name_tags() -> Object:
 		_names_asked = true
 		_names = _TagLoops.make_native(&"GSSimNameTags", &"step")
 		_names.configure_fc(TagRules, GSHealthTag)
-		_tag_modes.resize(8)
-		_tag_numbers.resize(11)
-		_tag_look.resize(8)
 		tell_tag_rules()
 	return _names
 
 
 ## Hands gs-sim the rules of [code]fc_name_tag_rules.gd[/code]. Call it after changing one; an unchanged set costs nothing further.
-# hot-script: rules every TAG_SYNC_FRAMES and when a rule changes.
+# native-twin: GSSimNameTags.follow_rules
 static func tell_tag_rules() -> void:
-	if _names == null:
-		return
-	var walls := TagRules.through_walls_on()
-	_tag_modes[0] = TagRules.client_bars
-	_tag_modes[1] = TagRules.server_bars
-	_tag_modes[2] = TagRules.client_names
-	_tag_modes[3] = TagRules.server_names
-	_tag_modes[4] = TagRules.enemy_bar_mode
-	_tag_modes[5] = TagRules.enemy_name_mode
-	_tag_modes[6] = int(TagRules.show_team_names)
-	_tag_modes[7] = TagRules.occluder_mask
-	_tag_numbers[0] = TagRules.hover_hold
-	_tag_numbers[1] = TagRules.hover_fade
-	_tag_numbers[2] = TagRules.hover_range
-	_tag_numbers[3] = TagRules.tag_height
-	_tag_numbers[4] = TagRules.team_offset_y
-	_tag_numbers[5] = TagRules.WALLS_OPACITY_FLOOR if walls else 0.0
-	_tag_numbers[6] = TagRules.tag_scale
-	_tag_numbers[7] = TagRules.screen_scale_min
-	_tag_numbers[8] = TagRules.screen_scale_max
-	_tag_numbers[9] = TagRules.fade_start
-	_tag_numbers[10] = TagRules.fade_end
-	_tag_look[0] = TagRules.bar_colour_mode
-	_tag_look[1] = TagRules.enemy_colour
-	_tag_look[2] = TagRules.team_bar_width
-	_tag_look[3] = TagRules.team_bar_height
-	_tag_look[4] = TagRules.team_bar_style
-	_tag_look[5] = walls
-	_tag_look[6] = TagRules.bar_tone(true)
-	_tag_look[7] = TagRules.bar_tone(false)
-	if not _names.set_rules(_tag_modes, _tag_numbers, hash(_tag_look)):
-		GSLog.error("fc.native", "GSSimNameTags refused the name tag rules")
+	if _names != null:
+		_names.follow_rules()
 
 
 ## Every remote player's tag for this frame, once the camera and the bodies stand where they are drawn. None over a killcam's replay.

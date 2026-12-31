@@ -135,7 +135,7 @@ func _test_console_stops_movement() -> void:
 	client.game_menu = FcMenus.build(self, p)
 	var platform := GSGameClient.new()
 	platform.use_gate = false
-	platform.busy_fn = client._input_busy
+	platform.busy_fn = GSSimFcClientLoop.input_busy(client)
 	platform.input_blocked_changed.connect(client._suspend_input)
 	add_child(platform)
 

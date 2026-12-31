@@ -540,12 +540,6 @@ func _say_ready() -> void:
 # --- Chat ------------------------------------------------------------------
 
 
-## Something other than the cover has the keyboard or the screen.
-func _input_busy() -> bool:
-	return _workbench_open or _attach_open() or (presentation != null and presentation.swallows_input()) \
-		or (game_menu != null and game_menu.any_open())
-
-
 ## Movement stops while anything has the keyboard or the screen: the cover, the chat box,
 ## the console, or gs-menu's menu ([member platform]'s [code]busy_fn[/code] says which). Only
 ## when none does is it given back, so the console closing while the chat box is still open
@@ -553,10 +547,6 @@ func _input_busy() -> bool:
 func _suspend_input(blocked: bool) -> void:
 	if _sampler != null:
 		_sampler.suspended = blocked
-
-
-func _attach_open() -> bool:
-	return attach_panel != null and attach_panel.is_open()
 
 
 ## What a player typed, on its way to the server.
