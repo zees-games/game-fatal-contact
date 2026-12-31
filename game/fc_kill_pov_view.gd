@@ -151,34 +151,8 @@ func _exit_tree() -> void:
 	_parked_arms.clear()
 
 
-## Builds the spare view model, arms, effects, crosshair and ammo line a kill would otherwise make on its first frame.
-func prepare_spare() -> void:
-	_prepare_spare()
-
 func _prepare_spare() -> void:
-	if not is_inside_tree():
-		return
-	for i in range(_rigs.size() - 1, -1, -1):
-		if not _live(_rigs[i]):
-			_rigs.remove_at(i)
-	if _rigs.is_empty():
-		var rig := _new_hands()
-		add_child(rig)
-		_park_rig(rig)
-	_prune_arms()
-	# Only while no kill shows arms: those park at its end, so a stock spare built now is a build thrown away.
-	if _parked_arms.is_empty() and not _live(arms) and _shares_arms(_rigs[0]):
-		_parked_arms.append(["", spare_arms(GSHumanoidLook.stock(1))])
-	if not _live(_spare_fx) and flashes == null:
-		# In the tree once, so its light and mesh pools are built here and not under the kill's camera.
-		_spare_fx = _new_fx()
-		add_child(_spare_fx)
-	if not _live(_spare_crosshair) and crosshair == null:
-		_spare_crosshair = _new_crosshair()
-		_spare_crosshair.visible = false
-	if not _live(_spare_label) and label == null:
-		_spare_label = _new_label()
-		_spare_label.visible = false
+	prepare_spare()
 
 
 ## Builds, under a loading cover, everything a kill would otherwise make on its first frame: a parked view model holding each of [param weapons] (at
@@ -299,37 +273,7 @@ func _shares_arms(model: AwViewModel = null) -> bool:
 ## [param most] over 0 judges that many players a call, the next ones on the next call (a look costs about 25 us, 2 ms for a
 ## full server in one frame); true then speaks for those players only.
 func warm_killers(most := 0) -> bool:
-	if not is_inside_tree() or _live(arms) or rules == null or not rules.has_method(&"players"):
-		return true
-	if _building_arms != null:
-		return _step_arms()
-	if _rigs.is_empty() or not _live(_rigs[0]) or not _shares_arms(_rigs[0]):
-		return false
-	_prune_arms()
-	var full := _parked_arms.size() >= RIGS
-	var parked_keys: Dictionary[String, bool] = {}
-	for entry: Array in _parked_arms:  # perf-lint: allow untyped_array a parked [key, rig] pair
-		parked_keys[entry[0]] = true
-	var people: Array = rules.call(&"players")  # perf-lint: allow untyped_array the rules' own list, read once a call
-	var count := people.size()
-	var turns := count if most <= 0 else mini(most, count)
-	var first := 0 if most <= 0 else _warm_from
-	for turn in turns:
-		var at := (first + turn) % count
-		_warm_from = at
-		var person: Variant = people[at]
-		var id := int((person as Object).get(&"player_id")) if person is Object else 0
-		if id == 0:
-			continue
-		var who: Array = look_for(rules, id)  # perf-lint: allow untyped_array look_for's [key, look] pair
-		var key: String = who[0]
-		# The pool full, one rig of each body not built yet still goes in: any later rig of that body is then cheap.
-		if parked_keys.has(key) or (full and _built_bodies.has((who[1] as GSHumanoidLook).body)):
-			continue
-		_begin_arms(key, who[1])
-		return false
-	_warm_from += 1
-	return true
+	return warm_arms(most)
 
 
 func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -> void:
