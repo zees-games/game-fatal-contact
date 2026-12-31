@@ -17,7 +17,6 @@ static var replay_on_screen := false
 
 ## Told each frame by the client. Bubbles already up are hidden here, as a thinned body may not be presented.
 static func set_replay_on_screen(on: bool, bodies: Array) -> void:  # perf-lint: allow untyped_array FcPlayer, which a base cannot name
-	if on and not replay_on_screen:
 	GSSimFcHeld.replay_bubbles(preload("fc_player_render_state.gd"), on, bodies)
 
 
