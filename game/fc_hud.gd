@@ -67,26 +67,11 @@ func follow(p_player: FcPlayer) -> void:
 ## event. `FcClient` rebuilds the entry and calls this; the signal path below is the
 ## offline and listen-server one. Both end in the same place deliberately — a feed that
 ## looked different depending on how the kill arrived would be two feeds.
+var _kill_listener := GSSimFcRecoil.new()
+var _on_kill := _kill_listener.feed_kill.bind(self)
+
 func show_kill(entry: GSKillFeed.Entry) -> void:
-	_on_kill(entry)
-
-
-func _on_kill(entry: GSKillFeed.Entry) -> void:
-	if feed == null:
-		return
-
-	var me := str(player.player_id) if _live() else ""
-
-	feed.add_kill(
-		entry.killer_name if entry.killer_key != entry.victim_key else "",
-		_name_colour(entry.killer_key, entry.killer_team, me),
-		entry.cause,
-		cause_label(entry.cause),
-		entry.victim_name,
-		_name_colour(entry.victim_key, entry.victim_team, me),
-		entry.headshot,
-		me != "" and (entry.killer_key == me or entry.victim_key == me)
-	)
+	GSSimFcRecoil.show_kill(self, entry)
 
 
 ## Fills the feed from kills that happened before this HUD existed.
@@ -105,7 +90,7 @@ func catch_up(since_tick: int = -1) -> int:
 	)
 
 	for entry in entries:
-		_on_kill(entry)
+		GSSimFcRecoil.show_kill(self, entry)
 
 	return entries.size()
 

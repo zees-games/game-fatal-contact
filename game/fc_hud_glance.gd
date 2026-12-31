@@ -319,14 +319,7 @@ class KillFeed extends GSSimFcFeedRow:
 		killer: String, killer_colour: Color, weapon_id: StringName, weapon_text: String,
 		victim: String, victim_colour: Color, headshot: bool = false, involved: bool = false
 	) -> void:
-		entries.push_front({
-			"killer": killer, "killer_colour": killer_colour, "weapon": weapon_id,
-			"weapon_text": weapon_text, "victim": victim, "victim_colour": victim_colour,
-			"headshot": headshot, "involved": involved, "age": 0.0,
-		})
-		while entries.size() > max_lines:
-			entries.pop_back()
-		queue_redraw()
+		GSSimFcRecoil.add_kill(self, killer, killer_colour, weapon_id, weapon_text, victim, victim_colour, headshot, involved)
 
 	func line_count() -> int:
 		return entries.size()

@@ -333,16 +333,7 @@ static func cause_label(cause: Variant) -> String:
 ## A kill, as every client hears it: the streaks and the death panel. The points, the
 ## medals and the nemesis are [method note_award]'s, from the server's AWARD.
 func note_kill(info: Dictionary, own_id: int, killer_name: String) -> void:
-	var killer := int(info.get("killer_id", 0))
-	var victim := int(info.get("victim_id", 0))
-	streaks[victim] = 0
-	if killer != 0 and killer != victim:
-		streaks[killer] = int(streaks.get(killer, 0)) + 1
-
-	if victim == own_id and killer != 0 and killer != victim:
-		_death_text = "Killed by %s  (%s)" % [killer_name, cause_label(info.get("weapon", ""))]
-		if nemeses.has(killer):
-			_death_text += "\n%s is your NEMESIS" % killer_name
+	GSSimFcRecoil.note_kill(self, info, own_id, killer_name)
 
 
 ## Your damage landed, as the server confirmed it ([constant FcEvents.Kind].HIT, or
