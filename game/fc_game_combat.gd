@@ -133,25 +133,8 @@ func apply_drop_rules() -> void:
 
 ## Gives [param player_id] what [param reward] names. Authority side.
 func _reward_streak(player_id: int, streak: int, reward: String) -> void:
-	var player := player_for(player_id)
-	if player == null or not player.is_alive():
-		return
+	GSSimFcWho.reward_streak(self, player_id, streak, reward)
 
-	match reward:
-		"heal":
-			var _h := player.health.heal(player.health.max_health)
-		"armour":
-			player.health.add_armour(player.health.max_armour)
-		"haste":
-			if effects != null:
-				var _r := effects.apply(FcEffects.HASTE, player_id)
-		"empowered":
-			if effects != null:
-				var _r := effects.apply(FcEffects.EMPOWERED, player_id)
-		_:
-			return
-
-	streak_reward.emit(player_id, streak, reward)
 
 ## What a kill gives [param killer_id] by the `config` rules: [member FcConfig.headshot_heal] on a
 ## headshot (up to [member FcConfig.max_health_cap], 0 for no cap), then the per-kill rewards
@@ -197,12 +180,7 @@ var _thrown_tags: Array[StringName] = [AwWeaponIds.TAG_THROWN]
 
 ## Puts the optional respawn delay (`fc_respawn_min` and friends) over the mode's own for this death, and tells the victim.
 func _apply_respawn_delay(victim_id: int) -> void:
-	var sec := respawn_delay.pick(team_of(victim_id), victim_id, _tick)
-	if sec < 0.0 or match_node.respawns == null:
-		return
-	match_node.respawns.enqueue_at(str(victim_id), respawn_delay.hold(victim_id, _tick, sec, tick_rate))  # perf-lint: allow string_build once per death
-	respawn_delay.note(victim_id, sec)
-	respawn_wait_started.emit(victim_id, sec)
+	GSSimFcWho.respawn_delay(self, victim_id, false)
 
 
 func _on_entity_killed(entity_id: int, damage: GSDamage) -> void:
