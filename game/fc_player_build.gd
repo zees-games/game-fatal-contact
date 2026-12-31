@@ -100,12 +100,6 @@ func _build_controller() -> void:
 func is_alive() -> bool:
 	return health.alive
 
-## The body flinches on a hit that leaves the player alive, so a third-person view shows it.
-func _on_damaged(_damage: GSDamage) -> void:
-	_told_of_damage = true
-	if figure != null and is_alive():
-		figure.flinch()
-
 ## This end resolves the damage itself and hears [signal GSHealth.damaged], so a seen health drop is not a second flinch.
 var _told_of_damage := false
 
@@ -152,7 +146,7 @@ func _build_health() -> void:
 		var _heard := health.connect(&"alive_changed", _on_alive_changed)
 	flash_revision += 1
 	health.died.connect(Callable(_port_who, &"died").bind(self))
-	health.damaged.connect(_on_damaged)
+	health.damaged.connect(Callable(_port_who, &"damaged").bind(self))
 
 static func _catalogue() -> GSWeaponCatalogue:
 	Roles.ensure()
