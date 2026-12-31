@@ -663,101 +663,12 @@ func _on_vote(info: Dictionary) -> void:
 		presentation.on_vote_cue(StringName(str(info.get("cue", ""))))
 
 
-## Builds the killer's arm rig for the kill view a beat after the local player's death, off the view's first frame.
-func _prepare_killer_arms(killer_id: int, victim_id: int) -> void:
-	if player == null or victim_id != player.player_id or killer_id == 0:
-		return
-	var screen := get_node_or_null("KillViewScreen")
-	if screen == null or not screen.has_method(&"prepare_killer_arms"):
-		return
-	await get_tree().create_timer(0.25).timeout
-	if is_instance_valid(screen):
-		screen.call(&"prepare_killer_arms", killer_id)
+var _kill_events := GSSimFcRecoil.new()
+var _on_kill := _kill_events.kill.bind(self)
+var _on_solo_kill := _kill_events.solo_kill.bind(self)
 
 
-func _on_kill(info: Dictionary) -> void:
-	# The feed is gs-ui's and takes an entry, not a dictionary. Rebuilt here rather
-	# than replicated as one, because a `GSKillFeed.Entry` has ten fields and three of
-	# them are only meaningful on the server that scored it.
-	if hud == null or game == null:
-		return
-
-	var entry := GSKillFeed.Entry.new()
-	entry.killer_key = str(int(info["killer_id"])) if int(info["killer_id"]) != 0 else ""
-	entry.victim_key = str(int(info["victim_id"]))
-	entry.cause = StringName(String(info["weapon"]))
-	entry.headshot = bool(info["headshot"])
-	if killcam != null:
-		killcam.note_kill(int(info["killer_id"]), int(info["victim_id"]), String(info["weapon"]), entry.headshot)
-	_prepare_killer_arms(int(info["killer_id"]), int(info["victim_id"]))
-
-	var killer := game.player_for(int(info["killer_id"]))
-	var victim := game.player_for(int(info["victim_id"]))
-	entry.killer_name = killer.display_name if killer != null else "the world"
-	entry.victim_name = victim.display_name if victim != null else "?"
-
-	hud.show_kill(entry)
-	hud.note_kill(info, player.player_id if player != null else 0, entry.killer_name)
-
-	# No floating "HEADSHOT!" tag over the body: the medal row's "Headshot!" (the server's award) is the one
-	# headshot call-out, and the two together read as a duplicate (owner footage).
-	_draw_body_fall(victim, killer, int(info["killer_id"]), int(info["victim_id"]),
-		bool(info.get("critical", false)), GSPlayerDeath.from_dict(info))
-
-
-## The body of a kill, drawn the same in a solo game and from the KILL message: it comes apart if the
-## server's rules say this death breaks one (seeded from the two ids, so every client breaks it the same
-## way, pushed away from the killer), then what is left of it falls the way [param death] says.
 func _draw_body_fall(
 	victim: FcPlayer, killer: FcPlayer, killer_id: int, victim_id: int, critical: bool, death: GSPlayerDeath
 ) -> void:
-	if victim == null:
-		return
-	var away := Vector3.ZERO
-	if killer != null:
-		away = victim.global_position - killer.global_position
-		away.y = 0.0
-	# Not the tick: each client receives this at its own tick, and a seed that differs per client breaks a
-	# different arm on every screen.
-	var own := victim == player
-	if own:
-		_stop_death_eyes()
-		if death.headshot and presentation != null and presentation.audio != null:
-			var _rang := presentation.audio.play(&"helmet_headshot")
-	var eyes: bool = own and game.hurt_rules != null and game.hurt_rules.death_eyes and player.camera != null
-	var look := FcDeathEyes.new() if eyes else null
-	if eyes:
-		look.ready_body(victim)
-	var broke := victim.break_body(game.break_rules(), away, victim_id * 7919 + killer_id, critical, death.parts)
-	if death.direction == Vector3.ZERO and away != Vector3.ZERO:
-		# An older server sent no direction: away from the killer is the honest guess.
-		death.direction = away.normalized()
-	victim.set_meta(&"last_death", death)  # The killcam replays the fall as it happened.
-	var fell := victim.fall_body(ragdolls, death, not game.drops_weapon_on_death())
-	preload("fc_death_voice.gd").cry(presentation, victim.global_position, victim_id, death)
-	_note_own_death(victim)
-	if eyes:
-		if look.start(player.camera, broke, fell, FcSpectate._death_cam_length(), death.headshot):
-			_death_eyes = look
-
-
-## A kill in a solo game: the same fall a connected client draws from the KILL message, from
-## the death [method FcGame.decide_death] put on the entry.
-func _on_solo_kill(entry: GSKillFeed.Entry) -> void:
-	if game == null or not String(entry.victim_key).is_valid_int():
-		return
-	if killcam != null and String(entry.killer_key).is_valid_int():
-		killcam.note_kill(int(entry.killer_key), int(entry.victim_key), String(entry.cause), entry.headshot)
-	if String(entry.killer_key).is_valid_int():
-		_prepare_killer_arms(int(entry.killer_key), int(entry.victim_key))
-	if solo_killview != null and String(entry.killer_key).is_valid_int():
-		var named := game.player_for(int(entry.killer_key))
-		var noted := solo_killview.note_kill(int(entry.killer_key), int(entry.victim_key), {
-			"killer": named.display_name if named != null else "", "weapon": String(entry.cause)})
-		if not noted.ok:
-			GSLog.trace(CHANNEL, "no kill view", {"why": noted.error.message})
-	var victim := game.player_for(int(entry.victim_key))
-	var death: GSPlayerDeath = entry.get_meta(&"death") if entry.has_meta(&"death") else null
-	var killer_id := int(entry.killer_key) if String(entry.killer_key).is_valid_int() else 0
-	_draw_body_fall(victim, game.player_for(killer_id), killer_id, int(entry.victim_key),
-		bool(entry.get_meta(&"critical", false)), death if death != null else GSPlayerDeath.new())
+	GSSimFcRecoil.draw_fall(self, victim, killer, killer_id, victim_id, critical, death)

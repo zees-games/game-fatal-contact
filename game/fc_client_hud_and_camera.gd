@@ -569,9 +569,8 @@ func _build_interface_part2() -> void:
 		hud.set_safe_area(presentation.settings.get_float(&"hud_safe_area", 16.0))
 	_build_interface_rest()
 
-func _ragdoll_sound(id: StringName, at: Vector3, volume: float) -> void:
-	if presentation != null and presentation.audio != null:
-		var _played := presentation.audio.play_at(id, at, clampf(volume, 0.3, 1.0))
+var _ragdoll_sound := _weapon_listener.ragdoll_sound.bind(self)
+
 
 ## The dead bodies' yard: the game's ragdoll rules, the world's collision layers, and the
 ## presentation's sound. Built once; cleared on a map change.
