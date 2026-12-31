@@ -22,10 +22,10 @@ func nearest(id: int, catalogue: GSAchievementCatalogue, progress: GSAchievement
 	return _native.nearest(id) if _native != null else Vector2i(-1, 0)
 
 
-## A stat of a seated player was written.
-func wrote(id: int, stat: StringName) -> void:
-	if _seats.has(id) and stats.has(stat):
-		_native.hold(id, stats[stat], _seats[id].value_of(stat))
+## Every stat written from here on moves the goals and the challenge bar of [param host]'s players, in gs-sim.
+func follow(tracker: Object, host: Node) -> void:
+	if _native != null:
+		tracker.connect(&"recorded", Callable(_native, &"recorded").bind(host))
 
 
 func earned(id: int, achievement: StringName) -> void:

@@ -71,12 +71,6 @@ game/fc_drop_paths.gd::forget_bare_convert::unported_gdscript	3
 game/fc_drop_paths.gd::pack_dir_under::unported_gdscript	19
 game/fc_early_reads.gd::reading::unported_gdscript	1
 game/fc_effects.gd::remove::unported_gdscript	3
-game/fc_event_layouts.gd::_available::unported_gdscript	2
-game/fc_event_layouts.gd::_placed::unported_gdscript	7
-game/fc_event_layouts.gd::_read::unported_gdscript	6
-game/fc_event_layouts.gd::hit::unported_gdscript	4
-game/fc_event_layouts.gd::npc::unported_gdscript	4
-game/fc_event_layouts.gd::taken::unported_gdscript	1
 game/fc_events.gd::kind_name::unported_gdscript	2
 game/fc_events.gd::write_prop_act::unported_gdscript	5
 game/fc_flag_carry.gd::carried::unported_gdscript	4
@@ -108,7 +102,6 @@ game/fc_goal_table.gd::_seat::unported_gdscript	9
 game/fc_goal_table.gd::nearest::unported_gdscript	3
 game/fc_goal_table.gd::played::unported_gdscript	1
 game/fc_goal_table.gd::set_played::unported_gdscript	1
-game/fc_goal_table.gd::wrote::unported_gdscript	2
 game/fc_grip_curl.gd::bare::unported_gdscript	2
 game/fc_held_release.gd::_holds_shift::unported_gdscript	9
 game/fc_held_release.gd::heal_shift::unported_gdscript	15

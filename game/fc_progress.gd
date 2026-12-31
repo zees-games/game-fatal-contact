@@ -304,7 +304,7 @@ func _build() -> GSResult:
 		return linked.wrap("The stats-to-achievements link could not start")
 
 	# After the link, whose own handler has by then written the lifetime value.
-	stats.recorded.connect(_on_stat_recorded)
+	_goals.follow(stats, self)
 
 	return _build_boards()
 
@@ -652,15 +652,6 @@ func _won(player_id: int, winner: int) -> bool:
 
 	var leader: GSPlayerScore = _game.match_node.scoreboard.leader()
 	return leader != null and leader.key == str(player_id)
-
-
-func _on_stat_recorded(player: StringName, stat: StringName, _value: float) -> void:
-	var id: int = _ids.get(String(player), 0)
-	if id == 0 or not _goals.stats.has(stat):
-		return
-	_goals.wrote(id, stat)
-	if id < BOT_SESSION_BASE:
-		refresh_challenge(id)
 
 
 func _on_unlocked(player: String, achievement: GSAchievement) -> void:
