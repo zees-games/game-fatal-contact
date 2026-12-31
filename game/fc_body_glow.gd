@@ -22,14 +22,7 @@ static func sync(body: Object) -> void:
 
 ## Puts [param body]'s overlay on or takes it off, as [method sync] judged it.
 static func dress(body: Object, wears: bool) -> void:
-	if not wears:
-		strip(body)
-		return
-	var skip: Array[Node] = []  # perf-lint: allow alloc only on a change
-	if body.held != null:
-		skip.append(body.held)
-	FcNewerApi.call_static(&"GSTeamGlow", &"apply", [body.body_mesh, TagRules.FRIEND_COLOUR, body.see_through, skip])  # perf-lint: allow alloc only on a change
-	body.glow_on = true
+	GSSimFcGlow.dress_body(body, wears)
 
 
 static func _judge() -> Object:
@@ -41,11 +34,7 @@ static func _judge() -> Object:
 
 
 static func strip(body: Object) -> void:
-	if not body.glow_on:
-		return
-	body.glow_on = false
-	if body.body_mesh != null:
-		FcNewerApi.call_static(&"GSTeamGlow", &"clear", [body.body_mesh])  # perf-lint: allow alloc only on a change
+	GSSimFcGlow.dress_body(body, false)
 
 
 ## Dresses a warm-up figure in the glow, and returns what to warm, so the shaders
