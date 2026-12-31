@@ -50,7 +50,7 @@ func add_player(
 
 	var player: FcPlayer = player_script.new()
 	player.use_tick_rate(tick_rate)
-	player.before_death = FcWeaponDropWiring.drop_for_death.bind(self, player)
+	player.before_death = _damage_listener.drop_for_death.bind(self, player)
 	# The aim-in's spread and recoil scale come from these rules: the rig builds in setup() and reads them
 	# then, so a server rig without them fires hip-sized bullets the predicting client (which has them) never drew.
 	player.ads_rules = ads_rules

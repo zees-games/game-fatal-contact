@@ -133,11 +133,6 @@ func use_hull_world(world: Object, slot: int, native: bool) -> bool:
 		_hull_body_ok = body != null and body.set_hull_world(world, slot)
 	return _hull_body_ok
 
-func _on_died(damage: GSDamage) -> void:
-	if before_death.is_valid(): before_death.call()
-	make_dead()
-	died.emit(damage)
-
 func _on_alive_changed(_alive: bool) -> void:
 	flash_revision += 1
 
@@ -156,7 +151,7 @@ func _build_health() -> void:
 	if flash_hears_lives:
 		var _heard := health.connect(&"alive_changed", _on_alive_changed)
 	flash_revision += 1
-	health.died.connect(_on_died)
+	health.died.connect(Callable(_port_who, &"died").bind(self))
 	health.damaged.connect(_on_damaged)
 
 static func _catalogue() -> GSWeaponCatalogue:

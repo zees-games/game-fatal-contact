@@ -19,45 +19,6 @@ static func in_hand(player) -> bool:
 	return player.arsenal != null and player.arsenal.current_slot() == AwWeaponIds.thrown_slot()
 
 
-## The tick the pin came out on, or -1 with no pin out.
-static func pin_tick(player) -> int:
-	var arsenal: GSWeaponArsenal = player.arsenal
-	if arsenal == null:
-		return -1
-	var since := int(arsenal.get(&"_charge_started"))
-	return since if since >= 0 and is_pinned(arsenal.current_def()) else -1
-
-
-## The holder died with the pin out: what is left of the fuse runs on the ground. Server only. True when that was the
-## last one, so there is no weapon left to drop.
-static func drop_live(game, player) -> bool:
-	player.nade_latch = false
-	var since := pin_tick(player)
-	if since < 0 or not game.is_authority or game.projectiles == null:
-		return false
-	var arsenal: GSWeaponArsenal = player.arsenal
-	var def: GSWeaponDef = arsenal.current_def()
-	var b := def.tuning as GSWeaponBallistics
-	if b == null or (def.uses_ammo() and arsenal.ammo().take(def.ammo_type, def.cost_per_use) <= 0):
-		return false
-	var fuse := arsenal.ticks_for(def, int(def.params[&"fuse_ticks"]))
-	var left := maxi(1, fuse - (game._tick - since))
-	var spawn := GSWeaponSpawn.make(StringName(def.params.get(&"projectile_id", def.id)), player.muzzle_position(),
-		player.controller.state.velocity * 0.5, player.player_id)
-	spawn.tick = game._tick
-	spawn.fuse_ticks = left
-	spawn.damage = b.damage
-	spawn.damage_type = b.damage_type
-	spawn.gravity_scale = maxf(b.gravity_scale, 1.0)
-	spawn.radius = b.radius
-	spawn.life_ticks = maxi(arsenal.ticks_for(def, b.life_ticks), left + 1)
-	spawn.splash_radius = b.splash_radius
-	spawn.splash_damage = b.splash_damage
-	spawn.meta[&"dropped"] = true
-	game.projectiles.launch(spawn)
-	return def.uses_ammo() and arsenal.ammo().count(def.ammo_type) < def.cost_per_use
-
-
 ## Whether [param spawn] is a grenade whose fuse ran out before it was thrown.
 static func went_off_in_hand(spawn: GSWeaponSpawn) -> bool:
 	return spawn.fuse_ticks <= 0 and spawn.meta.has("cooked_ticks")

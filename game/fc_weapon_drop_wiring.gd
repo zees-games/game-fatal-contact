@@ -278,14 +278,3 @@ static func class_def_of(game, id: int) -> GSPlayerClassDef:
 ## as nothing, so the weapon got the no-model box, drawn at full size and floating off it.
 static func look(weapon_id: StringName, now: bool = false) -> Node3D:
 	return GSSimWeaponTicks.fc_look(weapon_id, now, _looked)
-
-
-## Called by the player as it dies, before its arsenal is disabled (a dead arsenal gives up nothing).
-static func drop_for_death(game, player) -> void:
-	reset_drop_key(game, player.player_id)
-	if FcGrenadeCook.drop_live(game, player):
-		return
-	if game.weapon_drops == null or not game.is_authority or not game.weapon_drops_allowed():
-		return
-	var state: Variant = player.controller.state
-	var _gun: Variant = game.weapon_drops.drop_dead(player.arsenal, state.position + Vector3.UP, state.velocity * 0.5 + Vector3.UP * 2.0, player.player_id, class_def_of(game, player.player_id))
