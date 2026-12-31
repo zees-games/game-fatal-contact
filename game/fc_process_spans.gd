@@ -1,4 +1,4 @@
-extends Node
+extends GSSimFcProcessSpans
 
 const FcFrameProbe := preload("fc_frame_probe.gd")
 
@@ -9,13 +9,6 @@ const FcFrameProbe := preload("fc_frame_probe.gd")
 ## This node's process_priority; its last child runs at the negative of it.
 const EDGE := -1000000
 
-const PF_HEAD := &"arena.pf_head"
-const PF_HEAD_SIGNALS := &"arena.pf_head_signals"
-const PF_NODES := &"arena.pf_nodes"
-const PF_TAIL := &"arena.pf_tail"
-const PF_TAIL_MSGQ := &"arena.pf_tail_msgq"
-const PF_TAIL_TIMERS := &"arena.pf_tail_timers"
-
 ## Depth from the root to put split markers down to; 0 is off. From `--pf_split N`.
 var split_depth := 0
 ## Most markers to put in; 0 is no cap. From `--pf_split_max M`.
@@ -23,19 +16,7 @@ var split_max := 0
 ## Splits pf_tail_msgq by the marker that queued each deferred call. From `--pf_msgq 1`.
 var msgq_split := false
 
-var _frame_usec := 0
-var _late_usec := 0
-var _late_connected := false
-var _split_done := false
-var _open_name := &""
-var _open_usec := 0
-var _first_usec := 0
-var _last_usec := 0
-var _msgq_usec := 0
-var _on_msgq := Callable()
-var _on_timers := Callable()
-var _mq_name := &""
-var _mq_usec := 0
+var _cost: GDScript = GSFrameCost
 var _added := {}
 
 ## The probe with `--pf_msgq 1` on, for [method mq_here]; null otherwise.
@@ -64,92 +45,6 @@ func _ready() -> void:
 	msgq_split = split_depth > 0 and FcFrameProbe.launch_value("pf_msgq") == "1"
 	if msgq_split:
 		_mq_probe = self
-	_on_msgq = _tail_msgq
-	_on_timers = _tail_timers
-
-
-func _enter_tree() -> void:
-	var _a := get_tree().process_frame.connect(_on_process_frame)
-	# Connected before the profiler starts recording, so this runs ahead of its own frame_pre_draw stamp.
-	var _b := RenderingServer.frame_pre_draw.connect(_on_pre_draw)
-
-
-func _exit_tree() -> void:
-	get_tree().process_frame.disconnect(_on_process_frame)
-	if _late_connected:
-		get_tree().process_frame.disconnect(_on_process_frame_late)
-	RenderingServer.frame_pre_draw.disconnect(_on_pre_draw)
-
-
-func _on_process_frame() -> void:
-	_frame_usec = Time.get_ticks_usec() if GSFrameCost.trace else 0
-	_late_usec = 0
-
-
-## Connected once the trace is on, so after every other `process_frame` handler: the time from the first handler to
-## this one is the handlers and resumed coroutines, the time from here to the first `_process` is the message queue.
-func _on_process_frame_late() -> void:
-	_late_usec = Time.get_ticks_usec() if GSFrameCost.trace else 0
-
-
-func _connect_late() -> void:
-	_late_connected = true
-	if not get_tree().process_frame.is_connected(_on_process_frame_late):
-		var _c := get_tree().process_frame.connect(_on_process_frame_late)
-
-
-func _process(_delta: float) -> void:
-	if not GSFrameCost.trace:
-		_first_usec = 0
-		return
-	var now := Time.get_ticks_usec()
-	if not _late_connected:
-		_connect_late()
-	if _frame_usec > 0:
-		GSFrameCost.span(PF_HEAD, _frame_usec, now - _frame_usec)
-		if _late_usec > _frame_usec:
-			GSFrameCost.span(PF_HEAD_SIGNALS, _frame_usec, _late_usec - _frame_usec)
-	_first_usec = now
-	if msgq_split:
-		call_deferred(&"mq_mark", &"arena.mq.head")
-	if split_depth > 0 and not _split_done:
-		_split_done = true
-		_put_markers.call_deferred()
-
-
-func reach_last() -> void:
-	if not GSFrameCost.trace:
-		_last_usec = 0
-		return
-	var now := Time.get_ticks_usec()
-	_close_split(now)
-	if _first_usec > 0:
-		GSFrameCost.span(PF_NODES, _first_usec, now - _first_usec)
-	_last_usec = now
-	_msgq_usec = 0
-	if split_depth > 0:
-		_on_msgq.call_deferred()
-		var _c := get_tree().create_timer(0.0, true, false, false).timeout.connect(_on_timers)
-
-
-func _tail_msgq() -> void:
-	if _last_usec <= 0:
-		return
-	var now := Time.get_ticks_usec()
-	_close_mq(now)
-	GSFrameCost.span(PF_TAIL_MSGQ, _last_usec, now - _last_usec)
-	_msgq_usec = now
-
-
-## From a marker's deferred call (`--pf_msgq 1`): closes the open queue span and opens [param span_name].
-func mq_mark(span_name: StringName) -> void:
-	if _last_usec <= 0:
-		_mq_usec = 0
-		return
-	var now := Time.get_ticks_usec()
-	_close_mq(now)
-	_mq_name = span_name
-	_mq_usec = now
 
 
 ## Bills the deferred calls queued from here on, until the next mark, to [param span_name]
@@ -157,36 +52,6 @@ func mq_mark(span_name: StringName) -> void:
 static func mq_here(span_name: StringName) -> void:
 	if _mq_probe != null:
 		_mq_probe.call_deferred(&"mq_mark", span_name)
-
-
-func _close_mq(now: int) -> void:
-	if _mq_usec > 0:
-		GSFrameCost.span(_mq_name, _mq_usec, now - _mq_usec)
-	_mq_usec = 0
-
-
-func _tail_timers() -> void:
-	if _msgq_usec <= 0:
-		return
-	var now := Time.get_ticks_usec()
-	GSFrameCost.span(PF_TAIL_TIMERS, _msgq_usec, now - _msgq_usec)
-	_msgq_usec = 0
-
-
-## From a split marker: closes the open split span and opens [param span_name].
-func split_mark(span_name: StringName) -> void:
-	if not GSFrameCost.trace:
-		return
-	var now := Time.get_ticks_usec()
-	_close_split(now)
-	_open_name = span_name
-	_open_usec = now
-
-
-func _close_split(now: int) -> void:
-	if _open_usec > 0:
-		GSFrameCost.span(_open_name, _open_usec, now - _open_usec)
-	_open_usec = 0
 
 
 func _put_markers() -> void:
@@ -285,35 +150,17 @@ static func _kind(n: Node) -> String:
 	return n.get_class()
 
 
-func _on_pre_draw() -> void:
-	if _last_usec <= 0 or not GSFrameCost.trace:
-		return
-	# A microsecond short: a span ending past the profiler's own pre-draw stamp would sit beside the process
-	# phase instead of inside it.
-	var now := Time.get_ticks_usec() - 1
-	if now > _last_usec:
-		GSFrameCost.span(PF_TAIL, _last_usec, now - _last_usec)
-	_last_usec = 0
-
-
-class _Mark extends Node:
+class _Mark extends GSSimFcProcessEdge:
 	var first: Node = null
 	var span_name := &""
 	var mq_name := &""
+	var last := false
 
 	func _init() -> void:
 		name = "PfMark"
 		process_mode = Node.PROCESS_MODE_ALWAYS
 
-	func _process(_delta: float) -> void:
-		first.call(&"split_mark", span_name)
-		if not mq_name.is_empty() and GSFrameCost.trace:
-			first.call_deferred(&"mq_mark", mq_name)
 
-
-class _Last extends Node:
+class _Last extends GSSimFcProcessEdge:
 	var first: Node = null
-
-	func _process(_delta: float) -> void:
-		first.call(&"reach_last")
-
+	var last := true

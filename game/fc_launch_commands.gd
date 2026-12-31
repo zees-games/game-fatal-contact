@@ -1,4 +1,4 @@
-extends Node
+extends GSSimFcLaunchNode
 
 ## Console lines given at launch: `-- +bot_quota 8 +profiler_overlay 1`. Every `+name value...` among the user arguments is one line for the local console, run once the console knows the name: the only way to set a client console var in a build with no keyboard at hand
 ## (an exported release started by a script to be profiled). A name given twice runs once, with the last value, so a launcher can put its defaults first and whatever the person typed after.
@@ -50,26 +50,6 @@ func start(on: Object, lines: Array[String]) -> int:
 
 func _ready() -> void:
 	set_process(not _pending.is_empty())
-
-
-func _process(delta: float) -> void:
-	_waited += delta
-	if _any_claimed():
-		set_process(false)
-		_run_ready.call_deferred()
-	elif _waited >= WAIT_SECONDS:
-		set_process(false)
-		_give_up.call_deferred()
-
-
-## Whether the console claims any waiting line yet; the frame's whole cost until one does.
-func _any_claimed() -> bool:
-	if console == null or not is_instance_valid(console):
-		return false
-	for line: String in _pending:
-		if bool(console.call(&"claims", line.get_slice(" ", 0))):
-			return true
-	return false
 
 
 func _give_up() -> void:

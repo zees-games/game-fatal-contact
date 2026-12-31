@@ -1,4 +1,4 @@
-extends Node
+extends GSSimFcOwnerNode
 ## The solo server process obeying its owner: the one loopback player it was started for runs its console (bot_quota, bot_difficulty, sv_cheats, fc_mode and the rest) and two verbs of its own:
 ## `host_change <map|-> [mode]`, awaited so the answer is the real result, `host_pause 0|1`, and `host_local <id>` for a map dropped onto the client's window (its M menu lists this process's catalogue).
 
@@ -25,26 +25,6 @@ func setup(with_server: GSServer, with_module: FcModule) -> void:
 	if module.maps != null and module.maps.session != null:
 		var catalogue: GSMapCatalogue = module.maps.session.catalogue
 		var _adopted := FcMaps.adopt_delivered(catalogue, FcMaps.standalone_keys(catalogue))
-
-
-## `bot_quota N` means N players, the owner included, as solo counts it: the server's `fill`.
-## Only once the owner is in; before that `fill` would add a bot in the owner's place.
-func _process(_delta: float) -> void:
-	if owner_peer() == 0:
-		return
-	set_process(false)
-	var quota: GSBotQuota = module.get("_bot_quota")
-	if quota != null and quota.mode_cvar != null:
-		quota.quota_cvar.force_set(String.num_int64(quota.quota_cvar.get_int() + 1))
-		quota.mode_cvar.force_set("fill")
-
-
-## The first remote session: the client that started this process.
-func owner_peer() -> int:
-	for session: GSClientSession in server.sessions():
-		if not session.local:
-			return session.peer_id
-	return 0
 
 
 func _on_line(peer_id: int, seq: int, line: String) -> void:
