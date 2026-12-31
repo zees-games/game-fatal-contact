@@ -1,4 +1,4 @@
-extends RefCounted
+extends GSSimFcProjectileWire
 
 const FcSideLoops := preload("fc_side_loops.gd")
 const FcGadgets := preload("fc_gadgets.gd")
@@ -137,6 +137,7 @@ const SHOOTER_INSIDE_MAX_SEC := 0.5
 const IMPACT_LIFT := 0.05
 
 
+var _flying_type: Script = Flying
 var _live: Array[Flying] = []
 var _combat: GSCombatManager = null
 var _world: Object = FcSideLoops.make_native(&"GSSimFcWorld", &"fly")
@@ -188,12 +189,6 @@ func setup(combat: GSCombatManager, gravity: float = 20.0) -> void:
 	_combat = combat
 	_gravity = gravity
 	_rows.set_combat(combat, THROWER_GRACE_SEC, SHOOTER_INSIDE_MAX_SEC, IMPACT_LIFT)
-
-
-## Puts [param spawn] in the air. A hand grenade leaves with an arm's lift on the authority, and the spawn carries it.
-# native-twin: GSSimFcWorld.launch
-func launch(spawn: GSWeaponSpawn) -> void:
-	_world.launch(self, spawn, Flying.new())
 
 
 func live_count() -> int:

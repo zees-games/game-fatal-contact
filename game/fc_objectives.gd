@@ -1,9 +1,11 @@
-extends Node
+extends GSSimFcObjectiveWire
 
 const FcPlayer := preload("fc_player.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcFlagView := preload("fc_flag_view.gd")
 const FcFlagCarry := preload("fc_flag_carry.gd")
+var _carry_wire: Script = FcFlagCarry
+var _point_wire: Script = preload("fc_control_points.gd")
 const FcControlPoints := preload("fc_control_points.gd")
 const FcSideLoops := preload("fc_side_loops.gd")
 
@@ -255,23 +257,6 @@ func ctf_wire_text(tick: int, force: bool = false) -> String:
 	return _wire_native.ctf_wire_text(self, tick, force)
 
 
-## A client applies what the server sent.
-func apply_ctf_text(text: String) -> void:
-	if layout == CP:
-		_apply_cp_text(text)
-		return
-	if ctf == null or game.is_authority:
-		return
-	var parsed: Variant = JSON.parse_string(text)
-	if parsed is Dictionary:
-		ctf.apply_wire(parsed)
-		var view: Variant = (parsed as Dictionary).get("view")
-		if view is Dictionary:
-			game.ctf_view.indicator = int(view.get("i", 1)) != 0
-			game.ctf_view.see_through = int(view.get("x", 1)) != 0
-		FcFlagCarry.read_wire(self, parsed)
-
-
 # Control point.
 
 ## Who made the last capture: the player a sweep is credited to.
@@ -343,20 +328,6 @@ static func _side_name(team: int) -> String:
 		BLUE:
 			return "Blue"
 	return "Team %d" % team
-
-
-func _apply_cp_text(text: String) -> void:
-	if manager == null or game.is_authority:
-		return
-	var parsed: Variant = JSON.parse_string(text)
-	if not (parsed is Dictionary) or not ((parsed as Dictionary).get("cp") is Dictionary):
-		return
-	manager.apply_wire((parsed as Dictionary)["cp"])
-	for obj in FcControlPoints.line_of(manager):
-		var was := int(_cp_owners.get(obj.id(), obj.owner_team))
-		if was != obj.owner_team and obj.owner_team > 0:
-			game.cp_seen.emit(&"captured", obj.id(), obj.owner_team)
-	_cp_owners = _cp_owners_now()
 
 
 ## Movement multiplier for a player: the carrier slowdown, else 1.

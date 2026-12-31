@@ -3,6 +3,10 @@ extends "fc_net_bridge_world.gd"
 var _wire_log: Script = GSLog
 var _wire_clip: Script = GSKillViewClip
 var _wire_content: Script = FcContent
+var _wire_spawn: Script = GSWeaponSpawn
+var _wire_marks: Script = KillPov.Marks
+var _wire_fittings: Script = preload("fc_fittings.gd")
+var _wire_attach: Script = GSWeaponAttachRequest
 
 const KillPov := preload("fc_kill_pov.gd")
 const FcAttach := preload("fc_attach.gd")
@@ -205,12 +209,3 @@ func remove_bot(session_id: int) -> void:
 			net.registry.unregister(identity.net_id)
 
 	game.remove_player(session_id)
-
-
-## A launch the server announced, flown here as a copy. Client side.
-func _mirror_launch(launch: Dictionary) -> void:
-	if game == null or game.projectiles == null:
-		return
-
-	var id := FcContent.weapon_at(int(launch["weapon"]))
-	game.projectiles.launch(FcEvents.spawn_from_launch(launch, id))

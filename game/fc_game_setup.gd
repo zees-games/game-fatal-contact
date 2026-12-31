@@ -142,38 +142,6 @@ func map_movement() -> Dictionary:
 ## Sets movement rules (key -> number, see [constant FcPlayer.MOVEMENT_RULES]) for
 ## every player now and later. On a server, the bridge forwards them to clients; on a
 ## client, this is where RULES lands.
-func set_movement_rules(rules: Dictionary) -> void:
-	for key in rules:
-		if FcPlayer.MOVEMENT_RULES.has(String(key)) or SHOW_RULES.has(String(key)):
-			movement_rules[String(key)] = float(rules[key])
-
-	for player in players():
-		player.apply_movement_rules(movement_rules)
-
-		if rules.has("surf") or rules.has("surf_air_accelerate"):
-			player.apply_map_movement(map_movement())
-
-	if not is_authority and rules.has("mode_index"):
-		var all := FcModes.all()
-		var index := int(rules["mode_index"])
-		if index >= 0 and index < all.size() and (shown_mode == null or shown_mode.id != all[index].id):
-			shown_mode = all[index]
-			shown_mode.set_gun_game_teams(gungame_teams)
-			if map != null:
-				_reconcile_client_objectives()
-			mode_shown.emit(shown_mode)
-
-	if is_authority and rules.has("killcam"):
-		apply_match_limits()
-
-	if not is_authority and rules.has("fire_buffer"):
-		fire_buffer_seconds = float(rules["fire_buffer"])
-
-	if not is_authority and rules.has("max_unlag_ms"):
-		max_unlag_ms = float(rules["max_unlag_ms"])
-
-	movement_rules_changed.emit(movement_rules)
-
 ## Tells clients which mode this is, by its index in the catalogue they share. Server side.
 func _announce_mode() -> void:
 	if is_authority and mode != null:
@@ -422,15 +390,6 @@ func _on_gungame_cvar(cvar_name: String, value: String) -> void:
 
 
 ## The server's jail state, on a client: the rules in ticks and when the gate was last opened.
-func apply_jail_state(told: Dictionary) -> void:
-	if map == null or map.jail == null:
-		return
-	var jail: RefCounted = map.jail
-	jail.enabled = bool(told["enabled"])
-	jail.open_ticks = int(told["open_ticks"])
-	jail.cooldown_ticks = int(told["cooldown_ticks"])
-	jail.opened_at = int(told["opened_at"])
-
 func start(tick: int = 0) -> void:
 	_activity.flush(match_node)
 	_tick = tick

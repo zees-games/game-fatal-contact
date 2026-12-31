@@ -54,7 +54,3 @@ func _apply_more_event(reader: GSNetReader) -> void:
 		FcKnifeEvents.More.HOMING, FcKnifeEvents.More.MINE_BLOWN, FcKnifeEvents.More.FLARE:
 			if game != null and game.projectiles != null:
 				game.projectiles.gadgets.receive(more, reader, game.projectiles)
-		FcKnifeEvents.More.RESPAWN_WAIT:
-			var wait := FcRespawnWire.read_wait(reader)
-			if bool(wait["ok"]) and game != null:
-				game.respawn_delay.note(int(wait["victim"]), float(wait["sec"]))

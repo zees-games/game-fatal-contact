@@ -464,18 +464,6 @@ func _resolve_shot(shot: GSShot, view_tick: float) -> void:
 
 
 ## A client takes the server's sides (`FcEvents.Kind.TEAM` text, `id:team;...`; empty for none).
-func apply_teams_text(text: String) -> void:
-	replicated_teams.clear()
-	for part in text.split(";", false):
-		var pair := part.split(":")
-		if pair.size() == 2 and pair[0].is_valid_int() and pair[1].is_valid_int():
-			replicated_teams[int(pair[0])] = int(pair[1])
-	for id in player_ids():
-		var player := player_for(id)
-		if player != null:
-			player.team = team_of(id)
-
-
 ## The side with [param team_id], or null (a free-for-all, nobody).
 func team_def(team_id: int) -> GSTeam:
 	for side in teams():

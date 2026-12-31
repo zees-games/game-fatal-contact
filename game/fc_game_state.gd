@@ -1,5 +1,5 @@
 @tool
-extends Node
+extends GSSimFcRulesNode
 
 ## State and signals of [FcGame], split out so the game file holds its behaviour.
 
@@ -21,6 +21,7 @@ const FcPaths := preload("fc_paths.gd")
 const FcSolidBody := preload("fc_solid_body.gd")
 const FcMode := preload("fc_mode.gd")
 const FcModes := preload("fc_modes.gd")
+var _rule_modes: Script = FcModes
 const FcObjectives := preload("fc_objectives.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcPlayerStack := preload("fc_player_stack.gd")
