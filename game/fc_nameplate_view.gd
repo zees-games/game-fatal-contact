@@ -28,7 +28,6 @@ static func warm_health_tag() -> void:
 ## alone, made with the first body it watches; null, with one error logged, when the library lacks it: then no tag is drawn.
 static var _names: Object = null
 static var _names_asked: bool = false
-static var _tell := Callable()
 ## [method tell_tag_rules]'s lists, kept between calls: the modes, the numbers, and what only changes how a tag is drawn.
 static var _tag_modes := PackedInt64Array()
 static var _tag_numbers := PackedFloat64Array()
@@ -41,8 +40,6 @@ var _tag_own_rules: int = -1
 var _shown_bar: bool = false
 var _shown_named: bool = false
 var _shown_opacity: float = 1.0
-## Whether [member _health_tag] takes a bar style; an older gs-ui's does not.
-var _tag_styled: bool = false
 ## Whether that body was hurt less than HEALTH_TAG_SEC ago, as gs-sim keeps it.
 var _tag_hurt: bool = false
 
@@ -52,7 +49,7 @@ static func make_name_tags() -> Object:
 	if not _names_asked:
 		_names_asked = true
 		_names = _TagLoops.make_native(&"GSSimNameTags", &"step")
-		_tell = _tell_tag
+		_names.configure_fc(TagRules, GSHealthTag)
 		_tag_modes.resize(8)
 		_tag_numbers.resize(11)
 		_tag_look.resize(8)
@@ -104,7 +101,7 @@ static func step_name_tags(camera: Camera3D, delta: float) -> void:
 		return
 	var lap := FcFrameProbe.lap_start()
 	_names.step(delta, camera, not FcKillPov.is_replay_camera(camera), TagRules.viewer_id, TagRules.viewer_team,
-		FcPlayerTunables.stand_height_m(), _tell)
+		FcPlayerTunables.stand_height_m(), Callable())
 	FcFrameProbe.lap(&"r_tag", lap)
 
 
@@ -126,33 +123,6 @@ func clear_name_tag() -> void:
 		_names.remove(self)
 	if _health_tag != null:
 		_health_tag.visible = false
-
-
-## Draws [param body]'s tag, made on first need, and returns it. gs-sim calls it only when what the tag shows changed or its bar is easing.
-# hot-script: hud what a tag draws; gs-sim says when.
-static func _tell_tag(body: Node3D, frac: float, bar: bool, named: bool, friend: bool, opacity: float, tag_scale: float, delta: float) -> Node3D:
-	return body._draw_tag(frac, bar, named, friend, opacity, tag_scale, delta)
-
-
-func make_health_tag() -> void:
-	_health_tag = GSHealthTag.new()
-	_tag_styled = _health_tag.has_method(&"configure")
-	add_child(_health_tag)
-
-
-# hot-script: hud what a tag draws; gs-sim says when.
-func _draw_tag(frac: float, bar: bool, named: bool, friend: bool, opacity: float, tag_scale: float, delta: float) -> Node3D:
-	if _health_tag == null:
-		make_health_tag()
-	# An older gs-ui (the shell's) has no such member and draws every plate through walls, and no configure: the classic bar stays.
-	if &"friend_through_walls" in _health_tag:
-		_health_tag.set(&"friend_through_walls", TagRules.through_walls_on())  # perf-lint: allow dynamic_call the shell's gs-ui may lack the member
-	if _tag_styled:
-		_health_tag.configure(TagRules.team_bar_width, TagRules.team_bar_height, TagRules.team_bar_style == 1)
-	_health_tag.set(&"enemy_plate", TagRules.enemy_colour)  # perf-lint: allow dynamic_call only when something on the tag changed
-	var tone := TagRules.bar_tone(friend) if TagRules.bar_colour_mode == &"team" else Color(0, 0, 0, 0)
-	_health_tag.update(frac, bar, named, display_name, friend, delta, tone, tag_scale, opacity)
-	return _health_tag
 
 
 ## A body whose script replaces one of the three rules below: what gs-sim draws of it, as (1 bar + 2 name, opacity, distance fade).
