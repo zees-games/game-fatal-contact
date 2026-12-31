@@ -8,7 +8,6 @@ const FcPlayerBody := preload("fc_player_sim.gd")
 static var passes: int = 0
 static var refused: int = 0
 
-const PLAYER_HOOKS: PackedStringArray = ["head_gate"]
 
 var _native: Object = null
 var _missing := false
@@ -24,11 +23,6 @@ func ready() -> Object:
 			push_error("the server tick needs gs-sim API 214 (GSSimRosterWalk.tell); every turn is walked whole")
 			return null
 		_native = ClassDB.instantiate(&"GSSimRosterWalk")
-		_native.setup(is_plain)
+		_native.setup(Callable())
 		_native.rules(AwWeaponRig.Role.SERVER, GSWeaponCommand.BUTTON_AIM)
 	return _native
-
-
-## Whether [param player] answers its gate as the stock script does.
-static func is_plain(player: Object) -> bool:
-	return not GSNativeHooks.overridden(player, FcPlayerBody, PLAYER_HOOKS, "roster walk")

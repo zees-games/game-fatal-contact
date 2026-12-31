@@ -26,9 +26,6 @@ const TURNS := 5
 const LET_GO := 7
 const SPENT := 8
 
-const PLAYER_HOOKS: PackedStringArray = ["tick_post_head", "_post_tail", "_post_head", "_visit_map_volumes",
-	"_volumes_send", "_volumes_skip", "fit_hitboxes_to_crouch"]
-const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
 
 ## Turns since start finished here, and those handed back to script.
 static var taken := 0
@@ -58,7 +55,7 @@ func make_native() -> Object:
 		return null
 	_native = ClassDB.instantiate(&"GSSimRosterTurn")
 	_newest = weakref(_native)
-	_native.setup(is_plain, FcPlayerBody.BUTTON_AIM, FcFlashlight.BUTTON, FcVolumePrefilter.SLACK)
+	_native.setup(Callable(), FcPlayerBody.BUTTON_AIM, FcFlashlight.BUTTON, FcVolumePrefilter.SLACK)
 	return _native
 
 
@@ -111,10 +108,3 @@ static func runs_ready() -> bool:
 	if _runs < 0:
 		_runs = int(GSAddonApi.build_level("gs_player_controller") >= RUN_LEVEL)
 	return _runs == 1
-
-
-## Whether [param player] finishes its tick as the stock scripts do. Its muzzle, hitboxes and flashlight are always asked of
-## its own script.
-static func is_plain(player: Object) -> bool:
-	return not GSNativeHooks.overridden(player, FcPlayerBody, PLAYER_HOOKS, "roster turn") \
-			and not GSNativeHooks.overridden(player.health, GSHealth, HEALTH_HOOKS, "roster turn")

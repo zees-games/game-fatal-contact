@@ -6,8 +6,6 @@ extends RefCounted
 const FcPlayerBody := preload("fc_player_sim.gd")
 
 ## The hooks a player and a controller may define again; one that does keeps its own.
-const PLAYER_HOOKS: PackedStringArray = ["pre_head", "pre_apply"]
-const CONTROLLER_HOOKS: PackedStringArray = ["apply_command", "previous_position", "has_external_velocity"]
 ## [code]GSFpsCommand[/code]'s script, whose clean-up gs-sim knows.
 const COMMAND: Script = preload("res://addons/gs_player_controller/fp/core/gs_fps_command.gd")
 
@@ -18,7 +16,7 @@ var _native: Object = null
 func ready(keys: int) -> Object:
 	if _native == null:
 		_native = ClassDB.instantiate(&"GSSimRosterFill")
-		_native.setup(is_plain, COMMAND, GSFpsState.Mode.GROUND, keys)
+		_native.setup(Callable(), COMMAND, GSFpsState.Mode.GROUND, keys)
 	return _native
 
 
@@ -26,9 +24,3 @@ func ready(keys: int) -> Object:
 func clear() -> void:
 	if _native != null:
 		_native.clear()
-
-
-## Whether [param player] and its controller start a tick as the stock scripts do.
-static func is_plain(player: Object) -> bool:
-	return not GSNativeHooks.overridden(player, FcPlayerBody, PLAYER_HOOKS, "roster fill") \
-			and not GSNativeHooks.overridden(player.controller, GSFpsController, CONTROLLER_HOOKS, "roster fill")

@@ -12,7 +12,6 @@ const FIRED := 4
 ## Turns ended here since start.
 static var ended: int = 0
 
-const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
 const ARSENAL_HOOKS: PackedStringArray = ["current_slot"]
 ## Flags of [code]throwers[/code]: the throwable is up, its last throw's trigger is still down.
 const IN_HAND := 1
@@ -28,17 +27,12 @@ var _native: Object = FcSideLoops.make_native(&"GSSimRosterGuns", &"finish_guard
 
 func _init() -> void:
 	if _native != null:
-		_native.setup(is_plain)
+		_native.setup(Callable())
 
 
 func clear() -> void:
 	if _native != null:
 		_native.clear()
-
-
-## Whether [param player] is protected as the stock health has it.
-static func is_plain(player: Object) -> bool:
-	return not GSNativeHooks.overridden(player.health, GSHealth, HEALTH_HOOKS, "roster guns")
 
 
 ## Whether [param arsenal] names its slot as the stock one does.

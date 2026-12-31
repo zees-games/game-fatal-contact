@@ -16,7 +16,6 @@ const FIRSTS := 5
 static var taken := 0
 static var refused := 0
 
-const HEALTH_HOOKS: PackedStringArray = ["is_protected"]
 
 var _native: Object = null
 var _delta := -1.0
@@ -26,7 +25,7 @@ var _delta := -1.0
 func ready(delta: float) -> Object:
 	if _native == null:
 		_native = ClassDB.instantiate(&"GSSimRosterLeave")
-		_native.setup(is_plain, FcPlayerBody.BUTTON_AIM)
+		_native.setup(Callable(), FcPlayerBody.BUTTON_AIM)
 	if delta != _delta:
 		_delta = delta
 		_native.follow(delta, FcVolumePrefilter.SLACK)
@@ -37,8 +36,3 @@ func ready(delta: float) -> Object:
 func clear() -> void:
 	if _native != null:
 		_native.clear()
-
-
-## Whether [param player]'s health leaves its quiet turns to gs-sim (no script of its own answers `is_protected`). The muzzle is always asked of its script.
-static func is_plain(player: Object) -> bool:
-	return not GSNativeHooks.overridden(player.health, GSHealth, HEALTH_HOOKS, "roster leave")
