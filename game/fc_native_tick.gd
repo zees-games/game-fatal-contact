@@ -55,7 +55,7 @@ var native: Object = null
 ## gs-sim's resident player state (`GSSimPlayerState`), made with [member native].
 var state: Object = null
 ## Each bound player's row by id, and the roster rebuild ([member FcGame._roster_gen]) they were bound at.
-var _state_rows: Dictionary[int, FcPlayerRow] = {}
+var _state_rows: Dictionary[int, GSSimFcPlayerRow] = {}
 var _state_gen := -1
 var _state_ok := false
 var _world: Object = null
@@ -133,31 +133,3 @@ func _bind_native(batch: GSFpsMotorBatch, events: GSFpsTickEvents) -> bool:
 ## Whether every player of the roster built at [param gen] has its row in [member state], in roster order.
 func state_holds(gen: int) -> bool:
 	return _state_ok and state != null and gen == _state_gen
-
-
-## Gives every player of [param roster] a resident row, drops the rows of those who left and sets the order the tick
-## runs them in; false when a player is not built (it has no row).
-func _bind_rows(roster: Array[FcPlayer], ids: PackedInt64Array) -> bool:
-	var slots := PackedInt64Array()
-	var kept: Dictionary[int, FcPlayerRow] = {}
-	var whole := true
-	for i in range(roster.size()):
-		var p := roster[i]
-		if p == null or p.controller == null or p.health == null or p.arsenal == null:
-			whole = false
-			continue
-		var id := ids[i]
-		var row: FcPlayerRow = p.state_row
-		if not row.is_for(state, p.health, p.controller.motor):
-			# The id's former player first: a row is one id's.
-			if _state_rows.has(id):
-				_state_rows[id].release()
-			row.bind(state, id, p.team, p.health, p.arsenal, p.controller.motor)
-		kept[id] = row
-		var _a := slots.append(row.slot)
-	for id: int in _state_rows:
-		if not kept.has(id):
-			_state_rows[id].release()
-	_state_rows = kept
-	var set_ok: bool = state.set_roster(slots)
-	return whole and set_ok

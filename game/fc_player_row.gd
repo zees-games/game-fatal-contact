@@ -1,12 +1,13 @@
-extends RefCounted
+extends GSSimFcPlayerRow
 
 ## One player's row in gs-sim's resident table (`GSSimPlayerState`): team, vitals, heights and held weapon, written on change and
 ## never copied per tick (GSHealth signals, [signal GSWeaponArsenal.held_changed], the team setter, [method push_vitals]).
 ## The motor's row joins by [member GSFpsMotor.batch_key]; [FcNativeTick] binds and releases it.
 
 const FcContent := preload("fc_content.gd")
-const FcNativeVitals := preload("fc_native_vitals.gd")
 const FcPlayerTunables := preload("fc_player_tunables.gd")
+var _body_config: GDScript = FcPlayerTunables
+var _wire_roles: GDScript = FcContent.Roles
 const CLASS := &"GSSimPlayerState"
 const TICK_CLASS := &"GSSimServerTick"
 ## `GSSimServerTick`'s level with `state` and `begin_state`.
@@ -98,145 +99,10 @@ static func _build_status() -> bool:
 	return true
 
 
-## Whether this row is [param health]'s and [param motor]'s in [param table].
+## Whether this row belongs to this body in the resident table.
 func is_for(table: Object, health: GSHealth, motor: GSFpsMotor) -> bool:
 	return slot >= 0 and _table == table and _health == health and _motor == motor
 
 
-## Takes player [param id]'s row in [param table], writes every value and follows the changes from here on.
-func bind(table: Object, id: int, team: int, health: GSHealth, arsenal: GSWeaponArsenal, motor: GSFpsMotor) -> void:
-	release()
-	_table = table
-	_health = health
-	_arsenal = arsenal
-	_motor = motor
-	slot = table.add(id)
-	push_team(team)
-	push_heights()
-	owns_regen = FcNativeVitals.available()
-	if owns_regen:
-		# By name: an older gs-combat has no regen_changed.
-		var _r := health.connect(&"regen_changed", push_regen)
-		push_regen()
-	else:
-		push_vitals()
-	push_weapon()
-	# By name: an older gs-player-controller or gs-weapon must still parse this file and take the script's rows.
-	motor.set(&"batch_key", slot)  # perf-lint: allow dynamic_call once per bind; an older gs-player-controller has no batch_key
-	var _c := health.damaged.connect(_on_damage)
-	_c = health.died.connect(_on_damage)
-	_c = health.healed.connect(_on_healed)
-	_c = health.revived.connect(push_vitals)
-	_c = health.armour_changed.connect(_on_armour)
-	_c = arsenal.connect(&"held_changed", push_weapon)
-	_lane_push = Callable(arsenal, &"lane_push")
-	_buttons = -2
-	lane_tick = -1
-	_idle_rev = -1
-	gate_stale = true
-	_guard_told = false
-	guard_linked = GSAddonApi.build_level("gs_combat") >= GSC_GUARD_LEVEL
-	if guard_linked:
-		# By name: an older gs-combat has no protection_changed. Connected whatever the cvar says, so turning it on misses nothing.
-		_c = health.connect(&"protection_changed", push_guard)
-		push_guard()
-
-
-## Gives the row back and stops following the player (who may be leaving the tree).
-func release() -> void:
-	if slot < 0:
-		return
-	if is_instance_valid(_health):
-		_health.damaged.disconnect(_on_damage)
-		_health.died.disconnect(_on_damage)
-		_health.healed.disconnect(_on_healed)
-		_health.revived.disconnect(push_vitals)
-		_health.armour_changed.disconnect(_on_armour)
-		if owns_regen:
-			_health.disconnect(&"regen_changed", push_regen)
-		if guard_linked:
-			_health.disconnect(&"protection_changed", push_guard)
-	if is_instance_valid(_arsenal):
-		_arsenal.disconnect(&"held_changed", push_weapon)
-	_motor.set(&"batch_key", -1)  # perf-lint: allow dynamic_call once per release; an older gs-player-controller has no batch_key
-	var _r: bool = _table.remove(slot)
-	slot = -1
-	owns_regen = false
-	guard_linked = false
-	_weapon = -1
-	_lane_push = Callable()  # perf-lint: allow dynamic_call once per release, drops the reference
-	lane_tick = -1
-	_table = null
-	_health = null
-	_arsenal = null
-	_motor = null
-
-
-func push_team(team: int) -> void:
-	if slot >= 0:
-		var _w: bool = _table.write(slot, COL_TEAM, float(team))
-
-
-## The eye and aim heights of the body in play ([method FcPlayerTunables.configure_body]).
-func push_heights() -> void:
-	if slot >= 0:
-		var _w: bool = _table.write(slot, COL_EYE_HEIGHT, FcPlayerTunables.eye_height_m())
-		_w = _table.write(slot, COL_AIM_HEIGHT, CHEST * FcPlayerTunables.stand_height_m() / 1.8)
-
-
-## The health node's values; call it after writing one of them directly (its own methods signal the change).
-func push_vitals() -> void:
-	if slot >= 0:
-		var _w: bool = _table.write_vitals(slot, _health.alive, _health.health, _health.max_health, _health.armour, _health.last_damage_tick)
-		if owns_regen:
-			regen_at = _table.regen_at(slot)
-
-
-## The regeneration rules, then the vitals: the max health is one of them.
-func push_regen() -> void:
-	if owns_regen:
-		var _w: bool = _table.write_regen(slot, _health.regen_per_second, _health.call(&"regen_delay_ticks"), _health.regen_ceiling)  # perf-lint: allow dynamic_call on a rule change; an older gs-combat has no regen_delay_ticks
-		push_vitals()
-
-
-func push_weapon() -> void:
-	if slot < 0:
-		return
-	var weapon := FcContent.weapon_index(_arsenal.current_def().id) if _arsenal.current_def() != null else 0
-	if weapon != _weapon:
-		_weapon = weapon
-		var _w: bool = _table.write(slot, COL_WEAPON, float(weapon))
-		# The walk's gate reads the weapon up: a grenade shuts it (FcGrenadeCook.in_hand).
-		gate_moved()
-
-
-## Something the walk's gate is worked out from changed: gs-sim answers this player's turn no more until it is written again.
-func gate_moved() -> void:
-	if gate_stale or slot < 0:
-		return
-	gate_stale = true
-	var _w: bool = _table.write_gate(slot, 0, 1.0, 0.0, -1, 0)
-
-
-## The health node's protection, written when it is not what was written last: on its signal.
-func push_guard() -> void:
-	var on := _health.invulnerable
-	var until := _health.invulnerable_until_tick
-	if _guard_told and on == _guard_on and until == _guard_until:
-		return
-	_guard_told = true
-	_guard_on = on
-	_guard_until = until
-	var _w: bool = _table.write_guard(slot, on, until)
-
-
-func _on_damage(_damage: GSDamage) -> void:
-	push_vitals()
-
-
-func _on_healed(_amount: float, _source: int) -> void:
-	push_vitals()
-
-
-func _on_armour(_value: float) -> void:
-	push_vitals()
+func bind(table: GSSimPlayerState, id: int, team: int, health: GSHealth, arsenal: GSWeaponArsenal, motor: GSFpsMotor) -> void:
+	bind_player(table, id, team, health, arsenal, motor)
