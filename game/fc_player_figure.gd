@@ -430,8 +430,7 @@ static func _sidearm_style() -> Resource:
 
 ## The probe that keeps the third-person camera out of walls (gs-core's [GSCameraProbe]), made once by the first such frame.
 func _make_third_person_probe() -> GSCameraProbe:
-	_tp_probe = GSCameraProbe.new(camera.get_world_3d(), third_person_mask)
-	return _tp_probe
+	return GSSimFcOwnView.make_probe(self, camera)
 
 
 ## Whether the body is drawn sliding: the replicated slide timer (net_flags), for bots, humans and remote copies alike.

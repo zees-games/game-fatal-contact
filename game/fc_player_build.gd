@@ -493,11 +493,8 @@ func apply_movement_rules(rules: Dictionary) -> void:
 
 ## The wall run's lean and turn of the drawn body, made once by the first turn (`GSSimFcOwnView`).
 func _make_body_motion() -> GSFpsViewMotion:
-	body_motion = GSFpsViewMotion.new()
-	body_motion.wall_run_body_roll = BODY_RULES.wall_run_body_roll
-	body_motion.wall_run_body_yaw = BODY_RULES.wall_run_body_yaw
-	_apply_body_rules()
-	return body_motion
+	return GSSimFcOwnView.make_body_motion(self)
+
 
 ## Makes this the player at this keyboard: the hands under [param view_model] and a rig that draws
 ## them, its tracers and its reports. Client side, once, on adoption.
