@@ -16,30 +16,16 @@ var _built_at: Dictionary[String, int] = {}
 var _built_frame := -1
 
 
-## The picture of weapon [param id], or null (ask [method pending] whether to ask again).
-func texture(id: StringName) -> Texture2D:
+## Discovery and loading run only for a model missing from the native slot cache.
+func _model_for(id: StringName) -> String:
 	var art := _art(id)
-	if art == null:
-		return null
-	if not _views.has(art.model_path):
+	return art.model_path if art != null else ""
+
+
+func _request_model(id: StringName) -> void:
+	var art := _art(id)
+	if art != null and not _views.has(art.model_path):
 		_build(art)
-		return null
-	var view: SubViewport = _views[art.model_path]
-	return view.get_texture() if view != null and _settled(art.model_path) else null
-
-
-## Whether a picture of [param id] is still on its way.
-func pending(id: StringName) -> bool:
-	var art := _art(id)
-	if art == null:
-		return false
-	if not _views.has(art.model_path):
-		return true
-	return _views[art.model_path] != null and not _settled(art.model_path)
-
-
-func _settled(path: String) -> bool:
-	return Engine.get_process_frames() - int(_built_at[path]) >= SETTLE_FRAMES
 
 
 ## The art to render for [param id]; null with no display, no model, or a gun drawn with another gun's model.

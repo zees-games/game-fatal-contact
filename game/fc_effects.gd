@@ -53,6 +53,7 @@ const ADMIN_KILL := &"arena_admin_kill"
 var game: Node = null
 
 var manager: GSEffectManager = null
+var _damage_hooks := GSSimFcWho.new()
 ## gs-sim's pass over how fast each player may run: the map's own speed (meta `fc_base_speed` on his tunables) times his
 ## effects' scale and the flag's. Always from the base: scaling the live value each tick would compound.
 var _speeds: Object = FcSideLoops.make_native(&"GSSimFcMoveSpeed", &"apply")
@@ -104,7 +105,7 @@ func _bind_combat() -> void:
 			"map": String(game.map.id) if game.map != null else "",
 		})
 		return
-	game.combat.resolver.adjust = adjust_damage
+	game.combat.resolver.adjust = _damage_hooks.adjust_damage.bind(self)
 	GSLog.debug(CHANNEL, "the per-hit hook is on the current resolver")
 
 
@@ -179,70 +180,7 @@ static func table(rate: int, protection_ticks: int = 0) -> Array[GSEffectDef]:
 
 ## gs-combat's per-hit hook. Mutates the damage in place, or refuses it.
 func adjust_damage(damage: GSDamage) -> void:
-	if manager == null or damage == null:
-		return
-
-	# [b]An administrator's slay is not a hit, and nothing here may veto it.[/b]
-	# `FcModTools.slay` switched god, buddha and `GSHealth`'s own spawn window off for
-	# the one event — and then this function refused it anyway, because spawn protection
-	# is three records and two of them are here: the `PROTECTED` effect and gs-spawn's
-	# ledger. So a slay inside the first second and a half of a life answered "The slay
-	# was refused: invulnerable", which is exactly the spawn-camping griefer an admin
-	# reaches for slay to stop. Found writing headless_admin's blind-and-beacon section,
-	# which slays a player who had just respawned.
-	if bool(damage.context.get(ADMIN_KILL, false)):
-		return
-
-	# A player whose client is still behind its loading cover froze itself and cannot see: no
-	# weapon, monster, map volume or fall may hurt it, and so nobody dies behind a cover and
-	# no round loses a player who never saw it begin. Here because this is the one hook every
-	# path to `apply_damage` runs through; after the slay above, which is the operator's.
-	if not game.can_be_harmed(damage.victim):
-		damage.refuse("loading")
-		GSLog.debug(CHANNEL, "a hit was refused", {
-			"why": "loading", "attacker": damage.attacker, "victim": damage.victim,
-		})
-		return
-
-	# [b]Warmup is the time everybody gets to arrive.[/b] A player who loads slowly, or on a slower link, is
-	# standing in the arena while the rest of the room is shooting: nothing hurts anybody until the countdown starts.
-	if game.match_node != null and game.match_node.state == GSMatch.State.WARMUP:
-		damage.refuse("warmup")
-		return
-
-	if manager.is_invulnerable(damage.victim):
-		damage.refuse("invulnerable")
-		GSLog.debug(CHANNEL, "a hit was refused", {
-			"why": "invulnerable", "attacker": damage.attacker, "victim": damage.victim,
-		})
-		return
-
-	# [b]gs-spawn's ledger, asked here because this is the one hook there is.[/b]
-	# `GSDamageResolver.adjust` is a single callable and this class owns it, so a second
-	# subsystem that wants a veto is a line in this function rather than a second hook —
-	# and a veto applied anywhere else is one applied at some damage sites and not
-	# others, which is the bug this class's own documentation opens with.
-	#
-	# It agrees with the two gates above it by construction rather than by luck:
-	# `FcPlayerStack.refresh_spawn_rules` takes the same `spawn_protection_sec` the
-	# `PROTECTED` effect below is built from and [GSHealth] is given.
-	if game.player_stack != null and game.player_stack.blocks_damage(
-		str(damage.attacker), str(damage.victim), damage.tick, damage.is_world_damage()
-	):
-		damage.refuse("spawn protection")
-		GSLog.debug(CHANNEL, "a hit was refused", {
-			"why": "spawn protection", "attacker": damage.attacker, "victim": damage.victim,
-		})
-		return
-
-	var dealt := manager.damage_dealt_scale(damage.attacker)
-	var taken := manager.damage_taken_scale(damage.victim)
-	var scale := dealt * taken
-
-	if is_equal_approx(scale, 1.0):
-		return
-
-	damage.scale_by(scale, "effects")
+	GSSimFcWho.adjust_stock(self, damage)
 
 
 ## Whether an entity may capture an objective. Handed to [GSObjectivePresence].

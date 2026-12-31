@@ -4,6 +4,7 @@ extends "fc_game_unlag.gd"
 ## The deathmatch itself: a match, a combat manager, a map, and some players.
 
 const FcKnifeNear := preload("fc_knife_near.gd")
+var _damage_listener := GSSimFcWho.new()
 
 
 ## The snapshot rate at [param rate] ticks a second: the rate nearest [param target] (default [constant NET_SNAPSHOT_RATE], or `sv_snapshot_rate` on a
@@ -413,35 +414,8 @@ func _on_entity_killed(entity_id: int, damage: GSDamage) -> void:
 		)
 
 func _on_damage_applied(damage: GSDamage) -> void:
-	# The hit marker's source, for anything a player hurt that is not themselves. Before
-	# the scoreboard's filter, because a monster hit is a hit too.
-	if (
-		is_authority and damage.attacker != 0 and damage.attacker != damage.victim
-		and player_for(damage.attacker) != null
-	):
-		var taken := damage.health_lost + damage.armour_absorbed
-		if taken > 0.0:
-			# Damage applied without a trace (a blast, a hazard) has no point; a player's
-			# chest is where its number rises from then.
-			var at := damage.point
-			var hurt := player_for(damage.victim)
-			if at == Vector3.ZERO and hurt != null:
-				at = hurt.controller.state.position + Vector3(0.0, 1.3, 0.0)
-			hit_confirmed.emit(
-				damage.attacker, damage.victim, taken, at, damage.is_headshot(), damage.lethal
-			)
+	GSSimFcWho.damage_stock(self, damage)
 
-	# Only players are on the scoreboard. Damage to or from anything else a game layer registered with
-	# gs-combat — a monster, a breakable — would otherwise create a record keyed on an id no player has,
-	# for the same reason `non_player_killed` exists.
-	if player_for(damage.victim) == null:
-		return
-
-	var attacker := (
-		str(damage.attacker) if player_for(damage.attacker) != null else ""
-	)
-
-	match_node.report_damage(attacker, str(damage.victim), damage.health_lost)
 
 func _build_projectiles() -> void:
 	projectiles = FcProjectiles.new()
@@ -485,15 +459,13 @@ func _build_combat() -> GSResult:
 
 	# AFTER add_child: the resolver is built in `_ready`. This is the whole friendly-fire seam:
 	# team 0 means "no team", so unassigned players in a free-for-all can always hurt each other.
-	combat.resolver.team_of = func(entity_id: int) -> int:
-		var player := player_for(entity_id)
-		return player.team if player != null else 0
+	combat.resolver.team_of = _damage_listener.damage_team.bind(self)
 
 	for type in FcContent.damage_types():
 		combat.register_damage_type(type)
 
 	combat.entity_killed.connect(_on_entity_killed)
-	combat.damage_applied.connect(_on_damage_applied)
+	combat.damage_applied.connect(_damage_listener.damage_applied.bind(self))
 	shot_stats.attach(self)
 
 	_build_bullets()
@@ -512,9 +484,7 @@ func _build_combat() -> GSResult:
 	add_child(drops)
 	drops.setup(tick_rate)
 	drops.floor_mask = ragdoll_rules.collision_mask
-	drops.position_of = func(entity_id: int) -> Variant:
-		var who := player_for(entity_id)
-		return who.global_position if who != null else null
+	drops.position_of = _damage_listener.drop_position.bind(self)
 	apply_drop_rules()
 	FcWeaponDropWiring.build(self)
 	_build_knives()

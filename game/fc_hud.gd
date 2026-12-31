@@ -297,31 +297,6 @@ var _slot_rows: Array[Dictionary] = []
 var _hint_rows: Array = []
 
 
-func _present_slots(live: bool) -> void:
-	var rows := _slot_rows
-	rows.clear()
-	if live and player.arsenal != null:
-		for index in player.arsenal.slots():
-			var held := player.arsenal.slot_at(index)
-			if held != null:
-				rows.append({"slot": index, "id": held.def.id, "name": held.def.display_name,
-					"key": String(keys.get(SLOT_KEYS[index] if index < SLOT_KEYS.size() else &"", String.num_int64(index)))})
-	slots.show_slots(rows, player.arsenal.current_slot() if live and player.arsenal != null else 0)
-
-
-func _present_hints(loadout_menu: bool) -> void:
-	var shown := _hint_rows
-	shown.clear()
-	shown.append_array([["Scoreboard", keys[&"scoreboard"]], ["Menu", keys[&"menu"]], ["Help", keys[&"help"]],
-		["Maps", keys[&"maps"]]])
-	# The loadout's key only where there is a loadout menu: an older shell, or a mode that
-	# hands out the weapons, has none to open.
-	if String(keys.get(&"loadout", "")) != "" and loadout_menu:
-		shown.append(["Loadout", keys[&"loadout"]])
-	shown.append_array([["Chat", keys[&"chat"]], ["Slide", keys[&"slide"]]])
-	hints.show_hints(shown)
-
-
 ## Whether the full-screen scope has taken the screen this frame (the pieces below have faded out), so the score strip, the portraits, the slot list and the kill feed give way to it.
 var _scope_full := false
 

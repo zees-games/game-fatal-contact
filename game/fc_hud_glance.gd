@@ -513,48 +513,21 @@ class WeaponSlots extends GSLoadoutBar:
 		if mode != layout_kind:
 			set_layout(mode)
 			custom_minimum_size = Vector2.ZERO
-			_sync()
+			sync_weapon_slots()
 
 	## A rendered picture is used whole: reading its pixels back to trim it would stall the frame.
 	func _used_rect(icon: Texture2D) -> Rect2:
 		return Rect2(Vector2.ZERO, icon.get_size()) if icon is ViewportTexture else super._used_rect(icon)
 
-	func show_slots(p_rows: Array[Dictionary], p_current: int) -> void:
-		if p_current != current or p_rows.size() != rows.size() or str(p_rows) != str(rows):
-			rows.assign(p_rows)
-			current = p_current
-			_sync()
+	var _slot_icons: Dictionary = {}
+	var _slot_models: Dictionary = {}
 
-	## Moves the top of the room the rows have; a redraw only on a change.
-	func set_cover_bottom(y: float) -> void:
-		if not is_equal_approx(y, cover_bottom) and not (is_inf(y) and is_inf(cover_bottom)):
-			cover_bottom = y
-			_sync()
+	func _load_slot_icon(id: StringName) -> Texture2D:
+		return Ink.weapon_icon(id)
 
 	func _notification(what: int) -> void:
 		if what == NOTIFICATION_RESIZED:
-			_sync()
-
-	func _process(delta: float) -> void:
-		super._process(delta)
-		if _icons_pending:
-			_sync()
-
-	## Hands the generic bar the rows [method layout] picked, at the pitch it picked.
-	func _sync() -> void:
-		var laid := layout()
-		_icons_pending = false
-		_scratch.clear()
-		var row := layout_kind == GSLoadoutBar.Layout.ROW
-		for r in laid["rows"]:
-			var tex: Texture2D = _renders.texture(r["id"]) if row else null
-			_icons_pending = _icons_pending or (row and _renders.pending(r["id"]))
-			if tex == null:
-				tex = Ink.weapon_icon(r["id"])
-				_icons_pending = _icons_pending or tex == null
-			_scratch.append({"key": r["key"] if r.has("key") else r["slot"], "icon": tex, "name": r["name"], "id": r["id"], "selected": int(r["slot"]) == current})
-		set_stack_pitch(float(laid["pitch"]))
-		set_slots(_scratch)
+			sync_weapon_slots()
 
 	func _draw() -> void:
 		FcWeaponIcons.shared.filter(self)
@@ -568,26 +541,7 @@ class WeaponSlots extends GSLoadoutBar:
 	## of them at [constant ROW_H] while nothing covers the box; the bottom row's centre never
 	## moves (it sits on the ammunition counter).
 	func layout() -> Dictionary:
-		var count := rows.size()
-		# The horizontal row sits low, under anything that covers the column from above.
-		if count == 0 or is_inf(cover_bottom) or layout_kind == GSLoadoutBar.Layout.ROW:
-			return {"rows": rows, "pitch": ROW_H}
-		# The top plate (pitch - PLATE_GAP tall) has to end above the bottom row's centre by
-		# no more than `room`: (count - 1) * pitch + (pitch - PLATE_GAP) / 2 <= room.
-		var room := (size.y - ROW_H * 0.5) - (cover_bottom + COVER_GAP)
-		var pitch := minf(ROW_H, (room + PLATE_GAP * 0.5) / (float(count) - 0.5))
-		if pitch >= MIN_ROW_H:
-			return {"rows": rows, "pitch": pitch}
-		# Not even at the tightest pitch: the run of rows that fits, with the current one in it.
-		var fit := mini(int(floor((room + PLATE_GAP * 0.5) / MIN_ROW_H + 0.5)), count)
-		if fit <= 0:
-			return {"rows": [] as Array[Dictionary], "pitch": MIN_ROW_H}
-		var at := 0
-		for i in count:
-			if int(rows[i]["slot"]) == current:
-				at = i
-		var first := clampi(at - int(float(fit) / 2.0), 0, count - fit)
-		return {"rows": rows.slice(first, first + fit), "pitch": MIN_ROW_H}
+		return weapon_slot_layout()
 
 
 ## Bottom centre: one button per movement ability, its key under it. A charging one is
@@ -601,17 +555,6 @@ class AbilityBar extends GSLoadoutBar:
 	func _init() -> void:
 		super._init()
 		set_layout(GSLoadoutBar.Layout.BUTTONS)
-
-	func show_buttons(p_buttons: Array[Dictionary]) -> void:
-		# Called every frame with a fresh array: redraw only when a button's state differs.
-		if p_buttons == buttons:
-			return
-		buttons = p_buttons
-		var slots: Array = []
-		for b in buttons:
-			slots.append({"key": str(b["key"]), "icon": b.get("icon", null), "name": str(b["label"]).substr(0, 5).to_upper(),
-				"left": b["left"], "total": b["total"], "active": b["active"], "pips": b.get("pips", 0), "pips_max": b.get("pips_max", 0)})
-		set_slots(slots)
 
 	## One button as a line of words: "E  LAUNCH" when ready, "E  5.5" while it charges.
 	## What a suite reads.
