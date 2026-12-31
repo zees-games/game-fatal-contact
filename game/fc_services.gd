@@ -397,35 +397,13 @@ func _build_chat() -> GSResult:
 func _wire_chat_callbacks() -> void:
 	chat.send_fn = _send_chat
 	chat.peers_fn = _playing_peers
-	chat.name_fn = func(peer: int) -> String:
-		var session := server.session_of(peer)
-		return session.display_name if session != null else "unnamed"
+	chat.name_fn = _name_of
+	chat.key_fn = _key_of
+	chat.position_fn = _position_of
+	chat.is_admin_fn = _is_admin
+	chat.gag_fn = _chat_gagged
+	chat.team_fn = _chat_team
 
-	# The durable key, which is the session id and not the peer id. Everything that
-	# outlives a connection — a gag, a history row, a report — is filed under this.
-	chat.key_fn = func(peer: int) -> String:
-		var session := server.session_of(peer)
-		return str(session.userid) if session != null else ""
-
-	chat.team_fn = func(peer: int) -> StringName:
-		var player := _player_of(peer)
-		return StringName(str(player.team)) if player != null else &"0"
-
-	chat.position_fn = func(peer: int) -> Vector3:
-		var player := _player_of(peer)
-		return player.controller.state.position if player != null else Vector3.ZERO
-
-	chat.is_admin_fn = func(peer: int) -> bool:
-		var session := server.session_of(peer)
-		return session != null and session.permissions.has(GSAdminFlags.CHAT)
-
-	# Consulted only when no `gs_mute_source` is registered. gs-moderation registers
-	# one above, so this is the fallback for a build without it — and it reads
-	# gs-server's own per-session flag, which is exactly the thing that does not
-	# survive a reconnect.
-	chat.gag_fn = func(peer: int) -> bool:
-		var session := server.session_of(peer)
-		return session != null and session.gagged
 
 
 ## Connects the router to the game and intercepts gs-server's chat events.
@@ -553,56 +531,8 @@ func _on_player_chat(event: GSEvent) -> void:
 
 ## What the router calls to put one line in front of some peers.
 ##
-## [b]The router's own wire, unflattened.[/b] This used to be `describe()` handed to
-## `send_system_to`, which made every line a player typed a SYSTEM line whose text happened
-## to start with their name — drawn as "[Server]: WhoZ: hello", and pushed onto the HUD's
-## centre notice with the server's announcements. The client's `GSChatClient.receive` reads
-## this form and keeps the speaker apart from the text; gs-server's own payload is only its
-## fallback, for a server running without gs-chat.
-func _send_chat(wire: Dictionary, recipients: PackedInt32Array) -> void:
-	if not GSChatMessage.from_dictionary(wire).ok:
-		return
-
-	for peer in recipients:
-		_send_wire(server.session_of(peer), wire)
-
-
 ## One gs-chat line to one session, if it can still be reached.
 ##
-## The same reachability test as `GSChatManager._can_reach`: a session the server has not
-## yet noticed leaving is still active, and an RPC at a peer that is gone prints an engine
-## error per line.
-func _send_wire(session: GSClientSession, wire: Dictionary) -> void:
-	if session == null or not session.is_active():
-		return
-	var mp := server.multiplayer
-	if mp == null or mp.multiplayer_peer == null or not Array(mp.get_peers()).has(session.peer_id):
-		return
-
-	server.send_kind(session.peer_id, GSEnvelope.CHAT_LINE, wire, GSEnvelope.Lane.EVENT)
-
-
-func _playing_peers() -> PackedInt32Array:
-	var out := PackedInt32Array()
-
-	for session in server.playing_sessions():
-		out.append(session.peer_id)
-
-	return out
-
-
-func _on_message_accepted(
-	message: GSChatMessage, _recipients: PackedInt32Array
-) -> void:
-	said.emit(message.sender_peer, message)
-
-
-func _on_command_entered(
-	peer: int, command: String, args: PackedStringArray, _raw: String
-) -> void:
-	command_entered.emit(peer, command, args)
-
-
 ## Tells the router the game handled a command, so it is not broadcast as chat.
 ##
 ## Also latches for the `player_command` path, where there is no router message to
