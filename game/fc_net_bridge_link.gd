@@ -1,5 +1,6 @@
 extends "fc_net_bridge_world.gd"
 
+var _wire_log: Script = GSLog
 var _wire_clip: Script = GSKillViewClip
 var _wire_content: Script = FcContent
 
@@ -389,25 +390,6 @@ func apply_join(payload: PackedByteArray) -> GSResult:
 
 ## Sends an event to one peer, or to every ready peer when [param peer_id] is 0. [b]Ready peers, not connected ones[/b]: a peer past gs-server's signon has a socket and has not built its scene,
 ## so an RPC lands on a node that does not exist ("Node not found" per call). The gate is [enum FcEvents.Ask].READY.
-## The server changed a movement rule: every client gets the whole set. Server side; a client's own set_movement_rules emits this too and must not echo it back.
-func _on_movement_rules_changed(rules: Dictionary) -> void:
-	if net == null or not net.is_server:
-		return
-	send_event(0, FcEvents.Kind.RULES, FcEvents.write_rules(rules))
-
-
-## The jail's gate was pressed or its rules changed: every client gets the state. Server side.
-func _on_jail_changed() -> void:
-	if net == null or not net.is_server or game == null or game.map == null or game.map.jail == null:
-		return
-	send_event(0, FcEvents.Kind.JAIL, _jail_body())
-
-
-## Sends a request to the server. Client side.
-func send_request(kind: int, body: PackedByteArray = PackedByteArray()) -> void:
-	_send_native.request(self, kind, body)
-
-
 ## A launch the server announced, flown here as a copy. Client side.
 func _mirror_launch(launch: Dictionary) -> void:
 	if game == null or game.projectiles == null:
@@ -483,66 +465,6 @@ func _drop_monster_mirror(net_id: int) -> void:
 
 	if behaviour.body != null and is_instance_valid(behaviour.body):
 		behaviour.body.queue_free()
-
-
-func _on_match_state_changed(_from: int, to: int) -> void:
-	# The winning kill's score goes first: a client judges "did I win" the moment it hears the end.
-	if to == GSMatch.State.MATCH_END:
-		_send_scores(0, 0, true)
-	_send_match_state(0)
-
-
-func _on_player_killed(entry: GSKillFeed.Entry) -> void:
-	if killview != null and net != null and String(entry.killer_key).is_valid_int() and String(entry.victim_key).is_valid_int():
-		var named: FcPlayer = game.player_for(int(entry.killer_key))
-		var res := killview.note_kill(int(entry.killer_key), int(entry.victim_key), game.sim_sec(), {
-			"killer": named.display_name if named != null else "", "weapon": String(entry.cause)})
-		if not res.ok:
-			GSLog.trace(CHANNEL, "no kill view", {"why": res.error.message})
-	# The killer key is a string here and 0-means-the-world on the wire. gs-match
-	# reads an empty killer key as "the world"; this game never writes "0" for it,
-	# because that would create a scoreboard record for a player who does not exist.
-	var killer := int(entry.killer_key) if String(entry.killer_key).is_valid_int() else 0
-
-	send_event(0, FcEvents.Kind.KILL, FcEvents.write_kill(
-		killer,
-		int(entry.victim_key) if String(entry.victim_key).is_valid_int() else 0,
-		String(entry.cause),
-		entry.headshot,
-		bool(entry.get_meta(&"critical", false)),
-		# The fall the server picked (FcGame.decide_death), so every client draws the same.
-		(entry.get_meta(&"death") if entry.has_meta(&"death") else null) as GSPlayerDeath
-	))
-
-
-## A player's damage landed. Summed per victim until the tick ends, so a shotgun's nine
-## pellets are one number and one marker rather than nine events.
-func _on_hit_confirmed(
-	attacker: int, victim: int, amount: float, point: Vector3, headshot: bool, lethal: bool
-) -> void:
-	if net == null or not net.is_server:
-		return
-	var mine: Dictionary = _pending_hits.get(attacker, {})
-	var was: Array = mine.get(victim, [0.0, point, false, false, -1])
-	# The headshot's point when there is one: that is where the number should rise from.
-	var at: Vector3 = point if headshot or not bool(was[2]) else was[1]
-	# The tap this was, as the shooter's client numbered it: a hitscan shot being traced now (a late one
-	# by its own command tick). Damage from anything else names no tap.
-	var shot_tick := int(was[4])
-	var shot := game.resolving_shot(attacker) if game != null else null
-	if shot != null:
-		var behaviour: FcPlayerNet = _behaviours.get(attacker)
-		shot_tick = maxi(shot_tick, behaviour.shot_tick_of(shot) if behaviour != null else shot.tick)
-	mine[victim] = [float(was[0]) + amount, at, bool(was[2]) or headshot, bool(was[3]) or lethal, shot_tick]
-	_pending_hits[attacker] = mine
-
-
-func _on_stomped(attacker: int, victim: int, fall_speed: float, point: Vector3, sound: StringName, effect: StringName) -> void:
-	send_event(0, FcEvents.Kind.STOMP, FcEvents.write_stomp(attacker, victim, fall_speed, point, String(sound), String(effect)))
-
-
-func _on_medals_awarded(killer: int, victim: int, medals: Array, points: int, streak: int) -> void:
-	send_event(0, FcEvents.Kind.AWARD, FcEvents.write_award(killer, victim, points, streak, medals))
 
 
 ## Forgets a player a LEAVE named. Client side.

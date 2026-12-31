@@ -18,12 +18,6 @@ var link: FcNetLink = null
 ## The bridge's event sending and the projectile watch that feeds it (launches and grenade effects). Split out of fc_net_bridge_players.gd for file size.
 
 
-## An event to [param peer_id] once it said READY, or to everybody who has for 0. Server side.
-# native-twin: GSSimFcSend.event
-func send_event(peer_id: int, kind: int, body: PackedByteArray) -> void:
-	_send_native.event(self, peer_id, kind, body)
-
-
 ## Something came from [param peer_id]: what waited for it goes out.
 # native-twin: GSSimFcReceive.heard
 func _heard(peer_id: int) -> void:
@@ -61,15 +55,4 @@ func _watch_projectiles() -> void:
 
 	if layer != null and not layer.launched.is_connected(_on_launched):
 		layer.launched.connect(_on_launched)
-		layer.gadgets.said.connect(func(body: PackedByteArray) -> void: send_event(0, FcEvents.Kind.MORE, body))
-
-
-func _on_grenade_effect(info: Dictionary) -> void:
-	send_event(0, FcEvents.Kind.GRENADE_FX, FcEvents.write_grenade_fx(
-		int(info["fx"]), info["position"], float(info["radius"]), float(info["seconds"]), int(info["victim"]), float(info.get("strength", 1.0))))
-
-
-func _on_launched(spawn: GSWeaponSpawn) -> void:
-	send_event(0, FcEvents.Kind.LAUNCH, FcEvents.write_launch(
-		spawn, FcContent.weapon_index(spawn.id)
-	))
+		layer.gadgets.said.connect(_on_more)

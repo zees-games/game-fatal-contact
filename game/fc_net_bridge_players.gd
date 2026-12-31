@@ -401,16 +401,6 @@ func _live_map_io() -> Node:
 	return _watched_map_io if is_instance_valid(_watched_map_io) else null
 
 
-func _send_map_state(peer: Variant, payload: Dictionary) -> void:
-	payload["map"] = String(game.map.id)
-	payload["rate"] = game.tick_rate
-	var body := JSON.stringify(payload).to_utf8_buffer()
-	if body.size() > FcEvent.MAX_BODY:
-		GSLog.error(CHANNEL, "map state too large for one event, dropped", {"bytes": body.size()})
-		return
-	send_event(int(peer), FcEvents.Kind.MAP_STATE, body)
-
-
 ## Follows whichever projectile layer the game has, and tells every client about each launch. Server
 ## side, every tick, because a map change builds a new one. The bullet bridge a map change rebuilds, so
 ## checked every tick. Sends nothing while sv_ballistics is 0, because nothing is then spawned.
@@ -423,13 +413,9 @@ func _watch_bullets() -> void:
 	_watched_bullets = bridge
 	if bridge == null:
 		return
-	bridge.bullet_spawned.connect(func(id: int, owner_id: int, weapon_id: StringName, origin: Vector3, velocity: Vector3) -> void:
-		send_event(0, FcEvents.Kind.BULLET, FcEvents.write_bullet(
-			id, owner_id, FcContent.weapon_index(weapon_id), origin, velocity)))
-	bridge.bullets.hit.connect(func(id: int, _o: int, _i: Dictionary, _d: float, _m: float, _t: GSWeaponBallistics) -> void:
-		send_event(0, FcEvents.Kind.BULLET_END, FcEvents.write_bullet_end(id)))
-	bridge.bullets.expired.connect(func(id: int) -> void:
-		send_event(0, FcEvents.Kind.BULLET_END, FcEvents.write_bullet_end(id)))
+	bridge.bullet_spawned.connect(_on_bullet_spawned)
+	bridge.bullets.hit.connect(_on_bullet_hit)
+	bridge.bullets.expired.connect(_on_bullet_ended)
 
 
 static func _make_layer_watch() -> Object:

@@ -5,45 +5,6 @@ const FcTickRescale := preload("fc_tick_rescale.gd")
 ## The bridge's world events, score mirroring and a hitscan rewind's per-target pieces. Split out of fc_net_bridge_link.gd for file size.
 
 
-## The server's counters over this client's scoreboard, whose records JOIN made with names and nothing else.
-## Whole values, not deltas, so a missed event or a round reset is mended by the next one. Only a counter that moved is
-## written, and the board says so once a message: a signal per row ranked every player again for every player.
-# hot-script: once a SCORE message (every 15 ticks), over records the scoreboard owns
-func _apply_scores(told: Dictionary) -> void:
-	if game.is_authority or game.match_node == null or game.match_node.scoreboard == null:
-		return
-	var board: GSScoreboard = game.match_node.scoreboard
-	var last: GSPlayerScore = null
-	for row: Dictionary in told["rows"]:
-		var record := board.find(str(int(row["session_id"])))
-		if record == null:
-			continue
-		last = record
-		var kills := int(row["kills"])
-		var deaths := int(row["deaths"])
-		var assists := int(row["assists"])
-		var score := int(row["score"])
-		var objectives := int(row["objectives"])
-		if record.kills != kills:
-			record.kills = kills
-		if record.deaths != deaths:
-			record.deaths = deaths
-		if record.assists != assists:
-			record.assists = assists
-		if record.score != score:
-			record.score = score
-		if record.objectives() != objectives:
-			record.extra = {&"objectives": objectives} if objectives > 0 else {}
-	if last != null:
-		board.score_changed.emit(last)
-	var teams: Dictionary = told["teams"]
-	for team: int in teams:
-		board.add_team_score(team, int(teams[team]) - board.team_score(team))
-	for team in board.team_scores():
-		if not teams.has(team):
-			board.add_team_score(int(team), -board.team_score(int(team)))
-
-
 ## How far, in ticks, a shot's view tick may sit outside its bracket and still be blended in it.
 const SHOT_BRACKET_SLACK := 0.2
 ## How far, in ticks, a shot's view tick may sit before its bracket's older end and still be clamped onto it.
