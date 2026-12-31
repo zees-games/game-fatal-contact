@@ -26,7 +26,6 @@ static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
 ## The bridge's own tick.
 var _bridge_native := GSSimFcBridge.new()
 var _signon_roles: Script = FcContent.Roles
-var _signon_packs: Script = FcWeaponPacks
 
 ## Tools only (tools/motion_course/driver.gd), never set by the game: no bot thinks, [signal bots_due] writes their commands.
 var bots_scripted := false

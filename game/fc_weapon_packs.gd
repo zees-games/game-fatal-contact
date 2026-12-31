@@ -1,4 +1,4 @@
-extends RefCounted
+extends GSSimFcWeaponPacks
 
 ## Where the extra weapon packs come from, for `fc_weapon_roles.gd`: a folder linked under `res://addons` and named in
 ## `weapons.packs`, or a Workshop pack the player subscribed to (or the server delivered), mounted under its own prefix.
@@ -76,30 +76,3 @@ static func _on_pack_added(_pack: Dictionary, _entries: Array[GSContentEntry]) -
 
 static func _on_session_changed(_session: StringName) -> void:
 	stale = stale or _find() != _seen
-
-
-## The WEAPON_PACKS sub-kind of the MORE event: the server's packs and [method sum] of its weapon list, sent before any player is described.
-static func write(packs: PackedStringArray, ids: Array[StringName]) -> PackedByteArray:
-	var w := GSNetWriter.new()
-	w.write_varint(FcKnifeEvents.More.WEAPON_PACKS)
-	w.write_varint(packs.size())
-	for pack: String in packs:
-		w.write_string(pack, MAX_NAME_BYTES)
-	w.write_varint(sum(ids))
-	return w.to_bytes()
-
-
-## Read after the sub-kind.
-static func read(reader: GSNetReader) -> Dictionary:
-	var packs := PackedStringArray()
-	var count := reader.read_varint()
-	if count < 0 or count > MAX_PACKS:
-		return {"packs": packs, "sum": 0, "ok": false}
-	for i: int in count:
-		packs.append(reader.read_string(MAX_NAME_BYTES))
-	return {"packs": packs, "sum": reader.read_varint(), "ok": reader.ok()}
-
-
-## One number for a weapon list in its order: a weapon travels as its place in that list, so both ends need the same one.
-static func sum(ids: Array[StringName]) -> int:
-	return " ".join(PackedStringArray(ids)).hash()
