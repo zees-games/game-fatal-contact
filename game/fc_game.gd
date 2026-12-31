@@ -367,7 +367,6 @@ func describe_lines() -> PackedStringArray:
 ## Warm-up has no round to wait out, so a mode without respawns brings its dead back there too.
 # hot-script: runs once per death, never per tick
 func _apply_respawn_delay(victim_id: int) -> void:
-	if match_node.state == GSMatch.State.WARMUP and GSMatchOverrides.respawn_off(match_node.config, match_node.rules):
-		match_node.respawns.enqueue(str(victim_id), _tick, match_node.rules.respawn_delay_sec)  # perf-lint: allow string_build once per death
-	super(victim_id)
-	death_queued.emit(victim_id)
+	GSSimFcWho.respawn_delay(self, victim_id, true)
+
+
