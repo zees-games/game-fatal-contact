@@ -666,9 +666,3 @@ func _on_vote(info: Dictionary) -> void:
 var _kill_events := GSSimFcRecoil.new()
 var _on_kill := _kill_events.kill.bind(self)
 var _on_solo_kill := _kill_events.solo_kill.bind(self)
-
-
-func _draw_body_fall(
-	victim: FcPlayer, killer: FcPlayer, killer_id: int, victim_id: int, critical: bool, death: GSPlayerDeath
-) -> void:
-	GSSimFcRecoil.draw_fall(self, victim, killer, killer_id, victim_id, critical, death)

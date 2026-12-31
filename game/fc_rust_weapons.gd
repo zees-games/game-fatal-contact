@@ -15,8 +15,6 @@ const GUNS_LEVEL := 92
 const WORLD_API := 8
 const CHANNEL := &"rust_tick"
 const FIRED := 44
-## The strike's numbers as GSSimWorld takes them: the arc (AwWeaponBash.ARC_DEGREES, halved there), rays, recoil.
-const BASH_SHAPE: PackedFloat64Array = [22.0, 3.0, 0.8, 0.0]
 
 static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
 
@@ -166,15 +164,6 @@ func say_sprint() -> void:
 func rules_refused() -> void:
 	_broken = "GSSimWorld refused the turn rules"
 	GSLog.warn(CHANNEL, "sv_rust_tick: weapon turns go back to script: %s" % _broken)
-
-
-func _turn_rules(strike: int) -> Dictionary:
-	var out := {"settle_slack": int(_rules.x), "sprint_blocks_aim": false, "sprint_blocks_fire": _rules.y != 0.0,  # perf-lint: allow alloc when a rule changed
-		"sprint_shot_follows_barrel": _rules.z != 0.0}
-	if not _bash_row.is_empty():
-		out["bash"] = PackedFloat64Array([_bash_row[0], _bash_row[1], _bash_row[2], strike,  # perf-lint: allow alloc when a rule changed
-			BASH_SHAPE[0], BASH_SHAPE[1], BASH_SHAPE[2], BASH_SHAPE[3]])
-	return out
 
 
 ## The rig's own clocks, columns 14 to 22 of a GSSimWorld clock row, before the arsenal goes over.

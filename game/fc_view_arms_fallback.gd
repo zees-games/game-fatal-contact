@@ -24,10 +24,6 @@ static var _asker: Object = null
 var prepare := Callable()
 
 
-static func needs_plain_material() -> bool:
-	return force_plain_material or RenderingServer.get_current_rendering_method() == "gl_compatibility"
-
-
 ## The arms' figure (gs-player-char adds it as the child "Arms"); null when it is not built.
 static func figure(arms: Node) -> GSHumanoidFigure:
 	return arms.get_node_or_null(^"Arms") as GSHumanoidFigure if arms != null else null
