@@ -230,32 +230,14 @@ func mirror_player(
 ## The older snapshot tick [param mover]'s view of [param tick] is read from, aged for a repeated command (see
 ## [method remote_feet]); -1 when its command named none.
 func _view_older(mover: FcPlayerNet, tick: int, lag: float) -> int:
-	if mover.last_view_back < 0:
-		return -1
-	var aged := maxi(tick - mover.last_view_tick, 0) if mover.last_view_tick >= 0 else 0
-	var older := tick - aged - mover.last_view_back
-	if aged > 0 and mover.last_view_span > 0:
-		while float(tick) - lag > float(older + mover.last_view_span):
-			older += mover.last_view_span
-	return older
+	return _feet.older(mover, tick, lag)
 
 
 ## Where [param other_id] stands for [param mover_id]'s movement on [param tick]: where the
 ## mover's client drew them, the command's view lag behind ([method FcGame.collision_lag]),
 ## the same on both ends. Null is now: no lag sent (a bot), compensation off, or past a teleport.
 func remote_feet(other_id: int, mover_id: int, tick: int) -> Variant:
-	var mover: FcPlayerNet = _behaviours.get(mover_id)
-	if mover == null or game == null:
-		return null
-	# A command repeated over a lost packet keeps its view LAG: the client's receive timeline walks with its clock (`GSNetClock.advance`), so the tick the packet was lost for measured the same lag one tick on.
-	# What does not move on is the snapshot bracket, which names two recorded ticks: it is aged by the ticks since, then stepped to the pair the view has reached (holding its offset blended between two ticks the client never held).
-	var lag := game.collision_lag(mover.last_view_lag)
-	var at: Variant = null
-	if lag >= 0.0:
-		at = _remote_feet_at(other_id, float(tick) - lag, _view_older(mover, tick, lag), mover.last_view_span)
-	if solid_trace:
-		_trace_feet(other_id, mover, tick, lag, at)
-	return at
+	return _feet.remote_feet(other_id, mover_id, tick)
 
 
 ## Where [param other_id] stood on [param shooter_id]'s screen for a hitscan shot rewound to [param view_tick], as the client drew it: across the target's own sample pair when the firing command named one
@@ -338,19 +320,7 @@ func _shot_source(other_id: int, shooter_id: int, view_tick: float, count: bool)
 ## Between the snapshot ticks [param older] and older + [param span] when the command named them
 ## (-1 for none), else at [param view_tick] as the ring or buffer has it.
 func _remote_feet_at(other_id: int, view_tick: float, older: int, span: int) -> Variant:
-	var bracketed := older >= 0
-	if net.is_server:
-		if bracketed:
-			# Snapped to the wire, as the client's two samples are: half a centimetre is a contact.
-			var wire := _position_wire(other_id)
-			return game.unlag_position_between(other_id, older, older + span, view_tick, wire)
-		return game.unlag_position_at(other_id, view_tick)
-	var other: FcPlayerNet = _behaviours.get(other_id)
-	if other == null or other.identity == null or net.interpolator == null or not net.interpolator.has_method(&"value_at"):
-		return null
-	if bracketed and net.interpolator.has_method(&"value_between"):
-		return net.interpolator.call(&"value_between", other.identity.net_id, &"net_position", older, older + span, view_tick, FcGame.TELEPORT_CUT)
-	return net.interpolator.call(&"value_at", other.identity.net_id, &"net_position", view_tick, FcGame.TELEPORT_CUT)
+	return _feet.at(other_id, view_tick, older, span)
 
 
 ## Takes a bot out, told to everybody as a leave.

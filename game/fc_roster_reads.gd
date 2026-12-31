@@ -43,7 +43,8 @@ func places(players: Dictionary, skip: int, teams: GSTeamRoster, team: StringNam
 
 ## Files [param roster] in [param world] by roster index and returns the slots `GSSimHullWorld.begin` takes: where each player
 ## stands, its hull's size (as tall as it is crouched), and 1 there | 2 alive | 4 its body gathers from the world. With
-## [param bind] a body does, unless [param lagged] and [param lags] (by id; invalid: everybody) says that player is lag-compensated.
+## [param bind] a body does. For stock lag compensation the world also holds each mover's view of the others.
+## With a custom [param lags] rule, the movers it names use the game's gather.
 # native-twin: GSSimRosterReads.hulls
 func hulls(roster: Array[FcPlayer], ids: PackedInt64Array, world: Object, bind: bool, lagged: bool, lags: Callable) -> PackedFloat64Array:
 	return ready().hulls(roster, ids, world, bind, lagged, lags)
