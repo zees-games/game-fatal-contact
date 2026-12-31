@@ -63,15 +63,6 @@ func _burst_at(material: String, at: Vector3) -> void:
 		var _n := fx.burst(material, at, Vector3.UP, 1.0)
 
 
-## Tells a joiner which panes are already gone.
-func _send_panes_signon(peer_id: int) -> void:
-	if not is_inside_tree():
-		return
-	for pane: Node in get_tree().get_nodes_in_group(&"gs_map_glass"):
-		if bool(pane.call(&"is_broken")):
-			_send_event(peer_id, FcEvents.Kind.PANE_BROKEN, FcEvents.write_taken(int(pane.get("model")), 0))
-
-
 ## Client: the host's word that a pane broke. This end never decides, so it stops deciding.
 func _apply_pane_broken(reader: GSNetReader) -> void:
 	var told := FcEvents.read_taken(reader)

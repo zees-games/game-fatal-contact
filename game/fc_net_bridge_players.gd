@@ -25,6 +25,8 @@ signal bots_due(tick: int)
 static var _side_bits: Object = ClassDB.instantiate(&"GSSimFcSideBits")
 ## The bridge's own tick.
 var _bridge_native := GSSimFcBridge.new()
+var _signon_roles: Script = FcContent.Roles
+var _signon_packs: Script = FcWeaponPacks
 
 ## Tools only (tools/motion_course/driver.gd), never set by the game: no bot thinks, [signal bots_due] writes their commands.
 var bots_scripted := false
@@ -241,121 +243,12 @@ func remove_peer(peer_id: int) -> void:
 	game.remove_player(session_id)
 
 
-# native-twin: GSSimFcSideBits.session_for_peer
-func session_for_peer(peer_id: int) -> int:
-	return _side_bits.session_for_peer(_players_by_peer, peer_id)
-
-
 ## Where a bot's session id starts. Far above any userid gs-server hands out (they count up
 ## from 1 for the life of the process), and far below the entity table's ids (10^12), so a
 ## bot's id is a player id like anybody's and can never be a person's.
 const BOT_SESSION_BASE := FcGame.BOT_SESSION_BASE
 var _bot_minds: Dictionary = {}
 var _next_bot := 0
-
-## Everything a client needs to mirror one player. A message rather than a spawn: [GSNetSpawner] builds entities from a prefab table,
-## and an [FcPlayer] is built by [method FcGame.add_player] so the netted and headless deployments get the same player rather than two that drift.
-func join_payload(session_id: int) -> PackedByteArray:
-	var behaviour: FcPlayerNet = _behaviours.get(session_id)
-
-	if behaviour == null or behaviour.identity == null:
-		return PackedByteArray()
-
-	var writer := GSNetWriter.new()
-	writer.write_varint(behaviour.identity.net_id)
-	writer.write_varint(behaviour.identity.owner_peer_id)
-	writer.write_varint(session_id)
-	writer.write_string(behaviour.player.display_name, 64)
-	# Appended, never inserted: a field before it would move every other one for a
-	# reader of the old layout. JSON rather than a skin index, so a slot added later needs
-	# no new wire; empty is the stock figure.
-	var avatar := behaviour.player.avatar
-	writer.write_string(JSON.stringify(avatar.to_dict()) if avatar != null else "", AVATAR_BYTES)
-	return writer.to_bytes()
-
-
-func _jail_body() -> PackedByteArray:
-	var jail: RefCounted = game.map.jail
-	return FcEvents.write_jail(jail.enabled, jail.open_ticks, jail.cooldown_ticks, jail.opened_at)
-
-
-## HELLO to one peer: the tick rate, the client's own id, the clock and the limits. Sent first at sign-on, and again to every peer when the server re-tiers ([FcTickRetier]): the client adopts the rate hot ([method FcNetBridgeLink._adopt_tick_rate]).
-func send_hello(peer_id: int) -> void:
-	if net == null or not net.is_server:
-		return
-
-	var session_id := session_for_peer(peer_id)
-
-	send_event(peer_id, FcEvents.Kind.HELLO, FcEvents.write_hello(
-		net.config.tick_rate,
-		session_id,
-		peer_id,
-		net.clock.tick,
-		game.map.display_name if game.map != null else "",
-		game.score_limit,
-		game.time_limit_sec,
-		net.config.snapshot_rate
-	))
-
-
-## Everything a joining peer has to be told, in the order it has to be told it. HELLO first, because it carries the tick rate and the client's own id and nothing else can be interpreted without them;
-## then one JOIN per player already in the match, including the joining peer's own; then the match state.
-func send_signon(peer_id: int) -> void:
-	if net == null or not net.is_server:
-		return
-
-	send_hello(peer_id)
-
-	# Before anything that names a weapon by its number.
-	send_event(peer_id, FcEvents.Kind.MORE, FcWeaponPacks.write(FcContent.Roles.packs, FcContent.Roles.wire_ids()))
-
-	# Straight after HELLO and before any JOIN: the players about to be described are
-	# predicted with these numbers, so they have to be in place before the first of them.
-	if game != null:
-		# The weapon set goes first too: every weapon index after this is read against it.
-		var rules: Dictionary = game.movement_rules.duplicate()
-		FcContent.Roles.ensure()
-		rules.merge(FcContent.Roles.WeaponSet.rules(FcContent.Roles.applied))
-		if not rules.is_empty():
-			send_event(peer_id, FcEvents.Kind.RULES, FcEvents.write_rules(rules))
-
-	# Every player already here, this peer's own included. A client that was only told
-	# about players who joined AFTER it would see an empty Fatal Contact on a busy server, and
-	# nothing would ever correct it.
-	for existing in _behaviours.keys():
-		send_event(peer_id, FcEvents.Kind.JOIN, join_payload(int(existing)))
-
-	_send_match_state(peer_id)
-	_send_ctf(peer_id, _tick, true)
-	_send_teams(peer_id, _tick, true)
-	_send_scores(peer_id, _tick, true)
-
-	# The map's packs that are out right now. A kill's drop lives seconds and a joiner never
-	# misses one; a pack lives the whole map, so a joiner would otherwise not see it until
-	# it was next taken and came back.
-	if game != null and game.drops != null:
-		for pack in game.drops.packs_out():
-			send_event(peer_id, FcEvents.Kind.DROP, FcEvents.write_drop(
-				int(pack["id"]), int(pack["kind"]), int(pack["value"]), pack["at"], pack["at"]
-			))
-
-	_send_weapon_drops_signon(peer_id)
-	_send_knives_signon(peer_id)
-	_send_panes_signon(peer_id)
-	if game != null and game.map_io != null:
-		game.map_io.add_peer(peer_id)
-	_props_net.add_peer(peer_id)
-
-	# The jail's gate, when the map has one: a joiner mid-open would otherwise predict it shut.
-	if game != null and game.map != null and game.map.jail != null:
-		send_event(peer_id, FcEvents.Kind.JAIL, _jail_body())
-
-	# The map's toys, by net id in toy order: the joiner's own copies are paired with them.
-	if not _toys_body.is_empty():
-		send_event(peer_id, FcEvents.Kind.TOYS, _toys_body)
-
-	_send_monsters_signon(peer_id)
-
 
 ## The bullet bridge this bridge last connected to. See [method _watch_bullets].
 var _watched_bullets: GSWeaponBulletBridge = null
@@ -433,41 +326,3 @@ var _score_wire := FcScoreWire.new()
 
 ## The last SCORE body sent to everybody.
 var _scores_wire := PackedByteArray()
-
-
-## The peer a session plays from, or 0 for a bot or somebody gone.
-func peer_for_session(session_id: int) -> int:
-	for peer in _players_by_peer:
-		if int(_players_by_peer[peer]) == session_id:
-			return int(peer)
-	return 0
-
-
-## Whether gs-net's sends wait for a peer's READY: over a socket, where a call to a node the client has not built yet
-## is an engine error per call. A loopback harness delivers to bridges that exist, and keeps its old timing.
-func holds_unready() -> bool:
-	return link != null and not link.loopback.is_valid()
-
-
-# hot-script: runs once per client, when it has built its scene
-## A peer has built its scene and may be sent things.
-func mark_ready(peer_id: int) -> void:
-	if net == null or not net.is_server or _ready_peers.has(peer_id):
-		return
-
-	# Before the seat: kept, and answered by add_player (see [member _ready_unseated]).
-	if not _players_by_peer.has(peer_id):
-		_ready_unseated[peer_id] = true
-		GSLog.debug(CHANNEL, "a READY before the seat, kept", {"peer": peer_id})
-		return
-	_ready_peers[peer_id] = true
-	_heard(peer_id)
-	# The schema gs-net sent on add_peer was held back while the peer built its scene ([code]GSSimFcSend.packet[/code]).
-	if holds_unready():
-		var _announced := net.announce_schema(peer_id)
-	send_signon(peer_id)
-
-	if peer_ready_fn.is_valid():
-		peer_ready_fn.call(peer_id)
-
-	GSLog.info(CHANNEL, "a peer is ready", {"peer": peer_id})

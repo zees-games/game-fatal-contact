@@ -42,17 +42,6 @@ func _watch_knives() -> void:
 		layer.changed.connect(_on_knife_changed)
 
 
-## Tells a joiner of every knife flying, lying or stuck now.
-func _send_knives_signon(peer_id: int) -> void:
-	if _vehicle_net != null:
-		_vehicle_net.signon(peer_id)
-	if game == null or game.knives == null:
-		return
-	for k in game.knives.entries():
-		var motion: Vector3 = k.velocity if k.phase == 0 else k.facing
-		_send_event(peer_id, FcEvents.Kind.MORE, _knife_body(k.id, k.owner, k.phase, k.victim, k.at, motion))
-
-
 func _vehicles() -> RefCounted:
 	if _vehicle_net == null:
 		_vehicle_net = (load(FcPaths.rebase(NET_VEHICLES)) as GDScript).new()

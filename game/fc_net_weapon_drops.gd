@@ -27,15 +27,6 @@ func _watch_weapon_drops() -> void:
 		layer.ammo_changed.connect(_on_weapon_ammo)
 
 
-## Tells a joiner of the weapons lying about now, at rest where they lie.
-func _send_weapon_drops_signon(peer_id: int) -> void:
-	if game == null or game.weapon_drops == null:
-		return
-	for entry in game.weapon_drops.snapshot():
-		_send_event(peer_id, FcEvents.Kind.WEAPON_DROP, _weapon_drop_body(
-			int(entry["id"]), entry["state"], entry["at"], Vector3.ZERO, float(entry["life"]), bool(entry["rest"]), int(entry["team"])))
-
-
 ## Follows whichever drops layer the game has and tells every client about each drop and
 ## each take. Server side, every tick, because a map change builds a new one.
 func _watch_drops() -> void:

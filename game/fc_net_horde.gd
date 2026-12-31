@@ -103,15 +103,3 @@ func _forget_monster(instance_id: int) -> void:
 	var net_id: int = behaviour.identity.net_id
 	net.registry.unregister(net_id)
 	send_event(0, FcEvents.Kind.NPC_GONE, FcEvents.write_npc_gone(net_id))
-
-
-## Tells a joiner of every monster alive now.
-func _send_monsters_signon(peer_id: int) -> void:
-	# Every monster already in the arena. A client joining a horde in progress would
-	# otherwise be hurt by monsters it was never told about.
-	for instance_id in _monster_nets.keys():
-		var monster: FcNpcNet = _monster_nets[instance_id]
-		if monster.identity != null and monster.npc != null and monster.npc.is_alive():
-			send_event(peer_id, FcEvents.Kind.NPC, FcEvents.write_npc(
-				monster.identity.net_id, monster.npc.def.id, monster.npc.position()
-			))
