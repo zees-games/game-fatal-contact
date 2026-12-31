@@ -521,26 +521,11 @@ func _hush_others(shot: GSShotDef) -> void:
 ## A modern or delivered gun's layers are registered at its first report: all of them at load would be a decode
 ## queue for guns nobody holds.
 func register_late(id: StringName) -> void:
-	if shots == null or audio == null or shots.has_shot(AwShotLayers.gun_shot_id(id)):
-		return
-	var gun := AwShotLayers.gun_of(id)
-	# Called by name: an older fc-weapons has no such function, and naming it would not compile there.
-	var layers: Object = AwShotLayers
-	if GSAddonApi.build_level("fc_weapons") < 108 or not layers.call(&"registers_late", gun):
-		return
-	var shot := AwShotLayers.gun_shot(gun) as GSShotDef
-	if shot == null:
-		return
-	_hush_others(shot)
-	var _registered := shots.register(shot)
-	if shots.has_method(&"warm_shot"):
-		var _queued: Variant = shots.call(&"warm_shot", shot)
+	GSSimFcRecoil.register_late(self, id)
 
 
 func _remote_shot(id: StringName, kind: StringName, at: Vector3) -> bool:
-	if kind == GSWeaponOutcome.KIND_SHOT:
-		register_late(id)
-	return super(id, kind, at)
+	return GSSimFcRecoil.report_with_registration(self, id, kind, at)
 
 
 ## Each stock shot class and each gun's own layers, in registration order, as [code][kind, key][/code] pairs for

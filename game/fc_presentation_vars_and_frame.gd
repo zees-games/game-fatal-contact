@@ -351,39 +351,29 @@ func use_shot_rules(rules: GSShotRules) -> void:
 
 ## The report of somebody else's gun (`AwShotFx.shot_sound`) through this presentation's one layered player. Without it each shooter's `AwShotFx` made its own audio manager, enclosure and shot player on its first shot:
 ## 40 ms a shooter, thirty-one times a match at 16 v 16. A gun's own report when fc-weapons ships one, else its class's stock; false for a class with neither (the single sound plays).
-func remote_shot(id: StringName, kind: StringName, at: Vector3, _indoors: bool) -> bool:
+var _remote_listener := GSSimFcRecoil.new()
+var _first_remote_shot := true
+
+func _record_first_remote_shot() -> void:
 	FcLoadTimeline.first_use("remote_shot")
-	var t_shot := Time.get_ticks_usec()
-	var done := _remote_shot(id, kind, at)
-	FcFrameProbe.add(&"fx_remote_shot", t_shot)
-	return done
+
+
+func remote_shot(id: StringName, kind: StringName, at: Vector3, _indoors: bool) -> bool:
+	return GSSimFcRecoil.remote_stock(self, id, kind, at)
 
 
 func _remote_shot(id: StringName, kind: StringName, at: Vector3) -> bool:
-	if shots == null or audio == null:
-		return false
-	var weapon_class := AwWeaponSound.class_for(id, kind)
-	var shot_id := AwShotLayers.gun_shot_id(id) if kind == GSWeaponOutcome.KIND_SHOT else &""
-	if not shots.has_shot(shot_id):
-		var stock_class := AwShotLayers.shot_class(weapon_class)
-		if stock_class == &"":
-			return false
-		shot_id = GSAudioShotStock.id_of(stock_class)
-	var res := shots.fire(shot_id, at, weapon_class == AwWeaponSound.SUPPRESSED)
-	return res.ok and int(res.value_or(0)) > 0
+	return GSSimFcRecoil.report_stock(self, id, kind, at)
 
 
 ## Hands a world model's shot effects (made on its hand's first shot) this presentation's player for the report.
 func share_shots(hand: Node) -> void:
-	if hand == null or hand.child_entered_tree.is_connected(_share_shots_with):
-		return
-	hand.child_entered_tree.connect(_share_shots_with)
+	if hand != null:
+		_remote_listener.share_shots(hand, self)
 
 
 func _share_shots_with(child: Node) -> void:
-	if child is AwShotFx:
-		(child as AwShotFx).shot_sound = remote_shot
-		(child as AwShotFx).layered_shots = false
+	_remote_listener.share_child(child, self)
 
 
 ## The roof probe the weapon's shot sounds read (`AwShotFx.roof`): roofed means a room tail follows a shot.
