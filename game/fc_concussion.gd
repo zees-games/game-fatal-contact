@@ -20,25 +20,10 @@ var _owed := Vector2.ZERO
 
 ## A blast at [param at]; the strength of the stun, 0 to 1. [param mask]: the layers that are cover against it.
 func blast(at: Vector3, eye: Vector3, world: World3D, rules: RefCounted, mask: int) -> float:
-	if native == null or rules == null or rules.stun <= 0.0 or rules.stun_radius <= 0.0 or rules.stun_sec <= 0.0:
-		return 0.0
-	var distance := eye.distance_to(at)
-	if distance >= rules.stun_radius:
-		return 0.0
-	var covered := false
-	if world != null:
-		# From a little above the ground the grenade lies on.
-		var ray := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.25, eye, mask)
-		covered = not world.direct_space_state.intersect_ray(ray).is_empty()
-	var strength: float = native.call(&"blast", distance, rules.stun_radius, covered, rules.stun_sec * rules.stun)
-	level = maxf(level, strength)
-	return strength
+	return GSSimConcussion.blast_at(self, at, eye, world, rules, mask)
 
 
 func clear() -> void:
-	_owed = Vector2.ZERO
-	if native != null and level > 0.0:
-		native.call(&"clear")
-	look = 1.0
-	level = 0.0
-	gun = Vector3.ZERO
+	GSSimConcussion.clear_stun(self)
+
+

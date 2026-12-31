@@ -55,6 +55,5 @@ func _build_hurt_feedback() -> void:
 	_hurt_sway = FcHurtSway.new()
 	_hurt_sway.name = "HurtSway"
 	_hurt_sway.rules = game.hurt_rules
-	_hurt_sway.local_fn = func() -> Node: return player
-	_hurt_sway.model_fn = func() -> Node: return view_model
+	_hurt_sway._client = self
 	add_child(_hurt_sway)
