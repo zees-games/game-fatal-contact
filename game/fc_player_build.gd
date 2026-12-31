@@ -419,13 +419,8 @@ func apply_map_movement(overrides: Dictionary) -> void:
 ## Drops what the drawing carries from tick to tick: the stair easing, the frame two ticks back, the
 ## camera's motion. After a spawn or a teleport, which the eye jumps with.
 func _forget_drawn() -> void:
-	_yaw_before_tick = controller.state.yaw
-	_position_two_back = Vector3(NAN, NAN, NAN)
-	_eye.forget(controller.state.tick)
-	if camera_motion != null:
-		camera_motion.snap()
-	if body_motion != null:
-		body_motion.snap()
+	GSSimFpsBody.forget_drawn(self)
+
 
 ## FcConfig's player numbers, given before the first spawn resets health to the maximum.
 func apply_vitals(max_health: float, max_armour: float, regen: float, fall_out_depth: float) -> void:
@@ -454,9 +449,7 @@ func _visit_map_volumes(tick: int, delta: float) -> void:
 
 # hot-script: rules only on the tick a pit or a fall sends the player elsewhere
 func _volumes_send(to: Vector3, yaw: float) -> void:
-	controller.teleport(to, yaw, 0.0)
-	_post_moved = true
-	_forget_drawn()
+	GSSimFpsBody.volume_landing(self, to, yaw)
 
 
 static var mechanics_skips: int = 0

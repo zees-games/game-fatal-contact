@@ -6,7 +6,6 @@ const CHANNEL := "arena.map_io"
 const FcBspMap := preload("../maps/fc_bsp_map.gd")
 const FcMap := preload("../maps/fc_map.gd")
 const FcPaths := preload("fc_paths.gd")
-const FcContent := preload("fc_content.gd")
 const FcPlayer := preload("fc_player.gd")
 const FcMapRound := preload("fc_map_round.gd")
 const Barriers := preload("fc_team_barriers.gd")
@@ -113,7 +112,7 @@ static func _finish(plan: Dictionary, game, use_rules: GSMapUse, made: GSResult)
 	node.game = game
 	node.world = made.value
 	if game._reads._native == null:
-		game._reads.ready()
+		var _ready_reads: Object = game._reads.ready()
 	# A client may have adopted another rate while the movers were built in slices.
 	node.world.io.rate = game.tick_rate
 	node.world.touch_doors = true
@@ -203,26 +202,18 @@ func side_of(source_team: int) -> int:
 
 
 func _carry(body, velocity: Vector3, _mover) -> void:
-	var p = game.player_for(int(body)) if game != null else null
-	if p != null and p.controller != null:
-		p.controller.state.position += velocity / float(game.tick_rate)
+	world.io._clock.fc_carry(self, int(body), velocity)
 
 
 ## The map sends a body to a teleport's landing. Its pushes and gravity are the arena's own (gs-sim, predicted), so they pass by here.
 # hot-script: rules when a player enters a teleport
 func _move(body, motion) -> void:
-	var p = game.player_for(int(body)) if game != null and motion is Transform3D else null
-	if p != null and p.controller != null and p.is_alive():
-		p._volumes_send(motion.origin + Vector3.UP * LANDING_LIFT, rad_to_deg(motion.basis.get_euler().y))
+	if motion is Transform3D:
+		world.io._clock.fc_landing(self, int(body), motion)
 
 
 func _damage(body, amount: float, _kind: String, _attacker) -> void:
-	var p = game.player_for(int(body)) if game != null else null
-	if p == null or game.combat == null or not p.is_alive():
-		return
-	var damage := GSDamage.make(0, int(body), amount, game.combat.damage_type(FcContent.DAMAGE_WORLD))
-	damage.tick = game._tick
-	game.combat.apply_damage(damage)
+	world.io._clock.fc_damage(self, int(body), amount)
 
 
 func add_peer(peer: int) -> void:
