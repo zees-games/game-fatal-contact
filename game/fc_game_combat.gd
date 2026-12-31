@@ -479,8 +479,7 @@ func _build_combat() -> GSResult:
 	config.max_rewind_ms = max_unlag_ms
 	config.max_origin_error = 2.5
 	combat.config = config
-	combat.rewind_fn = _unlag_rewind
-	combat.restore_fn = _unlag_restore
+	_rewinder().connect_game(self, combat)
 
 	add_child(combat)
 
