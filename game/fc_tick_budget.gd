@@ -89,11 +89,6 @@ func server_steps(tick_cost_sec: float) -> int:
 	return _native.server_steps(tick_cost_sec, server_limit, server_budget_ms)
 
 
-# native-twin: GSSimFcTickCost.cost
-func cost() -> float:
-	return _native.cost()
-
-
 ## How much to stretch the bots' think periods (GSBotThinkTier.load_scale) for the cost measured so far:
 ## 1 while a tick fits in [constant LOAD_HEADROOM] of its [param period_sec], else the overshoot, so a tick that
 ## costs 1.5 periods asks the thinning bots for 1.5 times the periods. Capped at [constant MAX_LOAD_SCALE].
@@ -129,7 +124,7 @@ func note_frame(frame_sec: float, period_sec: float, cap: int) -> float:
 # hot-script: hook once a spell of dropped ticks
 func _say_behind(period_sec: float, cap: int) -> void:
 	GSLog.warn(CHANNEL, "solo game behind real time: frames drop owed ticks, so it runs slower than the clock",
-		{"tick_ms": snappedf(cost() * 1000.0, 0.01), "period_ms": snappedf(period_sec * 1000.0, 0.01),
+		{"tick_ms": snappedf(cost_sec() * 1000.0, 0.01), "period_ms": snappedf(period_sec * 1000.0, 0.01),
 			"cap": cap, "fc_tick_max_steps": max_steps})
 
 

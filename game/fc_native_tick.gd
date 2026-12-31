@@ -9,7 +9,6 @@ const API := 1
 ## gs-player-controller's level with [method GSFpsMotorBatch.use_native].
 const GSPC_LEVEL := 51
 const FcPlayer := preload("fc_player.gd")
-const FcPaths := preload("fc_paths.gd")
 const FcPlayerRow := preload("fc_player_row.gd")
 const CLASS := &"GSSimServerTick"
 const METHODS: Array[StringName] = [&"configure", &"motor", &"bind_world", &"begin", &"run_rows", &"step", &"table", &"digest", &"events", &"counters"]
@@ -23,7 +22,6 @@ static var state_steps := 0
 
 ## gs-player-controller's script with every player's controller tick in one call (`fp/nodes/gs_fps_controller_batch.gd`).
 const PLAYERS_SCRIPT := "res://addons/gs_player_controller/fp/nodes/gs_fps_controller_batch.gd"
-const ROWS_SCRIPT := "res://game/fc_tick_rows.gd"
 ## Suites only: ticks the batched loop ran as that one call.
 static var player_calls := 0
 
@@ -31,7 +29,6 @@ static var _checked := false
 static var _ok := false
 static var _players_checked := false
 static var _players_script: GDScript = null
-static var _rows_script: GDScript = null
 
 
 ## A new controllers' batched call, or null without gs-player-controller's script (said loudly once).
@@ -43,12 +40,6 @@ static func make_players() -> RefCounted:
 			push_error("FcNativeTick: gs_player_controller has no batched players' call; no player ticks")
 	return _players_script.new() if _players_script != null else null
 
-
-## `fc_tick_rows.gd`, which dispatches the event table's rows and the side signals end_tick held in it. Loaded once.
-static func rows_dispatch() -> GDScript:
-	if _rows_script == null:
-		_rows_script = load(FcPaths.rebase(ROWS_SCRIPT)) as GDScript
-	return _rows_script
 
 ## The `GSSimServerTick` (null until [method start] first answers true).
 var native: Object = null

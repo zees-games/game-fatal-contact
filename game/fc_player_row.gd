@@ -99,10 +99,5 @@ static func _build_status() -> bool:
 	return true
 
 
-## Whether this row belongs to this body in the resident table.
-func is_for(table: Object, health: GSHealth, motor: GSFpsMotor) -> bool:
-	return slot >= 0 and _table == table and _health == health and _motor == motor
-
-
 func bind(table: GSSimPlayerState, id: int, team: int, health: GSHealth, arsenal: GSWeaponArsenal, motor: GSFpsMotor) -> void:
 	bind_player(table, id, team, health, arsenal, motor)

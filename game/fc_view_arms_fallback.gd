@@ -24,11 +24,6 @@ static var _asker: Object = null
 var prepare := Callable()
 
 
-## The arms' figure (gs-player-char adds it as the child "Arms"); null when it is not built.
-static func figure(arms: Node) -> GSHumanoidFigure:
-	return arms.get_node_or_null(^"Arms") as GSHumanoidFigure if arms != null else null
-
-
 ## Whether [param fig] has something to draw: a skinned body with a mesh, not the capsule a missing body falls back to.
 # native-twin: GSSimViewArmsGuard.drawable
 static func drawable(fig: GSHumanoidFigure) -> bool:

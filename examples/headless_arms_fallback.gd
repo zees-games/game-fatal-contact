@@ -39,7 +39,7 @@ func _run() -> void:
 	print("game-fatal-contact: the first-person arms never disappear")
 	var arms := _arms()
 	arms.build(GSHumanoidLook.stock(0), 1.8)
-	_check(Fallback.drawable(Fallback.figure(arms)), "the stock arms are drawable")
+	_check(Fallback.drawable(arms.get_node_or_null(^"Arms") as GSHumanoidFigure), "the stock arms are drawable")
 
 	var fb := Fallback.new()
 	_check(_frames(fb, arms, 3) and fb.state == 0, "drawable arms are left alone")
@@ -64,7 +64,7 @@ func _run() -> void:
 	var broken := _arms()
 	broken.arms_factory = _factory(1)
 	broken.build(GSHumanoidLook.stock(0), 1.8)
-	_check(not Fallback.drawable(Fallback.figure(broken)), "a factory yielding no figure leaves undrawable arms")
+	_check(not Fallback.drawable(broken.get_node_or_null(^"Arms") as GSHumanoidFigure), "a factory yielding no figure leaves undrawable arms")
 	var fb2 := Fallback.new()
 	fb2.prepare = ViewArms.prepare_rig
 	var dressable := GSAddonApi.build_level("gs_player_char") >= ViewArms.SLEEVES_LEVEL
@@ -75,7 +75,7 @@ func _run() -> void:
 	_check(fb2.state == 0 and broken.visible, "undrawable arms are given a moment")
 	_frames(fb2, broken, 1)
 	_check(fb2.state == Fallback.STOCK, "then rebuilt as the stock person")
-	_check(Fallback.drawable(Fallback.figure(broken)), "which draws")
+	_check(Fallback.drawable(broken.get_node_or_null(^"Arms") as GSHumanoidFigure), "which draws")
 	if dressable:
 		# FC footage: rebuilt bare, a respawn kept pink sleeveless hands for the rest of the match.
 		_check(broken.long_sleeves and broken.glove_colour.a > 0.0,

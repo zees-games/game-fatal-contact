@@ -30,11 +30,6 @@ func _init() -> void:
 		_native.setup(Callable())
 
 
-func clear() -> void:
-	if _native != null:
-		_native.clear()
-
-
 ## Whether [param arsenal] names its slot as the stock one does.
 static func is_stock_arsenal(arsenal: Object) -> bool:
 	return not GSNativeHooks.overridden(arsenal, GSWeaponArsenal, ARSENAL_HOOKS, "roster guns")
