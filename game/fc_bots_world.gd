@@ -263,6 +263,7 @@ class World:
 				held = GSBotArms.rate(def)
 				rated[def] = held
 			return held
+		_fc_drop_source = true
 		GSBotArms.wire(self, func() -> Variant: return p_game.get("weapon_drops"), func() -> Object: return _any_arsenal(p_game), _rater)
 
 	## gs-sim's bot tick (GSSimFcBotTick), which works this world out; set as FcBotThreads makes it.
