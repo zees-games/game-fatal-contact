@@ -112,6 +112,8 @@ static func _finish(plan: Dictionary, game, use_rules: GSMapUse, made: GSResult)
 		return null
 	node.game = game
 	node.world = made.value
+	if game._reads._native == null:
+		game._reads.ready()
 	# A client may have adopted another rate while the movers were built in slices.
 	node.world.io.rate = game.tick_rate
 	node.world.touch_doors = true
