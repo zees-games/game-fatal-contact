@@ -189,13 +189,10 @@ func _on_hit(info: Dictionary) -> void:
 
 
 ## A stomp landed somewhere: its sound and puff where it happened.
-func _on_stomp(info: Dictionary) -> void:
-	if presentation != null:
-		presentation.on_stomp(info["point"], StringName(info["sound"]), StringName(info["effect"]))
+var _weapon_listener := GSSimFcRecoil.new()
+var _on_stomp := _weapon_listener.stomp.bind(self)
+var _on_grenade_fx := _weapon_listener.grenade.bind(self)
 
-func _on_grenade_fx(info: Dictionary) -> void:
-	if presentation != null:
-		presentation.on_grenade_fx(info, player.player_id if player != null else 0)
 
 ## A kill's medals and points, as the server judged them. Every client hears every
 ## award; the HUD draws only the followed player's own and the nemesis line on their death.
@@ -388,7 +385,6 @@ func _prewarm_weapons_next_frame() -> void:
 ## One tick of weapon use, predicted. An outcome rather than a shot, because a use is
 ## not always one: a rocket produces a spawn and no shot at all, and a burst produces
 ## several shots that are all one trigger pull.
-var _weapon_listener := GSSimFcRecoil.new()
 var _weapon_used := _weapon_listener.client_used.bind(self)
 
 func _on_local_used(outcome: GSWeaponOutcome) -> void:

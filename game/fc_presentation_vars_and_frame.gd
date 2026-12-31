@@ -143,15 +143,12 @@ func on_medals(medals: Array) -> void:
 
 ## A head stomp at [param at]: the configured sound and effect, heard and seen by everybody.
 func on_stomp(at: Vector3, sound: StringName, effect: StringName) -> void:
-	if audio != null and sound != &"":
-		var _v := audio.play_at(sound, at)
-	if fx != null and effect != &"":
-		fx.spawn(effect, Transform3D(Basis.IDENTITY, at))
+	GSSimFcRecoil.stomp_effect(self, at, sound, effect)
 
 
 ## A utility grenade's effect: a cloud or a fire, or a blind for the followed player (through gs-fx, so the flash settings cap it).
 func on_grenade_fx(info: Dictionary, own_id: int) -> void:
-	var _shown := AwGrenadeFx.show(fx, get_tree(), info, own_id)
+	GSSimFcRecoil.grenade_effect(self, info, own_id)
 
 
 ## A flag changed hands: a different cue for what I did (took, dropped), what happened to my team's flag, and the rest.

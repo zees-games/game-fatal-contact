@@ -187,10 +187,7 @@ func _widen_cover_slice() -> void:
 ## The feed is the HUD's own `player_killed` connection, so this one leaves the feed alone.
 func _connect_offline_confirmations() -> void:
 	game.hit_confirmed.connect(_weapon_listener.offline_confirmed.bind(self))
-	game.stomped.connect(
-		func(_a: int, _v: int, _s: float, point: Vector3, sound: StringName, effect: StringName) -> void:
-			_on_stomp({"point": point, "sound": String(sound), "effect": String(effect)})
-	)
+	game.stomped.connect(_weapon_listener.local_stomp.bind(self))
 	game.grenade_effect.connect(_on_grenade_fx)
 	if game.match_node != null:
 		game.match_node.state_changed.connect(
