@@ -73,8 +73,8 @@ func setup() -> GSResult:
 	if not res.ok:
 		return res.wrap("arena effects")
 
-	manager.damaged.connect(_on_damaged)
-	manager.healed.connect(_on_healed)
+	manager.damaged.connect(_damage_hooks.effect_damage.bind(self))
+	manager.healed.connect(_damage_hooks.effect_heal.bind(self))
 	# gs-effects' `scales_changed` says whose scale moved; without it every player is looked at each tick.
 	if _speeds != null and manager.has_signal(&"scales_changed"):
 		_speeds.set_told(true)
@@ -211,38 +211,11 @@ func has(id: StringName, entity: int) -> bool:
 
 
 func _on_damaged(entity: int, amount: float, type: StringName, source: int) -> void:
-	if game.combat == null:
-		return
-	var health: GSHealth = game.combat.health_of(entity)
-	if health == null:
-		return
-
-	var damage_type: GSDamageType = game.combat.damage_type(type)
-	if damage_type == null:
-		damage_type = GSDamageType.new()
-		damage_type.id = type
-
-	# `damage.tick` is set explicitly, and it is not decoration: GSHealth refuses
-	# anything at or before invulnerable_until_tick, and a GSDamage starts at tick 0 —
-	# so an unstamped event is refused on every player for ever, silently. This family
-	# found that one in game-playlot's Fatal Contact on its very first hit.
-	var damage := GSDamage.make(source, entity, amount, damage_type)
-	damage.tick = game.current_tick()
-	var applied := health.apply(damage)
-
-	if applied != null and applied.lethal:
-		game.combat.entity_killed.emit(entity, applied)
+	GSSimFcWho.damage_effect_stock(self, entity, amount, type, source)
 
 
 func _on_healed(entity: int, amount: float, overheal: bool, _source: int) -> void:
-	if game.combat == null:
-		return
-	var health: GSHealth = game.combat.health_of(entity)
-	if health == null:
-		return
-	var _got := health.heal(amount)
-	if overheal:
-		var _temp := manager.grant_temp(entity, amount)
+	GSSimFcWho.heal_effect_stock(self, entity, amount, overheal)
 
 
 # --- What the game reports ----------------------------------------------------

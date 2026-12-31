@@ -116,12 +116,7 @@ func flinch_seen() -> void:
 		figure.flinch()
 
 func make_dead() -> void:
-	arsenal.disabled = true
-	health.alive = false
-	state_row.push_vitals()
-	hitboxes.enabled = false
-	if hull_world != null:
-		hull_world.set_alive(hull_slot, false)
+	GSSimFcWho.make_dead(self)
 
 
 ## Files this player in [param world] (gs-sim's `GSSimHullWorld`) as roster slot [param slot] for this players' loop;

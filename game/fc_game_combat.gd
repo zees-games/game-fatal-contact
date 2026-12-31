@@ -5,6 +5,8 @@ extends "fc_game_unlag.gd"
 
 const FcKnifeNear := preload("fc_knife_near.gd")
 var _damage_listener := GSSimFcWho.new()
+var _medal_points: Dictionary = FcAwards.MEDALS
+var _kill_facts_type: Script = FcAwards.KillFacts
 
 
 ## The snapshot rate at [param rate] ticks a second: the rate nearest [param target] (default [constant NET_SNAPSHOT_RATE], or `sv_snapshot_rate` on a
@@ -79,7 +81,7 @@ func _build_bullets() -> void:
 	add_child(bullet_bridge)
 	bullet_bridge.setup(combat, rules, tick_rate)
 	bullet_bridge.bullets.rewound_bounds_fn = _unlag_swept  # Lets lagged bullets fly natively.
-	bullet_bridge.rewinding.connect(func(owner_id: int) -> void: _unlag_shooter = owner_id)
+	bullet_bridge.rewinding.connect(_damage_listener.rewind_owner.bind(self))
 	if tracers == null:
 		tracers = GSWeaponTracers.new()
 		tracers.name = "Tracers"
@@ -155,32 +157,13 @@ func _reward_streak(player_id: int, streak: int, reward: String) -> void:
 ## headshot (up to [member FcConfig.max_health_cap], 0 for no cap), then the per-kill rewards
 ## (`kill_reward_*`), all off but the headshot's by default. Authority side.
 func _reward_kill(killer_id: int, headshot: bool) -> void:
-	var killer := player_for(killer_id)
-	if killer == null or not killer.is_alive() or killer.health == null:
-		return
-	if headshot and config.headshot_heal > 0.0:
-		var health: GSHealth = killer.health
-		var cap := config.max_health_cap if config.max_health_cap > 0.0 else 1.0e9
-		var was := health.overheal_cap
-		health.overheal_cap = maxf(cap, health.max_health)
-		var _landed := health.heal(config.headshot_heal, killer_id)
-		health.overheal_cap = was
-	if config.kill_reward_heal > 0.0:
-		var _h := killer.health.heal(config.kill_reward_heal, killer_id)
-	if config.kill_reward_armour > 0.0:
-		killer.health.add_armour(config.kill_reward_armour)
-	if effects != null and config.kill_reward_haste:
-		var _r := effects.apply(FcEffects.HASTE, killer_id)
-	if effects != null and config.kill_reward_empowered:
-		var _r2 := effects.apply(FcEffects.EMPOWERED, killer_id)
+	GSSimFcWho.reward_kill(self, killer_id, headshot)
+
 
 ## The medal thresholds from [member config], before each judgement so a workbench edit counts.
 func _sync_award_config() -> void:
-	medals.multi_window_sec = config.award_multi_window_sec
-	medals.shutdown_at = config.award_shutdown_at
-	medals.point_blank_m = config.award_point_blank_m
-	medals.long_shot_m = config.award_long_shot_m
-	medals.nemesis_at = config.award_nemesis_at
+	GSSimFcWho.sync_awards(self)
+
 
 ## The fall a death gets: gs-player-char's reaction rule over the server's weights, seeded from
 ## the victim and the tick. Server side; the bridge sends it on KILL and every client draws it.
@@ -249,28 +232,7 @@ var _arm_rng := RandomNumberGenerator.new()
 
 ## What the medal rules are told about a kill: all of it read off the simulation.
 func _kill_facts(damage: GSDamage, victim: FcPlayer, entry: GSKillFeed.Entry) -> FcAwards.KillFacts:
-	var killer := player_for(damage.attacker)
-	var k := FcAwards.KillFacts.new()
-	k.killer = damage.attacker
-	k.victim = victim.player_id
-	k.tick = _tick
-	k.tick_rate = tick_rate
-	k.headshot = damage.is_headshot()
-	k.victim_streak = int(streaks.get(victim.player_id, 0))
-	k.team_kill = entry.team_kill
-	# Eye to eye from the simulated states, never `damage.distance`: a detonation pins the
-	# attacker's origin to the blast, so a rocket's distance is the blast's, not the throw's.
-	k.distance = killer.controller.state.position.distance_to(victim.controller.state.position)
-	k.aiming = killer.aiming
-	var weapon := damage.weapon_id
-	var def := FcPlayer.weapon_catalogue().get_def(weapon) if weapon != &"" else null
-	# Shared, never copied: the medal rules only ask the tags what they hold.
-	if def != null:
-		k.tags = def.tags
-	elif weapon == &"":
-		# Not a weapon at all (a world hazard pushed by somebody): no range medals.
-		k.tags = _thrown_tags
-	return k
+	return GSSimFcWho.kill_facts(self, damage, victim, entry)
 
 
 ## The tags of a kill by no weapon (a world hazard pushed by somebody), one list for the game's life.
@@ -333,85 +295,8 @@ func _apply_respawn_delay(victim_id: int) -> void:
 
 
 func _on_entity_killed(entity_id: int, damage: GSDamage) -> void:
-	var victim := player_for(entity_id)
+	GSSimFcWho.kill_stock(self, entity_id, damage)
 
-	if victim == null:
-		# Not a player. Something else registered with the combat manager, and the
-		# match must not hear about it — see `non_player_killed`.
-		non_player_killed.emit(entity_id, damage)
-		return
-
-	victim.make_dead()
-	# When, for a shot already in flight on the wire: one fired by a client that still drew them alive (fc-hitreg-2).
-	_died_tick[entity_id] = _unlag_fired_tick if _resolving_shot != null and _unlag_fired_tick >= 0 else _tick
-
-	# An attacker of 0 is world damage — a fall, the void — and gs-match reads an
-	# empty killer key as exactly that. Passing "0" instead would create a scoreboard
-	# record for a player who does not exist.
-	var killer_key := "" if damage.attacker == 0 else str(damage.attacker)
-
-	var entry := match_node.report_kill(
-		killer_key,
-		str(entity_id),
-		damage.weapon_id if damage.weapon_id != &"" else damage.type.id,
-		_tick,
-		damage.is_headshot()
-	)
-	if is_authority:
-		_apply_respawn_delay(entity_id)
-	# gs-match's entry has no field for it; the bridge reads it to tell every client a
-	# lethal critical happened, which is what breaks a body and what a reward hangs on.
-	entry.set_meta(&"critical", damage.critical)
-	# How the body falls, picked once, here, and sent with the kill (see `decide_death`).
-	if is_authority:
-		entry.set_meta(&"death", decide_death(entity_id, damage))
-
-	# The medals, before the streaks move: a shutdown is judged on the streak the victim
-	# died with. Emitted after `player_killed`, so a client hears the kill first.
-	var awarded: Array[int] = []
-	var judged := false
-	if is_authority:
-		judged = true
-		if damage.attacker == 0 or damage.attacker == entity_id or player_for(damage.attacker) == null:
-			medals.note_death(entity_id)
-		else:
-			_sync_award_config()
-			awarded = medals.judge(_kill_facts(damage, victim, entry))
-
-	# The streaks: the victim's ends, the killer's grows, and a reward lands on the kill
-	# that reaches it.
-	streaks[entity_id] = 0
-	if is_authority and damage.attacker != 0 and damage.attacker != entity_id:
-		var streak := int(streaks.get(damage.attacker, 0)) + 1
-		streaks[damage.attacker] = streak
-		if streak_rewards.has(streak):
-			_reward_streak(damage.attacker, streak, String(streak_rewards[streak]))
-
-	# The kill rewards: a headshot's health and whatever per-kill rewards the server turned on.
-	if is_authority and damage.attacker != 0 and damage.attacker != entity_id:
-		_reward_kill(damage.attacker, damage.is_headshot())
-
-	# Gun game: the killer's score just went up, so their weapon moves along the list.
-	if is_authority and mode != null and not mode.gun_game.is_empty() and damage.attacker != 0:
-		var killer_player := player_for(damage.attacker)
-		if killer_player != null and killer_player != victim:
-			_on_picked_up_level_kill(damage, killer_player)
-			arm_for_mode(killer_player)
-			_demote_for_melee(damage, killer_player)
-
-	# Points out of the body, if the rules say this kill drops any.
-	if drops != null and is_authority:
-		var _n := drops.on_kill(
-			victim.controller.state.position, damage.critical, _tick, entity_id * 7919 + _tick
-		)
-
-	player_killed.emit(entry)
-
-	if judged and damage.attacker != 0 and damage.attacker != entity_id and player_for(damage.attacker) != null:
-		medals_awarded.emit(
-			damage.attacker, entity_id, awarded, FcAwards.points_for(awarded, config.award_kill_points),
-			int(streaks.get(damage.attacker, 0))
-		)
 
 func _on_damage_applied(damage: GSDamage) -> void:
 	GSSimFcWho.damage_stock(self, damage)
@@ -464,7 +349,7 @@ func _build_combat() -> GSResult:
 	for type in FcContent.damage_types():
 		combat.register_damage_type(type)
 
-	combat.entity_killed.connect(_on_entity_killed)
+	combat.entity_killed.connect(_damage_listener.entity_killed.bind(self))
 	combat.damage_applied.connect(_damage_listener.damage_applied.bind(self))
 	shot_stats.attach(self)
 
