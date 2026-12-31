@@ -34,58 +34,15 @@ var _own_shadow_figure: Object = null
 func break_body(
 	rules: GSPlayerBreakRules, direction: Vector3, p_seed: int, critical: bool, parts: int = -1
 ) -> Node3D:
-	if body_mesh == null or rules == null:
-		return null
+	return GSSimFcRecoil.break_body(self, rules, direction, p_seed, critical, parts)
 
-	var broke: GDScript = load(BODY_BREAK_SCRIPT)
-	_show_whole_body()
-	# Stripped first: the pieces are copies of the drawn meshes and must not glow.
-	FcBodyGlow.strip(self)
-	var before: Array = broke.visible_meshes(body_mesh)  # perf-lint: allow untyped_array the element type lives in a script loaded by path
-	var made: Node3D = broke.break_apart(
-		body_mesh, get_parent(), rules, global_position, direction, p_seed, true, critical, parts
-	)
-
-	if made != null:
-		_went_down()
-		# A person's limbs are baked off its skin and its bones shrunk; the respawn mends them.
-		_severed = figure != null
-		for mesh in before:
-			if not mesh.visible:
-				_broken.append(mesh)
-		_tail_changed()
-		if held != null and not body_mesh.visible:
-			held.visible = false
-
-	FcBodyGlow.sync(self)
-	return made
 
 ## This player's body falls: a ragdoll of what is drawn, built in [param yard] as [param death] says, hidden until [method _mend_body].
 ## Client side; null when the style hides bodies. [param gun_prop] false leaves the gun to a real dropped weapon.
 # hot-script: once a death.
 func fall_body(yard: Node3D, death: GSPlayerDeath, gun_prop: bool = true) -> Node3D:
-	if yard == null or body_mesh == null or not body_mesh.is_inside_tree():
-		return null
-	# Already down and hidden: copying it again would build a second ragdoll from hidden meshes.
-	if _fell and not body_mesh.visible and Time.get_ticks_msec() - _down_at_ms < 250:
-		return null
-	_show_whole_body()
-	# The gun leaves the body first: copied into the ragdoll it stays on end in the raised hand.
-	var gun_shown := held != null and held.visible
-	if gun_shown and gun_prop:
-		var _dropped: Variant = yard.drop_prop(held, controller.state.velocity)
-	if gun_shown:
-		held.visible = false
-	FcBodyGlow.strip(self)
-	var made: Node3D = yard.spawn(body_mesh, death, controller.state.velocity)
-	_ragdoll = made as GSPlayerRagdoll
-	_fell = made != null or not body_mesh.visible
-	if _fell:
-		_went_down()
-	if held != null and not _fell:
-		held.visible = gun_shown
-	FcBodyGlow.sync(self)
-	return made
+	return GSSimFcRecoil.fall_body(self, yard, death, gun_prop)
+
 
 ## The ragdoll the last [method fall_body] built.
 var _ragdoll: GSPlayerRagdoll = null:
@@ -97,11 +54,8 @@ var _ragdoll: GSPlayerRagdoll = null:
 ## Ragdoll and break pieces copy the bones as drawn; your own are headless, legs only or shadow only until made whole.
 # hot-script: once a death.
 func _show_whole_body() -> void:
-	if figure != null:
-		figure.hide_head = false
-		figure.first_person = OWN_VIEW_THIRD
-	if _first_person != null:
-		_first_person.restore()
+	GSSimFcRecoil.whole_body(self)
+
 
 ## Where this player's fallen body is now; Vector3.INF when there is none.
 func body_spot() -> Vector3:
@@ -206,44 +160,14 @@ func note_respawn(at: Vector3) -> void:
 	_respawn_since_ms = Time.get_ticks_msec()
 
 func _went_down() -> void:
-	_down_at_ms = Time.get_ticks_msec()
-	_down_seen_dead = not is_alive()
+	GSSimFcRecoil.went_down(self)
+
 
 ## Puts a broken or fallen body back together once the player is alive again: after this client saw them dead, or after a grace (a respawn inside one snapshot gap).
 # hot-script: the glow lines run only on a respawn.
 func _mend_body() -> void:
-	if not is_alive():
-		_down_seen_dead = true
-	if _respawn_hidden:
-		return
-	elif not _down_seen_dead and Time.get_ticks_msec() - _down_at_ms < DOWN_GRACE_MS:
-		return
-	if _severed and is_alive() and figure != null:
-		_severed = false
-		figure.mend()
-		FcBodyGlow.sync(self)
+	GSSimFcRecoil.mend_body(self)
 
-	if _fell and is_alive() and body_mesh != null:
-		_fell = false
-		body_mesh.visible = true
-		if held != null:
-			held.visible = held_may_show()
-		FcBodyGlow.sync(self)
-
-	if _broken.is_empty() or not is_alive() or body_mesh == null:
-		return
-
-	for mesh in _broken:
-		if is_instance_valid(mesh):
-			mesh.visible = true
-
-	_broken.clear()
-	_tail_changed()
-	body_mesh.visible = true
-	FcBodyGlow.sync(self)
-
-	if held != null:
-		held.visible = held_may_show()
 
 ## Whether the held gun may be drawn: a live, standing body drawn near enough, whose own skin is drawn. A gun
 ## shown while the figure's skin was hidden (a camera fade or a break hides the skin, not the body) hung in the air.
