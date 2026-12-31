@@ -107,10 +107,10 @@ func setup() -> GSResult:
 	if not res.ok:
 		return res.wrap("arena objectives")
 
-	manager.score_fn = _score
-	manager.objective_completed.connect(_on_completed)
-	manager.objective_event.connect(_on_event)
-	manager.round_objective_met.connect(_on_round_met)
+	manager.score_fn = _native.score.bind(self)
+	manager.objective_completed.connect(_native.completed.bind(self))
+	manager.objective_event.connect(_native.event.bind(self))
+	manager.round_objective_met.connect(_native.round_met.bind(self))
 	if layout == CP:
 		_connect_cp()
 
@@ -118,8 +118,8 @@ func setup() -> GSResult:
 	# because there are three ways to stop being alive here — shot, fell, disconnected —
 	# and a carrier who dies still carrying is a flag nobody can take and that never
 	# comes home. gs-objective re-tests it every tick as a second lock on the door.
-	if not game.player_killed.is_connected(_on_player_killed):
-		game.player_killed.connect(_on_player_killed)
+	if not game.player_killed.is_connected(_native.player_killed.bind(self)):
+		game.player_killed.connect(_native.player_killed.bind(self))
 
 	# The layout is derived from the map's own extent, so a new map is a new layout.
 	# Without this a flag stays where the previous map's wall was and a hill sits
@@ -145,18 +145,18 @@ func _setup_ctf() -> GSResult:
 	ctf.presence = _presence()
 	add_child(ctf)
 
-	var res := ctf.setup(ctf_bases(), _score)
+	var res := ctf.setup(ctf_bases(), _native.score.bind(self))
 	if not res.ok:
 		return res.wrap("arena ctf")
 
 	manager = ctf.manager
 	_build_flag_view()
-	manager.objective_completed.connect(_on_completed)
-	manager.objective_event.connect(_on_event)
-	ctf.flag_event.connect(_announce_flag)
-	ctf.ended.connect(_on_ctf_ended)
-	if not game.player_killed.is_connected(_on_player_killed):
-		game.player_killed.connect(_on_player_killed)
+	manager.objective_completed.connect(_native.completed.bind(self))
+	manager.objective_event.connect(_native.event.bind(self))
+	ctf.flag_event.connect(_native.announce_flag.bind(self))
+	ctf.ended.connect(_native.ctf_ended.bind(self))
+	if not game.player_killed.is_connected(_native.player_killed.bind(self)):
+		game.player_killed.connect(_native.player_killed.bind(self))
 	if not game.map_changed.is_connected(_on_map_changed):
 		game.map_changed.connect(_on_map_changed)
 
@@ -242,33 +242,11 @@ func ctf_bases() -> Dictionary:
 
 
 func _announce_flag(team: int, what: StringName, data: Dictionary) -> void:
-	if not game.is_authority:
-		return
-	var who := str(data.get("by", ""))
-	if _map_round() != null:
-		_map_round().flag(team, what, who)
-	var text := ""
-	match what:
-		&"taken":
-			text = "Team %d's flag was taken" % team
-		&"dropped":
-			text = "Team %d's flag was dropped" % team
-		&"returned":
-			text = "Team %d's flag was returned" % team
-		&"captured":
-			text = "Team %d captured a flag" % int(data.get("team", 0))
-	if who != "" and what != &"captured":
-		var player: FcPlayer = game.player_for(int(who)) if who.is_valid_int() else null
-		if player != null:
-			text += " by " + String(player.display_name)
-	if text != "":
-		game.ctf_announced.emit(text)
+	GSSimFcObjectives.announce_flag_stock(self, team, what, data)
 
 
 func _on_ctf_ended(winner: int, reason: StringName) -> void:
-	GSLog.info(CHANNEL, "ctf ended", {"winner": winner, "reason": str(reason)})
-	if _map_round() != null:
-		_map_round().won(winner)
+	GSSimFcObjectives.ctf_ended_stock(self, winner, reason)
 
 
 ## The flags' or the points' state as JSON text when it changed (or every two seconds), else "". The bridge sends it.
@@ -305,13 +283,13 @@ var _cp_owners := {}
 
 ## The control point hooks, each connected once: the capture, the sweep, and the match going live.
 func _connect_cp() -> void:
-	if not manager.objective_completed.is_connected(_on_cp_captured):
-		manager.objective_completed.connect(_on_cp_captured)
-	if not manager.objective_started.is_connected(_on_cp_started):
-		manager.objective_started.connect(_on_cp_started)
-		manager.objective_interrupted.connect(_on_cp_broken)
-	if not manager.all_captured.is_connected(_on_cp_swept):
-		manager.all_captured.connect(_on_cp_swept)
+	if not manager.objective_completed.is_connected(_native.cp_captured.bind(self)):
+		manager.objective_completed.connect(_native.cp_captured.bind(self))
+	if not manager.objective_started.is_connected(_native.cp_started.bind(self)):
+		manager.objective_started.connect(_native.cp_started.bind(self))
+		manager.objective_interrupted.connect(_native.cp_broken.bind(self))
+	if not manager.all_captured.is_connected(_native.cp_swept.bind(self)):
+		manager.all_captured.connect(_native.cp_swept.bind(self))
 	if not game.match_state_changed.is_connected(_on_cp_match_state):
 		game.match_state_changed.connect(_on_cp_match_state)
 	_cp_owners = _cp_owners_now()
@@ -326,32 +304,15 @@ func _cp_owners_now() -> Dictionary:
 
 ## A point changed hands: counted for the capper (no points, the sweep is the score), announced, and heard.
 func _on_cp_captured(id: StringName, team: int, by: String) -> void:
-	if layout != CP:
-		return
-	_cp_last_by = by
-	if _map_round() != null:
-		_map_round().captured(id, team, by)
-	if by != "" and game.match_node != null:
-		game.match_node.report_objective(by, &"cp_captures", game.current_tick(), 0)
-	var obj := manager.objective(id)
-	var point := obj.def.display_name if obj != null else String(id)
-	var text := "%s captured %s" % [_side_name(team), point]
-	var player: FcPlayer = game.player_for(int(by)) if by.is_valid_int() else null
-	if player != null:
-		text += " (%s)" % String(player.display_name)
-	game.ctf_announced.emit(text)
-	_cp_owners[id] = team
-	game.cp_seen.emit(&"captured", id, team)
+	GSSimFcObjectives.cp_captured_stock(self, id, team, by)
 
 
 func _on_cp_started(id: StringName, team: int, by: String) -> void:
-	if layout == CP and _map_round() != null:
-		_map_round().capturing(id, team, by, true)
+	GSSimFcObjectives.cp_started_stock(self, id, team, by)
 
 
 func _on_cp_broken(id: StringName, team: int, _why: StringName) -> void:
-	if layout == CP and _map_round() != null:
-		_map_round().capturing(id, team, "", false)
+	GSSimFcObjectives.cp_broken_stock(self, id, team, _why)
 
 
 ## The converted map's own logic, which hears what the objectives do; null on a client and on a map with none.
@@ -361,18 +322,7 @@ func _map_round() -> Variant:
 
 ## One side holds every point: the round's one point, credited to the last capper when they are on that side.
 func _on_cp_swept(team: int) -> void:
-	if layout != CP or not game.is_authority:
-		return
-	GSLog.info(CHANNEL, "control points swept", {"team": team, "by": _cp_last_by})
-	if _map_round() != null:
-		_map_round().won(team)
-	game.ctf_announced.emit("%s holds every point" % _side_name(team))
-	game.cp_seen.emit(&"swept", &"", team)
-	var by := _cp_last_by if _cp_last_by.is_valid_int() and game.team_of(int(_cp_last_by)) == team else ""
-	if by != "":
-		_score(&"cp_sweeps", team, by, 1, 1)
-	elif game.match_node != null:
-		game.match_node.scoreboard.add_team_score(team, 1)
+	GSSimFcObjectives.cp_swept_stock(self, team)
 
 
 ## Every point back to its starting owner when a match goes live (the first one and each after an intermission).
@@ -529,13 +479,7 @@ static func build(
 func _score(
 	id: StringName, team: int, by: String, points: int, player_points: int
 ) -> void:
-	if game.match_node == null:
-		return
-	if by != "" and player_points > 0:
-		game.match_node.report_objective(by, id, game.current_tick(), player_points)
-		return
-	if team > 0 and points > 0:
-		game.match_node.scoreboard.add_team_score(team, points)
+	GSSimFcObjectives.score_stock(self, id, team, by, points, player_points)
 
 
 func _on_completed(id: StringName, team: int, by: String) -> void:
@@ -546,8 +490,7 @@ func _on_completed(id: StringName, team: int, by: String) -> void:
 
 
 func _on_event(id: StringName, what: StringName, data: Dictionary) -> void:
-	GSLog.debug(CHANNEL, "objective event", {"id": str(id), "what": str(what)})
-	objective_event.emit(id, what, data)
+	GSSimFcObjectives.event_stock(self, id, what, data)
 
 
 ## gs-objective announces and never ends a round. This is where the announcement
@@ -565,16 +508,7 @@ func _on_round_met(id: StringName, team: int, by: String) -> void:
 
 
 func _on_player_killed(entry: GSKillFeed.Entry) -> void:
-	if manager == null or manager.objectives == null:
-		return
-	var key := entry.victim_key
-	if ctf != null:
-		ctf.player_died(key)
-		return
-	for flag in manager.objectives.flags():
-		if flag.carrier != key:
-			continue
-		var _res := flag.drop(flag.at)
+	GSSimFcObjectives.player_killed_stock(self, entry)
 
 
 ## Rebuild the layout for a new map, keeping the manager and its connections.
@@ -634,7 +568,7 @@ func _rebuild_ctf() -> void:
 		if not res.ok:
 			GSLog.warn(CHANNEL, "ctf would not build", {"why": res.error.message})
 		return
-	var res := ctf.setup(ctf_bases(), _score)
+	var res := ctf.setup(ctf_bases(), _native.score.bind(self))
 	if not res.ok:
 		GSLog.warn(CHANNEL, "ctf would not rebuild", {"why": res.error.message})
 	_last_wire = ""
