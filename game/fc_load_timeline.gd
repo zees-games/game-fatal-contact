@@ -1,4 +1,4 @@
-extends Node
+extends GSSimFcTimelineNode
 
 ## Where the time to a playable frame goes, stamped in engine milliseconds (Time.get_ticks_msec) and printed once when the gate opens, as one console line and `window.gsWeb.published.arena_load` (JSON). Always on: about 20 stamps and one line.
 ## A hold appearing or going, the gate's state and the client's own phases (a `mark`) are stamped with the frame number, so a slow phase shows as a long gap and a frame count:
@@ -201,14 +201,14 @@ func trace_frames(frames: int) -> void:
 	set_physics_process(true)
 	if _pass_start == null:
 		_pass_start = PassStart.new()
-		_pass_start.on_process = func() -> void: mark("process pass")
+
 		_pass_start.process_priority = -(1 << 30)
 		_pass_start.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(_pass_start)
 	_pass_start.set_process(true)
 	if _pass_end == null:
 		_pass_end = PassStart.new()
-		_pass_end.on_process = func() -> void: mark("process end")
+
 		_pass_end.process_priority = 1 << 30
 		_pass_end.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(_pass_end)
@@ -217,35 +217,8 @@ func trace_frames(frames: int) -> void:
 
 ## First of every node's _process while a trace runs: splits the awaits resumed on the tree's process signal
 ## (a load step) from the nodes' own _process pass.
-class PassStart extends Node:
-	var on_process: Callable
-
-	func _process(_delta: float) -> void:
-		on_process.call()
-
-
-func _on_tick() -> void:
-	_tick_started = Time.get_ticks_usec()
-
-
-func _physics_process(_delta: float) -> void:
-	_ticks += 1
-	_tick_usec += Time.get_ticks_usec() - _tick_started
-
-
-func _on_frame() -> void:
-	mark("frame: %d ticks, nodes %d ms" % [_ticks, _tick_usec / 1000])
-	_ticks = 0
-	_tick_usec = 0
-	_trace_left -= 1
-	if _trace_left <= 0:
-		get_tree().physics_frame.disconnect(_on_tick)
-		get_tree().process_frame.disconnect(_on_frame)
-		RenderingServer.frame_post_draw.disconnect(_on_drawn)
-		set_physics_process(false)
-		_pass_start.set_process(false)
-		_pass_end.set_process(false)
-		tracing = false
+class PassStart extends GSSimFcTimelinePassNode:
+	pass
 
 
 ## "drawn" with what that draw cost the renderer: pipelines compiled since the last draw (mesh, surface, draw,
@@ -319,65 +292,6 @@ static func _describe_material(m: Material) -> String:
 	elif bm != null:
 		named += " t%d s%d" % [bm.transparency, bm.shading_mode]
 	return named if not named.strip_edges().is_empty() else m.get_class()
-
-
-func _process(_delta: float) -> void:
-	if _settle_until > 0:
-		_settle()
-		return
-	if _done or gate == null or not is_instance_valid(gate):
-		return
-	var now := Time.get_ticks_msec()
-	_worst_ms = maxi(_worst_ms, now - _last_ms)
-	if now - _last_ms >= SLOW_FRAME_MS:
-		_slow_frames += 1
-		mark("slow_frame ms", now - _last_ms)
-	_last_ms = now
-	var reasons := gate.reasons()
-	if reasons != _holds:
-		for r in reasons:
-			if not _holds.has(r):
-				mark("hold+", r)
-		for r in _holds:
-			if not reasons.has(r):
-				mark("hold-", r)
-		_holds = reasons
-	var s := int(gate.state())
-	if s != _state:
-		_state = s
-		mark("gate", s)
-	if not gate.is_open():
-		_seen_closed = true
-	elif _seen_closed:
-		_done = true
-		if _trace_load and get_tree().node_added.is_connected(_on_node_added):
-			get_tree().node_added.disconnect(_on_node_added)
-		_report.call_deferred()
-		_settle_from = _marks.size()
-		_settle_until = now + SETTLE_MSEC
-		_settle_worst = 0
-		_settle_slow = 0
-
-
-## The first [const SETTLE_MSEC] of play after the gate opens: each frame of [const SETTLE_SLOW_MS] or more is
-## stamped between the client's own marks, so a spike right after the cover names its work. Reported once, as
-## `arena.load` "after open" and `window.gsWeb.published.arena_after_open`.
-func _settle() -> void:
-	var now := Time.get_ticks_msec()
-	var ms := now - _last_ms
-	_last_ms = now
-	_settle_worst = maxi(_settle_worst, ms)
-	if ms >= SETTLE_SLOW_MS:
-		_settle_slow += 1
-		mark("slow_frame ms", ms)
-	if now < _settle_until:
-		return
-	_settle_until = 0
-	set_process(false)
-	if _trace_load:
-		_trace_left = mini(_trace_left, 1)
-	# Worded after the frame, like [method _report]: the last settle frame stays free of the string work.
-	_report_settle.call_deferred(now, _marks.size())
 
 
 ## The settle's marks up to [param end], stamped by the frame that closed it at [param now].
