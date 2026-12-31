@@ -62,6 +62,10 @@ var present := Callable()
 var _replay_names := GSSimFcWeaponNames.new()
 var _replay_roles: Script = KillPov.Roles
 var _replay_art: Script = AwWeaponArtTable
+var _replay_arms: Script = FcViewArms
+var _replay_grip: Script = GSViewGrip
+var _replay_hitch: Script = FcHitchCvars
+var _replay_hands := Callable()
 
 
 func _init() -> void:
@@ -69,6 +73,7 @@ func _init() -> void:
 	var screen := _native_screen()
 	if screen != null:
 		present = Callable(screen, &"present").bind(self)
+		_replay_hands = Callable(screen, &"replay_hands").bind(self)
 
 
 func _start(cam: Camera3D, weapon: StringName = &"") -> void:
@@ -77,6 +82,7 @@ func _start(cam: Camera3D, weapon: StringName = &"") -> void:
 	_end()
 	lap = FcFrameProbe.lap(&"kv_end", lap)
 	_camera = cam
+	_replay_killer = killer_of(_replay_target)
 	recoil.clear()
 	var took := Time.get_ticks_usec()
 	hands = _take_rig(weapon)
@@ -410,40 +416,7 @@ static func rig_cap() -> int:
 ## Mid-replay, the killer changed gun: the parked view model already holding [param id] takes the place of the
 ## one showing, which parks. False when none holds it (the caller equips).
 func _swap_rig(id: StringName) -> bool:
-	if not FcHitchCvars.killview_cache:
-		return false
-	var pick := -1
-	for i in _rigs.size():
-		if _live(_rigs[i]) and _holds_current(_rigs[i], id):
-			pick = i
-			break
-	if pick < 0:
-		return false
-	var cam := hands.get_parent()
-	var rig := _rigs[pick]
-	_rigs.remove_at(pick)
-	if hands.has_signal(&"hands_reached") and hands.hands_reached.is_connected(_on_hands):
-		hands.hands_reached.disconnect(_on_hands)
-	_park_rig(hands)
-	hands = rig
-	hands.process_mode = Node.PROCESS_MODE_INHERIT
-	hands.visible = true
-	hands.name = "KillerHands"
-	if feel_rules != null:
-		hands.feel_rules = feel_rules
-	if hands.ads_rules != ads_rules:
-		hands.ads_rules = ads_rules
-	if hands.get_parent() != null:
-		hands.get_parent().remove_child(hands)
-	cam.add_child(hands)
-	hands.set_process(false)
-	_grip = null
-	_depth = 1.0
-	_pose = &""
-	if arms != null and hands.has_signal(&"hands_reached"):
-		FcViewArms.size_model(arms, hands)
-		hands.hands_reached.connect(_on_hands)
-	return true
+	return _screen.replay_swap(self, id) if _screen != null else false
 
 
 func _holds(weapon: Variant) -> bool:
@@ -516,8 +489,8 @@ func _mount_arms(cam: Camera3D) -> void:
 	_depth = 1.0
 	_pose = &""
 	FcViewArms.size_model(arms, hands)
-	if not hands.hands_reached.is_connected(_on_hands):
-		hands.hands_reached.connect(_on_hands)
+	if _replay_hands.is_valid() and not hands.hands_reached.is_connected(_replay_hands):
+		hands.hands_reached.connect(_replay_hands)
 
 
 ## Builds, off any kill, the arm rig of one player whose look no parked rig has, so the kill by them moves nodes and
@@ -560,19 +533,8 @@ func warm_killers(most := 0) -> bool:
 
 
 func _on_hands(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName) -> void:
-	if arms == null:
-		return
-	_depth = FcViewArms.drawn_depth(anchor)
-	_pose = pose
-	var one: bool = pose in FcViewArms.ONE_HAND
-	if _grip == null or _grip.anchor != anchor or _grip.is_two_hand() == one:
-		_grip = GSViewGrip.one_hand(anchor, grip) if one else GSViewGrip.two_hand(anchor, grip, fore)
-		arms.set_held(_grip)
-	_grip.grip = grip
-	if not one:
-		_grip.support = fore
-	_grip.bounds = AABB() if pose == &"melee" else FcViewArms.weapon_bounds(hands, _boxes)
-	FcViewArms.fit_fingers(arms, _grip, pose, hands, AwWeaponArtTable.table().get(hands.equipped()))
+	if _screen != null:
+		_screen.stock_hands(anchor, grip, fore, pose, self)
 
 
 ## The killer's round drawn as the killer saw it: the first-person flash (additive, riding the kicking muzzle), the tracer from the muzzle to where the

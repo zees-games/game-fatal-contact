@@ -48,93 +48,33 @@ static var round_up := 0.076
 static var round_thumbward := 0.02
 
 
+static func _script() -> Script:
+	return load(FcPaths.rebase("res://game/fc_grip_curl.gd"))
+
+
 ## The kind [param rig] closes into for a handle [param radius] metres (world) in half width held in [param kind]: its fitted twin, kept up to date.
 static func fit(rig: GSPlayerViewArms, kind: StringName, radius: float) -> StringName:
-	if amount <= 0.0 or rig == null or radius <= 0.0 or not FITTED.has(kind) or not rig.hand_poses.has(kind):
-		return kind
-	var size := rig.hand_life_size() * rig.global_basis.y.length()
-	if size <= 0.0:
-		return kind
-	size *= float(((rig.hand_poses[kind] as Dictionary)[&"firing"] as Dictionary).get(&"size", 1.0))
-	var round_body := kind == &"grenade"
-	var half := clampf(radius / size, narrowest, round_widest if round_body else widest)
-	var twin := FITTED[kind]
-	if not rig.hand_poses.has(twin):
-		var own: Dictionary = (rig.hand_poses[kind] as Dictionary).duplicate()
-		own[&"firing"] = (own[&"firing"] as Dictionary).duplicate()
-		rig.hand_poses[twin] = own
-	var firing: Dictionary = rig.hand_poses[twin][&"firing"]
-	if absf(float(firing.get(&"half", -1.0)) - half) < 0.0003:
-		return twin
-	firing[&"half"] = half
-	if round_body:
-		firing.merge(round_hold, true)
-		firing[&"centre"] = Vector3(round_thumbward, round_up, palm + half)
-		for digit: StringName in ROUND:
-			firing[digit] = around(ROUND[digit][0], ROUND[digit][1], Vector2(round_up, palm + half), half + finger)
-		return twin
-	var centre: Vector3 = firing.get(&"centre", Vector3(0.0, 0.066, 0.026))
-	centre.z = palm + half
-	var own_centre: Vector3 = ((rig.hand_poses[kind] as Dictionary)[&"firing"] as Dictionary).get(&"centre", Vector3(0.0, 0.066, 0.026))
-	centre.y = own_centre.y + maxf(0.0, half - wide_from) * wide_deeper
-	firing[&"centre"] = centre
-	for digit: StringName in SEGMENTS:
-		firing[digit] = curl(SEGMENTS[digit], centre.z + half + finger)
-	var own_index: Vector3 = ((rig.hand_poses[kind] as Dictionary)[&"firing"] as Dictionary).get(&"index", Vector3(22.0, 48.0, 18.0))
-	firing[&"index"] = trigger(own_index, centre.z)
-	return twin
+	return GSSimViewFollow.grip_fit(_script(), rig, kind, radius)
 
 
 ## The trigger finger's bends: the first joint runs along the gun as far as [param curls] lets it and the other two hook across to the trigger, the
 ## tip [member trigger_past] beyond [param out], the gun's centre line in metres in front of the knuckle. Opened evenly instead, the finger lay
 ## straight past the trigger and pointed into the air from a guard with an open front.
 static func trigger(curls: Vector3, out: float) -> Vector3:
-	var first := minf(curls.x, trigger_first)
-	var hook := trigger_hook
-	while hook > 40.0 and _index_out(Vector3(first, hook, hook * 0.5)) > out + trigger_past:
-		hook -= 2.0
-	return Vector3(first, hook, hook * 0.5)
-
-
-## How far in front of its knuckle the trigger finger's tip stands at [param c] degrees, metres.
-static func _index_out(c: Vector3) -> float:
-	return INDEX.x * sin(deg_to_rad(c.x)) + INDEX.y * sin(deg_to_rad(c.x + c.y)) + INDEX.z * sin(deg_to_rad(c.x + c.y + c.z))
+	return GSSimViewFollow.grip_trigger(_script(), curls, out)
 
 
 ## The three joint bends (degrees) that put a finger of [param lengths] over a face [param out] metres in front of its knuckle.
 static func curl(lengths: Vector2, out: float) -> Vector3:
-	var first := first_most
-	while first >= first_least:
-		var across := (out - lengths.x * sin(deg_to_rad(first))) / lengths.y
-		var bend := 180.0 - rad_to_deg(asin(clampf(across, -1.0, 1.0)))
-		if absf(across) <= 0.97 and bend - first <= second_most:
-			return Vector3(first, bend - first, clampf(185.0 - bend, 4.0, 70.0))
-		first -= 2.0
-	# Too short to come round (a little finger on a wide grip): straight across the handle's front, its last joint folded over the far edge.
-	return Vector3(80.0, 10.0, 70.0)
+	return GSSimViewFollow.grip_bend(_script(), lengths, out)
 
 
 ## The three joint bends (degrees) that lay a finger of [param lengths] from the knuckle [param up] the hand round a circle about [param centre]
 ## (up the hand, out of the palm) of radius [param reach]: each segment bends as far as it can without cutting it.
 static func around(up: float, lengths: Vector3, centre: Vector2, reach: float) -> Vector3:
-	var out := Vector3.ZERO
-	var at := Vector2(up, 0.0)
-	var turned := 0.0
-	for j in 3:
-		var bend := 100.0
-		var to := at
-		while bend >= 0.0:
-			to = at + Vector2.from_angle(deg_to_rad(turned + bend)) * lengths[j]
-			if Geometry2D.get_closest_point_to_segment(centre, at, to).distance_to(centre) >= minf(reach, at.distance_to(centre)) - 0.0005:
-				break
-			bend -= 1.0
-		out[j] = maxf(bend, 0.0)
-		turned += out[j]
-		at = to
-	return out
+	return GSSimViewFollow.grip_around(up, lengths, centre, reach)
 
 
 ## The kind [param kind] was fitted from.
 static func bare(kind: StringName) -> StringName:
-	var found: Variant = FITTED.find_key(kind)
-	return found if found != null else kind
+	return GSSimViewFollow.grip_bare(_script(), kind)
