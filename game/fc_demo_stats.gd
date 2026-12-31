@@ -131,12 +131,7 @@ func after(id: int, player: Object, move: GSFpsCommand, fire: GSWeaponCommand, t
 
 ## [param points] with those in busier cells repeated, so a uniform pick among them roams where people stand. Unchanged until the heatmap holds enough.
 func weight_waypoints(points: PackedVector3Array) -> PackedVector3Array:
-	if heatmap == null or heatmap.episode_count() == 0:
-		return points
-	var stamp := hash(points) ^ (heatmap.episode_count() * 7919)
-	if _roam_cache[0] != stamp:
-		_roam_cache = [stamp, heatmap.weighted(points, "")]
-	return _roam_cache[1]
+	return GSSimDemoHeatmap.places(self, points)
 
 
 ## Reloads the heatmap and aim statistics for the current map from the store.
