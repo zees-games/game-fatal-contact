@@ -148,43 +148,6 @@ func _register_net_vars() -> void:
 	super._register_net_vars()
 
 
-## Takes one tick of a peer's intent. Server side, and the replay half of
-## reconciliation.
-##
-## Already sanitised: [method GSNetManager._apply_input] calls
-## [method GSNetInput.sanitise] before this runs, on the server, because everything
-## in it came from a client.
-# native-twin: GSSimNetPlayerWork.apply_input_at
-func _net_apply_input(input: GSNetInput, tick: int) -> void:
-	if _work != null:
-		_work.apply_input_at(self, input, tick)
-
-
-# --- Simulation ------------------------------------------------------------
-
-## Advances this player by one tick, on whichever machine is entitled to.
-##
-## [b]The two sides do not take the same route, and they must not.[/b]
-##
-## On the authority the whole game has to tick as one: [method FcGame.tick] moves
-## everybody, then resolves every shot against the world as it is after everyone has
-## moved, then ticks the match. Simulating one player here and resolving their shot
-## before the next player has moved would put half a tick of movement — fifteen
-## centimetres at Fatal Contact speeds — between the shot and its target. So the first
-## behaviour to reach this on a given tick drives the entire game, and the rest find
-## it already done and only copy their own state out.
-##
-## On a predicting client there is exactly one predicted player — this one — so
-## calling [method FcPlayer.simulate_tick] directly is not a shortcut, it is the
-## whole of what a client is entitled to compute. Its shots are discarded: the server
-## resolves hits, and a client that resolved its own would be a client that decides
-## whether it hit.
-# native-twin: GSSimNetPlayerWork.simulate
-func _net_simulate(tick: int, delta: float) -> void:
-	if _work != null:
-		_work.simulate(self, tick, delta)
-
-
 ## One predicted tick, which may be a replay.
 ##
 ## [b]A replay is marked, and it never was.[/b] gs-net's predictor reconciles by calling
@@ -223,15 +186,6 @@ func forget_rollbacks() -> void:
 	_weapon_rollback = null
 
 
-## Whether a replay would simulate anything: not while dead, when `simulate_tick` returns
-## at once and the server's word is all there is. gs-net then keeps the rewind and skips
-## the replay (`GSNetBehaviour._net_predicts`, API 10), where older ones replayed the whole
-## lead on every snapshot of a death, because the server's body moves and the client's
-## does not, so none of them matched.
-func _net_predicts() -> bool:
-	return player != null and player.health != null and player.health.alive
-
-
 ## Whether a tick simulated now is a replay: the predictor's flag where gs-net has one,
 ## else whether [param tick] was simulated before.
 func is_replay(tick: int) -> bool:
@@ -241,36 +195,11 @@ func is_replay(tick: int) -> bool:
 	return tick <= _newest_simulated
 
 
-## Copies the simulation into the replicated properties, whole and in one gs-sim call. Both ends of a predicted player go
-## on from the float32 copy, as a rewind does; a bot's state stays unrounded (its planned rides miss otherwise).
-# native-twin: GSSimOwnPull.run
-func pull() -> void:
-	_batched_tick = -1
-	if player != null:
-		var _done: bool = FcNetPullOwn.native.run(self, FcWeaponRoles.wire_ids(), hold_subquantum, GSFpsNetSync.timer_scale)
-
-
 ## The last snapshot applied left this player dead, so the next that leaves it alive is a respawn. gs-sim writes it.
 var _was_dead := false
 
 ## This net's own [code]GSSimFcNetApply[/code]: it remembers the last push onto the arsenal.
 var _apply: Object = FcNetApply.make()
-
-## Copies received state back into the simulation, in one gs-sim call. Runs for a remote player, where it is all that
-## moves them, and for the owning client, where it is the rewind before [GSNetPredictor] replays on top.
-# native-twin: GSSimFcNetApply.run
-func _net_state_applied(tick: int) -> void:
-	group_skips += int(_apply.run(self, tick, native_snapshot, FcNetStateMirror.enabled, FcWeaponRoles.wire_ids(), GSFpsNetSync.timer_scale))
-
-## Asks for the native per-frame copy of a remote player: gs-sim's interpolator writes the drawn position, yaw, pitch and crouch onto the
-## player's state and node in its one call ([method _bind_mirror]). gs-net calls this only for a player that is not bound, so it copies
-## nothing: until the end of the frame that binds it, [method _net_state_applied] is what placed the body.
-## gs-net does not call it on a predicted entity, which is why the predictor is not fought.
-func _net_interpolated(_tick: int) -> void:
-	# Deferred: this runs inside the native interpolator's apply, which holds it, and binding there re-enters it (a gdext borrow panic).
-	if player != null and not _no_mirror and not _bind_queued:
-		_bind_queued = true
-		_bind_mirror.call_deferred()
 
 
 ## A remote player's position that jumps further than this, in metres, between two snapshots is a respawn or a teleport, drawn at once and not interpolated
@@ -290,39 +219,10 @@ var _no_mirror := false
 var _bind_queued := false
 
 
-## Binds the player to the native interpolator. Asked for by [method _net_interpolated], so only on a client, only
-## for a remote player, and again after an interpolator clear dropped the mirror.
-func _bind_mirror() -> void:
-	_bind_queued = false
-	if player == null or not is_instance_valid(player):
-		return
-	var net: Variant = bridge.get(&"net") if bridge != null else null
-	var interpolator: Variant = (net as Object).get(&"interpolator") if net is Object else null
-	if not interpolator is Object or not (interpolator as Object).has_method(&"bind_mirror"):
-		_no_mirror = true
-		return
-	var pairs := {&"net_position": &"position", &"net_yaw": &"yaw", &"net_pitch": &"pitch", &"net_crouch": &"crouch_fraction"}
-	_no_mirror = not bool((interpolator as Object).call(&"bind_mirror", self, player, PackedStringArray(["controller", "state"]), pairs, &"position"))
-
-
 ## Set once the snapshot batch cannot mirror (no library, an older gs-net): the hook stays, unasked.
 var _no_state_mirror := false
 ## A [method _bind_state_mirror] is waiting for the end of the frame.
 var _state_bind_queued := false
-
-
-## Hands the movement-only [method _net_state_applied] to the snapshot batch ([FcNetStateMirror]). Bound again whenever the hook runs with
-## only movement changed, which a bound copy does after a guard failed or the entity was dropped from the batch.
-func _bind_state_mirror() -> void:
-	_state_bind_queued = false
-	if player == null or not is_instance_valid(player) or identity == null:
-		return
-	var net: Variant = bridge.get(&"net") if bridge != null else null
-	if not net is Object:
-		return
-	var guards := [[player.health, &"alive", true], [player.hitboxes, &"enabled", true], [self, &"_was_dead", false]]  # perf-lint: allow untyped_array passed to a Rust #[func] VarArray param (typed fails, error 1337)
-	_no_state_mirror = not FcNetStateMirror.bind(self, net as Object, player, player.controller.state, guards, GSFpsNetSync.timer_scale,
-			FcNetStateMirror.copies_of(player, player.health, player.arsenal.current() == null))
 
 
 func describe() -> Dictionary:
