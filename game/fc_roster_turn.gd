@@ -36,7 +36,7 @@ static var rested := 0
 static var headed := 0
 ## The newest pass, for [method refusals].
 static var _runs := -1
-static var _newest: WeakRef = null
+static var _newest: int = 0
 
 var _native: Object = null
 var _missing := false
@@ -52,7 +52,7 @@ func make_native() -> Object:
 		FcNativePhases.warn_off("players' turns in one run", "GSSimRosterTurn")
 		return null
 	_native = ClassDB.instantiate(&"GSSimRosterTurn")
-	_newest = weakref(_native)
+	_newest = _native.get_instance_id()
 	_native.setup(Callable(), FcPlayerBody.BUTTON_AIM, FcFlashlight.BUTTON, FcVolumePrefilter.SLACK)
 	return _native
 
@@ -69,7 +69,7 @@ func _tell_modes(map: FcMap, any: FcPlayerBody, gravity: float) -> void:
 ## a run stopped at. For summaries, never a tick; empty with a gs-sim that does not count them.
 static func refusals() -> PackedStringArray:
 	var out := PackedStringArray()
-	var pass_now: Object = _newest.get_ref() if _newest != null else null
+	var pass_now: Object = instance_from_id(_newest) if is_instance_id_valid(_newest) else null
 	if pass_now == null or not pass_now.has_method(&"refusals"):
 		return out
 	var said: Array = pass_now.call(&"refusals")
