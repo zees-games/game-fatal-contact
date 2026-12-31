@@ -1,7 +1,5 @@
 extends GSSpectatorHost
 
-const FcPlayer := preload("fc_player.gd")
-const FcFrameProbe := preload("fc_frame_probe.gd")
 const FcRosterReads := preload("fc_roster_reads.gd")
 
 ## Where a dead player looks.
@@ -136,70 +134,8 @@ static func _death_cam_length() -> float:
 	return maxf(killview_delay + DEATH_CAM_SLACK, DEATH_CAM_LEAST)
 
 
-## [method GSSpectatorHost.death] with the cvar as it is now; your own id as the killer is no killer (no freeze camera
-## inside your own head).
-func _die(key: String, at: Vector3, by: String) -> void:
-	manager.rules.death_cam_ticks = int(_death_cam_length() * float(tick_rate))
-	death(key, at, by if by != key else "")
-
-
 func _channel() -> String:
 	return CHANNEL
-
-
-## A networked client's tick: a networked client never calls `game.tick`, see [method GSSpectatorHost.advance_client].
-## gs-sim runs it itself after the first one, and keeps calling this on a script that replaces this one.
-func client_tick(tick: int) -> void:
-	advance_client(tick)
-
-
-## A KILL event arrived, on a networked client. The same chain [method _on_killed] starts
-## on the authority, from where THIS machine drew the victim.
-func on_kill_event(info: Dictionary) -> void:
-	if manager == null:
-		return
-	var victim := int(info.get("victim_id", 0))
-	var killer := int(info.get("killer_id", 0))
-	var player: FcPlayer = game.player_for(victim)
-	if player == null or player.controller == null:
-		# A kill for somebody this client does not hold: nobody here to draw a camera for.
-		return
-	_die(str(victim), player.controller.state.position, str(killer) if killer != 0 else "")
-
-
-## Cycle first person, chase, roaming — whatever the server's policy allows.
-func cycle_mode(key: String) -> GSResult:
-	if manager == null:
-		return _unset()
-	var view := manager.view(key)
-	var next := GSSpectatorView.Mode.CHASE
-	if view.mode == GSSpectatorView.Mode.CHASE:
-		next = GSSpectatorView.Mode.ROAMING
-	elif view.mode == GSSpectatorView.Mode.ROAMING:
-		next = GSSpectatorView.Mode.FIRST_PERSON
-	return manager.set_mode(key, next)
-
-
-func _on_killed(entry: GSKillFeed.Entry) -> void:
-	if manager == null:
-		return
-	var player: FcPlayer = game.player_for(int(entry.victim_key))
-	var at := Vector3.ZERO
-	if player != null and player.controller != null:
-		at = player.controller.state.position
-	else:
-		# A kill for somebody the game no longer holds: their death cam starts at the
-		# world origin, which is a camera in the floor of the middle of the map.
-		GSLog.warn(CHANNEL, "a death for a player the game does not hold; the death cam starts at the origin", {
-			"victim": entry.victim_key,
-		})
-	_die(entry.victim_key, at, entry.killer_key)
-
-
-func _on_spawned(player: FcPlayer) -> void:
-	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	spawned(str(player.player_id))
-	if t_lap != 0: FcFrameProbe.lap(&"sg_spectate", t_lap)
 
 
 func on_leave(id: int) -> void:
