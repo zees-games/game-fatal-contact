@@ -296,72 +296,7 @@ static func prepare_rig(rig: GSPlayerViewArms, look: GSHumanoidLook) -> void:
 ## Sets [param rig]'s first-person tuning, once per built rig: the live view's arms and the kill view's (the killer's
 ## arms over the replay) are tuned alike, or the replay drew a different, longer pair of arms than the player had held.
 static func tune(rig: GSPlayerViewArms) -> void:
-	if &"support_elbow_pole" in rig:
-		rig.support_elbow_pole = support_elbow_pole
-	if &"support_forearm_girth" in rig:
-		rig.support_forearm_girth = support_forearm_girth
-	if &"hand_min_depth" in rig:
-		rig.hand_min_depth = hand_min_depth
-	if &"arm_girth" in rig:
-		rig.arm_girth = arm_girth
-	if &"forearm_taper" in rig:
-		rig.forearm_taper = forearm_taper
-	# gs-player-char 71: a weapon swap changes the grip, the box and the fingers in one _on_hands call, and the arms
-	# solved for the next weapon jumped there in one frame (the rifle and charge-rifle draws, the pistol holster).
-	if &"swap_ease" in rig:
-		rig.swap_ease = 0.15
-	_build_sidearm_poses(rig)
-	# gs-player-char 64 keeps a stretched shoulder out of view and lengthens the upper arm instead, within this cap: the 0.3 default
-	# left the shotgun, minigun and marksman hands 0.06-0.28 m short of their grips (headless_viewarms).
-	rig.reach_extend_max = 0.7
-	# The aimed attachments (a foregrip, a scope rail) put a hand 2.0-2.15 life sizes near the eye; past 3.5 it is drawn smaller as before.
-	rig.hand_max_life = 3.5
-	rig.held_scale /= hands_gun_ratio
-	# Split and rounded twice (gs-player-char 43): once still drew the kit's octagonal sleeve as a faceted tube with a
-	# sawtooth cuff at the eye (FC judge, marksman/sniper sleeves). Built once per body mesh.
-	if &"sleeve_smooth_levels" in rig:
-		rig.sleeve_smooth_levels = 2
-
-
-## The sidearm poses, built once when the rig is tuned: the pistol's support hand wraps the grip
-## ([member sidearm_support]) and the machine pistol holds its front grip ([constant FOREGRIP_SIDEARM]).
-static func _build_sidearm_poses(rig: GSPlayerViewArms) -> void:
-	if &"hand_poses" in rig and (rig.hand_poses as Dictionary).has(&"pistol"):
-		var pistol := (rig.hand_poses[&"pistol"] as Dictionary).duplicate()
-		var support := (pistol.get(&"support", {}) as Dictionary).duplicate()
-		support.merge(sidearm_support, true)
-		pistol[&"support"] = support
-		rig.hand_poses[&"pistol"] = pistol
-		if (rig.hand_poses as Dictionary).has(&"launcher"):
-			rig.hand_poses[FOREGRIP_SIDEARM] = {&"firing": (pistol[&"firing"] as Dictionary).duplicate(),
-				&"support": ((rig.hand_poses[&"launcher"] as Dictionary)[&"support"] as Dictionary).duplicate()}
-		var firing := (pistol[&"firing"] as Dictionary).duplicate()
-		firing.merge(revolver_firing, true)
-		rig.hand_poses[REVOLVER_SIDEARM] = {&"firing": firing, &"support": support.duplicate()}
-	if &"hand_poses" in rig and (rig.hand_poses as Dictionary).has(&"shotgun"):
-		var shotgun := (rig.hand_poses[&"shotgun"] as Dictionary).duplicate()
-		var pump := (shotgun.get(&"support", {}) as Dictionary).duplicate()
-		pump.merge(shotgun_support, true)
-		shotgun[&"support"] = pump
-		rig.hand_poses[&"shotgun"] = shotgun
-	if &"hand_poses" in rig and (rig.hand_poses as Dictionary).has(&"rifle"):
-		var rifle := (rig.hand_poses[&"rifle"] as Dictionary).duplicate()
-		var closed := (rifle.get(&"firing", {}) as Dictionary).duplicate()
-		closed.merge(rifle_firing, true)
-		rifle[&"firing"] = closed
-		rig.hand_poses[RIFLE_GRIP] = rifle
-		# The pump gun has a pistol grip too. Held round its stock's wrist, the glove sat on the stock with the grip bare below it.
-		if (rig.hand_poses as Dictionary).has(&"shotgun"):
-			(rig.hand_poses[&"shotgun"] as Dictionary)[&"firing"] = closed.duplicate()
-		if (rig.hand_poses as Dictionary).has(&"launcher"):
-			var tube := (rig.hand_poses[&"launcher"] as Dictionary).duplicate()
-			tube[&"support"] = ((rifle.get(&"support", {}) as Dictionary)).duplicate()
-			# The tube's pistol grip is held as the rifle's: the launcher pose's firing fingers stood splayed under the trigger
-			# guard beside the grip (FC judge, launcher D2, lane B3).
-			tube[&"firing"] = closed.duplicate()
-			rig.hand_poses[LAUNCHER_TUBE] = tube
-			rig.hand_poses[FOREGRIP_RIFLE] = {&"firing": closed.duplicate(),
-				&"support": ((rig.hand_poses[&"launcher"] as Dictionary)[&"support"] as Dictionary).duplicate()}
+	GSSimFcArms.tune_rig(preload("fc_view_arms.gd"), rig)
 
 
 ## Tells [param model] the drawn size of [param rig]'s arms ([method tune]d). The hands frame scales the gun's grips about the eye to where arms of
