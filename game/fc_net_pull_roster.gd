@@ -3,10 +3,6 @@ extends RefCounted
 ## stock hooks whole. It leaves [code]fc_net_pull_batch.gd[/code] those with hooks of their own or a wire width only the
 ## script holds.
 
-const FcNetPullWeapons := preload("fc_net_pull_weapons.gd")
-
-const NET_HOOKS: PackedStringArray = ["pull"]
-
 ## Pulls made here since start.
 static var pulls: int = 0
 
@@ -15,7 +11,6 @@ var taken: int = 0
 
 var _native: Object = null
 var _missing := false
-var _stock: Script = null
 
 
 ## The native loop, or null when gs-sim lacks it.
@@ -28,14 +23,4 @@ func make_native() -> Object:
 		GSLog.warn("fc.net_pull", "gs-sim has no GSSimNetPullRoster.carry_table (library missing or older): every player pulls alone")
 		return null
 	_native = ClassDB.instantiate(&"GSSimNetPullRoster")
-	_native.setup(_is_plain)
-	_native.code_fittings(FcNetPullWeapons.fitted_code)
 	return _native
-
-
-## Whether [param net] pulls as the stock player net does.
-func _is_plain(net: Object) -> bool:
-	if _stock == null:
-		# Loaded, not preloaded: the net's script reaches this one.
-		_stock = load((get_script() as Script).resource_path.get_base_dir().path_join("fc_player_net.gd"))
-	return not GSNativeHooks.overridden(net, _stock, NET_HOOKS, "net pull roster")

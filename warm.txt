@@ -1087,7 +1087,6 @@ game/fc_net_knives.gd
 game/fc_net_link.gd
 game/fc_net_panes.gd
 game/fc_net_pull_native.gd
-game/fc_net_pull_weapons.gd
 game/fc_net_toys.gd
 game/fc_net_weapon_drops.gd
 game/fc_newer_api.gd
