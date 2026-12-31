@@ -35,133 +35,9 @@ static func _live(node: Variant) -> bool:
 	return node != null and is_instance_valid(node) and not (node as Node).is_queued_for_deletion()
 
 
-## Whether the rig parked under [param key] (FcKillPovView.look_for's) draws a team body as the live view does, its arms
-## only: the key names a worn body and the server's arm set is off.
-func _worn(key: String) -> bool:
-	return key.contains("|") and FcViewArms.arm_set_look(rules, _arm_set) == null
-
-
-## An arm rig built with [param look], drawn as the server's arm set while one is on; [method _mount_arms] puts it under the replay camera.
-## [param worn]: see [method _worn].
-func _new_arms(look: GSHumanoidLook, worn := false) -> GSPlayerViewArms:
-	var rig := GSPlayerViewArms.new()
-	if rig.has_method(&"set_look_override"):
-		rig.set_look_override(FcViewArms.arm_set_look(rules, _arm_set))
-	FcViewArms.tune(rig)
-	_hide_until_fitted(rig)
-	FcViewArms.dress_killer(rig, look, worn)
-	add_child(rig)
-	rig.build(look, 1.8)
-	remove_child(rig)
-	return rig
-
-
 ## True while a killer's arm rig or a gun is part built; the warm-up then steps it every frame instead of every 24th.
 func arms_building() -> bool:
 	return _building_arms != null or _stage_art != null
-
-
-## Starts [param key]'s arm rig as a staged build, one stage a warm turn, so no frame pays the whole 25-33 ms
-## (145 ms on the web); an older gs-player-char without build_step builds it whole.
-func _begin_arms(key: String, look: GSHumanoidLook) -> void:
-	var rig := GSPlayerViewArms.new()
-	if not rig.has_method(&"build_step"):
-		rig.free()
-		_park_arms(key, _new_arms(look, _worn(key)))
-		return
-	if rig.has_method(&"set_look_override"):
-		rig.set_look_override(FcViewArms.arm_set_look(rules, _arm_set))
-	FcViewArms.tune(rig)
-	_hide_until_fitted(rig)
-	FcViewArms.dress_killer(rig, look, _worn(key))
-	add_child(rig)
-	rig.call(&"build_begin", look, 1.8)
-	_building_arms = rig
-	_building_key = key
-	_built_bodies[look.body] = true
-
-
-## Puts the part-built rig aside for a killer's own, which the kill view needs first; false when one is aside already.
-func _set_arms_aside() -> bool:
-	if not _aside_arms.is_empty():
-		return false
-	_aside_arms = [_building_key, _building_arms]
-	_building_arms = null
-	return true
-
-
-## Takes up the rig set aside, if any.
-func _resume_arms() -> void:
-	if _aside_arms.is_empty():
-		return
-	_building_key = _aside_arms[0]
-	_building_arms = _aside_arms[1] if _live(_aside_arms[1]) else null
-	_aside_arms = []
-
-
-## Finishes [param key]'s staged build in this frame, when it is the one going: its last stages, waiting out clips still on
-## the worker for at most [constant FINISH_WAIT_MS], rather than building a second rig whole.
-func _finish_arms(key: String) -> void:
-	if not _aside_arms.is_empty() and _aside_arms[0] == key:
-		var other := [_building_key, _building_arms]
-		_resume_arms()
-		_aside_arms = other if _live(other[1]) else []
-	var until := Time.get_ticks_msec() + FINISH_WAIT_MS
-	while _building_arms != null and _building_key == key and Time.get_ticks_msec() < until:
-		_step_arms()
-
-
-## One stage of the part-built rig; parked when done. False, so the warm-up keeps going.
-func _step_arms() -> bool:
-	var rig := _building_arms
-	if not _live(rig):
-		_building_arms = null
-		_resume_arms()
-		return false
-	if not bool(rig.call(&"build_step")):
-		return false
-	_building_arms = null
-	remove_child(rig)
-	_park_arms(_building_key, rig)
-	_resume_arms()
-	return false
-
-
-## The parked arm rig a kill by [param key] takes: one built with that look; else the stock spare; else, the pool
-## full, the oldest (rebuilt); else -1 (a new rig, so the parked looks stay for their killers).
-func _arms_pick(key: String) -> int:
-	_prune_arms()
-	var stock := -1
-	for i in _parked_arms.size():
-		if _parked_arms[i][0] == key:
-			return i
-		if _parked_arms[i][0] == "" and stock < 0:
-			stock = i
-	if stock >= 0:
-		return stock
-	return 0 if _parked_arms.size() >= RIGS else -1
-
-
-## Drops parked arm rigs that are gone.
-func _prune_arms() -> void:
-	for i in range(_parked_arms.size() - 1, -1, -1):
-		if not _live(_parked_arms[i][1]):
-			_parked_arms.remove_at(i)
-
-
-## Parks [param rig], built with [param key]'s look, as the newest; another parked under that key, and past
-## [constant RIGS] the oldest, go.
-func _park_arms(key: String, rig: GSPlayerViewArms) -> void:
-	_prune_arms()
-	for i in range(_parked_arms.size() - 1, -1, -1):
-		if _parked_arms[i][0] == key and _parked_arms[i][1] != rig:
-			(_parked_arms[i][1] as Node).free()
-			_parked_arms.remove_at(i)
-	_parked_arms.append([key, rig])
-	while _parked_arms.size() > RIGS:
-		var old: Node = _parked_arms.pop_front()[1]
-		if _live(old):
-			old.free()
 
 
 ## The killers whose arm rigs wait parked, oldest first ("" is the stock spare; tests, the load timeline).
@@ -171,13 +47,6 @@ func parked_arms() -> Array:
 	for entry: Array in _parked_arms:
 		out.append(entry[0])
 	return out
-
-
-## Keeps a kill-view rig hidden until its hands are fitted to the grip, as the live view does, so the first replayed
-## frame never shows the unfitted rest pose (sleeves across the screen).
-static func _hide_until_fitted(rig: GSPlayerViewArms) -> void:
-	if &"hide_until_fitted" in rig:
-		rig.set(&"hide_until_fitted", true)
 
 
 ## The kill's killer, read from the kill view (its describe) or the final killcam (its last kill); 0 when neither says.

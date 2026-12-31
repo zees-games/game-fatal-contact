@@ -63,6 +63,7 @@ var _replay_names := GSSimFcWeaponNames.new()
 var _replay_roles: Script = KillPov.Roles
 var _replay_art: Script = AwWeaponArtTable
 var _replay_arms: Script = FcViewArms
+var _replay_warm: Script = FcKillPovWarm
 var _replay_grip: Script = GSViewGrip
 var _replay_hitch: Script = FcHitchCvars
 var _replay_hands := Callable()
@@ -240,7 +241,7 @@ func _prepare_spare() -> void:
 	_prune_arms()
 	# Only while no kill shows arms: those park at its end, so a stock spare built now is a build thrown away.
 	if _parked_arms.is_empty() and not _live(arms) and _shares_arms(_rigs[0]):
-		_parked_arms.append(["", _new_arms(GSHumanoidLook.stock(1))])
+		_parked_arms.append(["", spare_arms(GSHumanoidLook.stock(1))])
 	if not _live(_spare_fx) and flashes == null:
 		# In the tree once, so its light and mesh pools are built here and not under the kill's camera.
 		_spare_fx = _new_fx()
@@ -251,29 +252,6 @@ func _prepare_spare() -> void:
 	if not _live(_spare_label) and label == null:
 		_spare_label = _new_label()
 		_spare_label.visible = false
-
-
-## Builds the arm rig of [param killer_id]'s look now and parks it under that key, so the kill view that follows mounts it
-## and builds nothing: the rebuild of the stock spare with the killer's look was 32-38 ms of the view's first frame on
-## staging02. Call it a beat after the kill, in a frame of its own. A rig already parked for that look, or one showing, stays.
-func prepare_killer_arms(killer_id: int) -> void:
-	if not is_inside_tree() or killer_id == 0 or _live(arms) or hands != null or rules == null:
-		return
-	FcKillPovWarm.begin_killer_gun(self, killer_id)
-	if _rigs.is_empty() or not _live(_rigs[0]) or not _shares_arms(_rigs[0]):
-		return
-	var who := look_for(rules, killer_id)
-	_prune_arms()
-	for entry: Array in _parked_arms:
-		if entry[0] == who[0]:
-			return
-	if _building_arms != null and (_building_key == who[0] or not _set_arms_aside()):
-		_next_killer = killer_id
-		set_process(true)
-		return
-	# Staged, a stage a frame (_process): one whole build in one frame was the kill view's 230-310 ms hitch (owner's win-native profiles).
-	_begin_arms(String(who[0]), who[1])
-	set_process(_building_arms != null)
 
 
 ## Builds, under a loading cover, everything a kill would otherwise make on its first frame: a parked view model holding each of [param weapons] (at
@@ -451,48 +429,6 @@ func _shares_arms(model: AwViewModel = null) -> bool:
 	return GSAddonApi.build_level("gs_player_char") >= FcViewArms.NEEDS_LEVEL and m.has_signal(&"hands_reached")
 
 
-func _mount_arms(cam: Camera3D) -> void:
-	if not _shares_arms():
-		return
-	var who := _killer_look()
-	var key := String(who[0])
-	_finish_arms(key)
-	var pick := _arms_pick(key)
-	if pick >= 0:
-		arms = _parked_arms[pick][1]
-		var built_for: String = _parked_arms[pick][0]
-		_parked_arms.remove_at(pick)
-		if arms.has_method(&"set_look_override"):
-			arms.set_look_override(FcViewArms.arm_set_look(rules, _arm_set))
-		# Another killer's parked rig: a rebuild with this look, not a new rig.
-		if built_for != key:
-			var rebuilt := Time.get_ticks_usec()
-			FcViewArms.dress_killer(arms, who[1], _worn(key))
-			arms.build(who[1], 1.8)
-			FcFrameProbe.add(&"killview_arms_rebuild", rebuilt)
-	else:
-		var made := Time.get_ticks_usec()
-		arms = _new_arms(who[1], _worn(key))
-		FcFrameProbe.add(&"killview_arms_new", made)
-	_arms_key = key
-	arms.name = "KillerArms"
-	arms.visible = true
-	if arms.get_parent() != null:
-		arms.get_parent().remove_child(arms)
-	cam.add_child(arms)
-	# A parked rig comes back with the last kill's fitted lean; its own is kept on it from the first mount.
-	if not arms.has_meta(&"fc_own_lean"):
-		arms.set_meta(&"fc_own_lean", arms.max_lean)
-	_own_lean = float(arms.get_meta(&"fc_own_lean"))
-	_has_min_depth = &"hand_min_depth" in arms
-	_has_draw_depth = &"draw_depth" in arms
-	_depth = 1.0
-	_pose = &""
-	FcViewArms.size_model(arms, hands)
-	if _replay_hands.is_valid() and not hands.hands_reached.is_connected(_replay_hands):
-		hands.hands_reached.connect(_replay_hands)
-
-
 ## Builds, off any kill, the arm rig of one player whose look no parked rig has, so the kill by them moves nodes and
 ## builds nothing (a web frame paid 146-149 ms for it, the first death by each bot, in the owner's profile). One rig
 ## a call; true when every look is parked, or the pool is full and every body built once, or a kill is showing.
@@ -576,4 +512,3 @@ static func mount(parent: Node, game: Object, target: Object, label: String, def
 	if defer_spare:
 		view._prepare_spare.call_deferred()
 	return view
-
