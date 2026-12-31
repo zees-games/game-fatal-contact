@@ -18,25 +18,12 @@ var link: FcNetLink = null
 ## The bridge's event sending and the projectile watch that feeds it (launches and grenade effects). Split out of fc_net_bridge_players.gd for file size.
 
 
-## Something came from [param peer_id]: what waited for it goes out.
-# native-twin: GSSimFcReceive.heard
-func _heard(peer_id: int) -> void:
-	_receive_native.heard(self, peer_id)
-
-
 static func _make_receive_native() -> Object:
 	var native := FcSideLoops.make_native(&"GSSimFcReceive", &"take")
 	if native != null:
 		var command := preload("fc_net_command.gd")
 		native.setup(func() -> GSNetInput: return command.new(), GSNetInput, GSNetReader, GSResult)
 	return native
-
-
-## An event as the bytes [method receive_event] reads, or empty if it would not encode.
-## Public so a harness without a link delivers exactly what the link would carry.
-# native-twin: GSSimFcSend.encode
-func encode_event(kind: int, body: PackedByteArray) -> PackedByteArray:
-	return _send_native.encode(self, kind, body)
 
 
 func _watch_projectiles() -> void:

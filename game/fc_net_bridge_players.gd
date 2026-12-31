@@ -246,19 +246,6 @@ func session_for_peer(peer_id: int) -> int:
 	return _side_bits.session_for_peer(_players_by_peer, peer_id)
 
 
-## One authoritative tick. Server side, and it replaces [method FcGame.tick]: the queued asks, the layers, the flag, team and score
-## messages, [method GSNetManager.server_tick] with the game's own tick inside it ([method ensure_game_ticked]), then the hits.
-# native-twin: GSSimFcBridge.server_tick
-func server_tick(tick: int) -> void:
-	_bridge_native.server_tick(self, tick)
-
-
-## Runs the whole game for a tick, at most once: the first player simulated does the work, and a server with no players still advances its clock.
-# native-twin: GSSimFcBridge.ensure_game_ticked
-func ensure_game_ticked(tick: int) -> void:
-	_bridge_native.ensure_game_ticked(self, tick)
-
-
 ## Where a bot's session id starts. Far above any userid gs-server hands out (they count up
 ## from 1 for the life of the process), and far below the entity table's ids (10^12), so a
 ## bot's id is a player id like anybody's and can never be a person's.
@@ -438,37 +425,14 @@ func on_layers_changed() -> void:
 	_watch_bullets()
 
 
-## Sends the flag state to [param peer_id] (0 for everyone) when it changed, or at once when [param force].
-# native-twin: GSSimFcBridge.send_ctf
-func _send_ctf(peer_id: int, tick: int, force: bool = false) -> void:
-	_bridge_native.send_ctf(self, peer_id, tick, force)
-
-
 ## The last sides text sent to everybody.
 var _teams_wire := ""
 ## The two messages below out of the scoreboard's native table.
 var _score_wire := FcScoreWire.new()
 
 
-## Sends who is on which side to [param peer_id] (0 for everyone) on the tick it changed.
-# native-twin: GSSimFcBridge.send_teams
-func _send_teams(peer_id: int, tick: int, force: bool = false) -> void:
-	_bridge_native.send_teams(self, peer_id, tick, force)
-
-
 ## The last SCORE body sent to everybody.
 var _scores_wire := PackedByteArray()
-
-
-## Sends every player's counters and the team scores to [param peer_id] (0 for everyone) when they changed, checked a few times a second.
-# native-twin: GSSimFcBridge.send_scores
-func _send_scores(peer_id: int, tick: int, force: bool = false) -> void:
-	_bridge_native.send_scores(self, peer_id, tick, force)
-
-
-# native-twin: GSSimFcSideBits.send_match_state
-func _send_match_state(peer_id: int) -> void:
-	_side_bits.send_match_state(self, peer_id, FcEvents, FcEvents.Kind.MATCH)
 
 
 ## The peer a session plays from, or 0 for a bot or somebody gone.

@@ -120,12 +120,6 @@ func _apply_more_event(reader: GSNetReader) -> void:
 				game.respawn_delay.note(int(wait["victim"]), float(wait["sec"]))
 
 
-## Client side: the physics props that moved.
-func receive_props(payload: PackedByteArray) -> void:
-	if net != null and not net.is_server and game != null:
-		_props_net.moved(payload)
-
-
 ## Client side: this machine's weapon list made the server's, or [signal weapons_refused] when it cannot be.
 func _follow_weapon_packs(told: Dictionary) -> void:
 	if not bool(told["ok"]):
