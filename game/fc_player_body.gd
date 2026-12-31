@@ -123,17 +123,13 @@ var _tail_told := false
 
 ## Whether [method _present_tail] has work for this body while it is alive (a dead one always has).
 func _tail_wanted() -> bool:
-	return _crest_level or respawn_at.x != INF or _respawn_hidden or beacon or beacon_marker != null or protected_view \
-			or protection_bubble != null or _severed or _fell or not _broken.is_empty()
+	return GSSimFcRecoil.tail_wanted(self)
+
 
 ## Tells the native frame rest (`GSSimRemoteRender.rest`) that this body's tail has work, or no longer has.
 func _tail_changed() -> void:
-	if not _gate_native or _render == null:
-		return
-	var want := _tail_wanted()
-	if want != _tail_told:
-		_tail_told = want
-		_render.rest_set(get_instance_id(), want)
+	GSSimFcRecoil.tail_changed(self)
+
 
 ## Where a respawn put this remote player, while the body drawn (delayed behind the snapshots) has not got there yet; INF when none is waited for. The
 ## health and the protection arrive with the snapshot, ahead of the drawn position: without this the respawned body, its shield bubble and its beacon showed
