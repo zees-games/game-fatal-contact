@@ -229,59 +229,34 @@ func _begin_match_end() -> void:
 	if killcam.match_ended():
 		GSLog.debug(CHANNEL, "the summary waits for the final killcam")
 
-## The server's match state, put where the HUD already reads it.
-##
-## [b]The client's own `GSMatch` never runs.[/b] Nothing ticks it, it has no spawn
-## points and its scoreboard is fed by replication, so every value on it is whatever it
-## was constructed with — and `FcHud` reads `match_node.state` and
-## `seconds_remaining()` directly. Before this, a connected browser client showed
-## "IDLE" for ever while the server was playing a round: not a stale value, a value
-## nothing had ever written.
-##
-## Written onto the node rather than into a parallel copy so the HUD stays one code
-## path. A HUD that read one field on a server and another on a client would be two
-## HUDs, and only one of them would ever be looked at.
-func _on_match(info: Dictionary) -> void:
-	if game == null or game.match_node == null:
-		return
+static var _port_match: Object = FcSideLoops.make_native(&"GSSimFcWho", &"match_info")
 
-	var was := game.match_node.state
-	game.match_node.state = int(info["state"]) as GSMatch.State
-	if presentation != null and was != game.match_node.state:
-		presentation.on_match_phase(game.match_node.state == GSMatch.State.LIVE, game.match_node.state == GSMatch.State.MATCH_END, game.match_node.state in [GSMatch.State.INTERMISSION, GSMatch.State.MATCH_END], _match_result())
-	game.match_node.round_number = int(info["round"])
+## The server's match state, put where the HUD already reads it (`GSSimFcWho.match_info`, which the bridge's signal
+## calls directly). [b]The client's own `GSMatch` never runs[/b], so without this a connected client shows "IDLE" for ever.
+func _on_match(info: Dictionary) -> void:
+	_port_match.match_info(info, self)
+
+## The server's match moved from [param was] to the state now on the match node.
+func _on_match_state(was: int) -> void:
+	var now := game.match_node.state
+	if presentation != null:
+		presentation.on_match_phase(now == GSMatch.State.LIVE, now == GSMatch.State.MATCH_END, now in [GSMatch.State.INTERMISSION, GSMatch.State.MATCH_END], _match_result())
 
 	# The end of the match: the scoreboard comes up by itself, and the notice line names
 	# the most valuable player, which is the summary the genre shows between matches.
-	if game.match_node.state == GSMatch.State.MATCH_END and was != GSMatch.State.MATCH_END:
+	if now == GSMatch.State.MATCH_END:
 		_begin_match_end()
-	elif was == GSMatch.State.MATCH_END and game.match_node.state != GSMatch.State.MATCH_END:
+	elif was == GSMatch.State.MATCH_END:
 		if killcam != null:
 			killcam.skip()
 		if winner_reveal != null:
 			winner_reveal.skip()
-	# The summary board came up by itself, so nothing is holding Tab to close it: it goes
-	# when the next match begins, else it covers the whole of the next round.
-	if was == GSMatch.State.MATCH_END and game.match_node.state != GSMatch.State.MATCH_END and _summary_board_open:
-		_summary_board_open = false
-		if game_menu != null:
-			game_menu.scoreboard.close()
-
-	# What the HUD's "24 / 35" divides by. This match's rules are its own copy
-	# (`FcGame` duplicates the mode's), so writing them touches nothing shared.
-	if info.has("score_limit") and game.match_node.rules != null:
-		game.match_node.rules.score_limit = int(info["score_limit"])
-
-	# Ticks, divided by OUR rate — which HELLO set to the server's, so the two agree.
-	# Sending seconds instead would have been a number derived from the sender's rate
-	# and read as though it were derived from the receiver's.
-	var ticks := int(info["remaining_ticks"])
-	_match_seconds_remaining = (
-		-1.0 if ticks < 0 else float(ticks) / float(maxi(game.tick_rate, 1))
-	)
-
-	if hud != null:
-		hud.remaining_override = _match_seconds_remaining
+		# The summary board came up by itself, so nothing is holding Tab to close it: it goes
+		# when the next match begins, else it covers the whole of the next round.
+		if _summary_board_open:
+			_summary_board_open = false
+			if game_menu != null:
+				game_menu.scoreboard.close()
 
 # --- Offline ---------------------------------------------------------------
 
@@ -411,7 +386,7 @@ func _connect_bridge_events() -> void:
 	bridge.award_received.connect(_weapon_listener.award.bind(self))
 	bridge.stomp_received.connect(_on_stomp)
 	bridge.grenade_fx_received.connect(_on_grenade_fx)
-	bridge.match_received.connect(_on_match)
+	bridge.match_received.connect(Callable(_port_match, &"match_info").bind(self))
 
 
 ## READY, and the field of view setting the kill view of a victim of mine draws through.
