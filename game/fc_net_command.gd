@@ -123,17 +123,6 @@ func view_lag_ticks() -> float:
 
 
 ## Whether two inputs are identical, so a held-still player costs less.
-func _equals(other: GSNetInput) -> bool:
-	var them := other as FcNetCommand
-
-	if them == null:
-		return false
-
-	return move.equals(them.move) and fire.equals(them.fire) and view_lag_q == them.view_lag_q \
-		and view_back == them.view_back and view_span == them.view_span and view_targets == them.view_targets \
-		and weapon == them.weapon
-
-
 ## Bits one command costs, before gs-net's own framing.
 static func estimated_bits() -> int:
 	return GSFpsCommand.estimated_bits() + 4 + GSWeaponCommand.BUTTON_BITS + 1
@@ -149,4 +138,3 @@ func describe() -> Dictionary:
 		"view_targets": view_targets,
 		"weapon": weapon,
 	}
-
