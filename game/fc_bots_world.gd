@@ -244,6 +244,7 @@ class World:
 
 	func _init(p_game: Object) -> void:
 		game = p_game
+		_tunables = _body_tunables()
 		if game is Node:
 			(game as Node).tree_exiting.connect(release)
 		if game.has_signal(&"hit_confirmed"):

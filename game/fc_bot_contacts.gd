@@ -24,9 +24,8 @@ static var tier_looks := PackedVector3Array()
 static var tier_ids := PackedInt32Array()
 static var tier_at := PackedVector3Array()
 
-var _sim: Object = null
-var _tried: bool = false
-var _table: GSBotContactTable = null
+var _sim := GSSimBotContacts.new()
+var _table := GSBotContactTable.new()
 ## The tick the table was filled on and its ids.
 var _tabled_tick: int = -1
 var _tabled_ids := PackedInt64Array()
@@ -42,13 +41,5 @@ var _g_ids := PackedInt64Array()
 var _arms_fresh: bool = false
 
 
-## gs-sim's contact build, or null (no library).
-func sim() -> Object:
-	if not _tried:
-		_tried = true
-		if GSSim.has(&"contacts"):
-			_sim = ClassDB.instantiate(&"GSSimBotContacts")
-			_sim.gather_stock(FcPlayer, GSFpsState, GSWeaponArsenal)
-		else:
-			GSLog.warn(CHANNEL, "bot contacts: this gs-sim has no GSSimBotContacts; bots see nobody")
-	return _sim
+func _init() -> void:
+	_sim.gather_stock(FcPlayer, GSFpsState, GSWeaponArsenal)
