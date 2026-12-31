@@ -215,7 +215,7 @@ func _on_award(info: Dictionary) -> void:
 		presentation.on_own_kill(int(info.get("streak", 0)), info.get("medals", []))
 
 ## A kill view that arrived while this client still showed its player alive: the kill event leaves the server with the
-## shot, the health that says dead comes a snapshot later. Played from [method _on_local_died]; dropped on respawn.
+## shot, the health that says dead comes a snapshot later. Played from [method _local_died]; dropped on respawn.
 var _pending_killview: Array = []
 ## The newest kill view waiting out the death watch; an older wait gives way to it.
 var _killview_turn := 0
@@ -444,55 +444,12 @@ func _on_local_used(outcome: GSWeaponOutcome) -> void:
 	GSSimFcRecoil.client_stock(outcome, self)
 
 
-func _on_local_wall_run(running: bool) -> void:
-	if presentation != null:
-		var _voice := presentation.on_wall_run(running)
+var _wall_run := _weapon_listener.wall_run.bind(self)
+var _wall_jump := _weapon_listener.wall_jump.bind(self)
+var _view_turned := _weapon_listener.view_turned.bind(self)
+var _local_damaged := _weapon_listener.local_damage.bind(self)
+var _local_died := _weapon_listener.local_death.bind(self)
 
-## The jump-started run turns the look input along the wall.
-func _on_local_view_turned(degrees: float) -> void:
-	_view_turn_left += degrees
-
-func _on_local_wall_jumped() -> void:
-	if presentation != null:
-		var _voice := presentation.on_wall_jumped()
-
-func _on_local_damaged(damage: GSDamage) -> void:
-	if player != null and player.controller != null:
-		var held := player.weapons.current_def() if player.weapons != null else null
-		var scale := game.ads_rules.hit_flinch_for(held.id) if held != null and game != null else 1.0
-		_aim_break.note_hit(Time.get_ticks_msec() * 0.001, player.controller.tunables, damage.amount, scale)
-	_note_hit_direction(damage)
-	if presentation != null:
-		presentation.on_hurt(damage.amount, player != null and player.health != null and not player.health.alive)
-
-## Points the HUD at what hurt the local player: the attacker's body, else back along the shot. Fall and world damage have neither.
-func _note_hit_direction(damage: GSDamage) -> void:
-	if hud == null or hud.damage_dirs == null or player == null or damage.attacker == player.player_id:
-		return
-	var source: Vector3 = Vector3.INF
-	var shooter: FcPlayer = game.player_for(damage.attacker) if game != null and damage.attacker != 0 else null
-	if shooter != null and shooter != player:
-		source = shooter.global_position
-	elif damage.direction.length_squared() > 0.0001:
-		source = player.global_position - damage.direction.normalized() * 10.0
-	if source != Vector3.INF:
-		hud.damage_dirs.note_hit(source)
-
-
-func _on_local_died(_damage: GSDamage) -> void:
-	# A flinch still running at death would carry its roll into the next life.
-	_aim_break.clear()
-	_start_death_clock()
-	if presentation == null or player == null:
-		return
-	FcLoadTimeline.first_use("death")
-	var where := Transform3D.IDENTITY
-	where.origin = player.global_position
-	presentation.on_died(where)
-	if not _pending_killview.is_empty():
-		var held: Array = _pending_killview
-		_pending_killview = []
-		_on_killview(held[0], held[1])
 
 ## Connects the local player's own noises and pictures.
 ##
@@ -507,18 +464,18 @@ func _hear_the_local_player() -> void:
 	presentation.on_spawned()
 	_pending_killview = []
 	_follow_hits(player)
-	if player.health != null and not player.health.damaged.is_connected(_on_local_damaged):
-		player.health.damaged.connect(_on_local_damaged)
-		player.health.died.connect(_on_local_died)
+	if player.health != null and not player.health.damaged.is_connected(_local_damaged):
+		player.health.damaged.connect(_local_damaged)
+		player.health.died.connect(_local_died)
 
 	# The wall moves, predicted like the shot below and for the same reason: a sound never
 	# changes the simulation. The controller does not emit either during a replay, so a
 	# corrected tick is never heard twice.
 	var controller := player.controller
-	if controller != null and not controller.wall_run_changed.is_connected(_on_local_wall_run):
-		controller.wall_run_changed.connect(_on_local_wall_run)
-		controller.wall_jumped.connect(_on_local_wall_jumped)
-		controller.view_turned.connect(_on_local_view_turned)
+	if controller != null and not controller.wall_run_changed.is_connected(_wall_run):
+		controller.wall_run_changed.connect(_wall_run)
+		controller.wall_jumped.connect(_wall_jump)
+		controller.view_turned.connect(_view_turned)
 
 	if not player.used.is_connected(_weapon_used):
 		# The PREDICTED use, on the client that made it. Waiting for the server's

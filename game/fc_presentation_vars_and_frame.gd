@@ -194,26 +194,11 @@ func _say_objective(id: StringName) -> void:
 ## The grunt scales with the damage (a graze is quieter and higher than a heavy hit) and is left to
 ## the death cry when the damage was lethal, so the two do not stack into one muddy noise.
 func on_hurt(amount: float, lethal: bool = false) -> void:
-	var _grunt := GSHurtSound.play(audio, &"hurt", amount, lethal)
-	fx.flash(&"hurt_flash")
-	fx.spawn(&"hurt_shake", Transform3D.IDENTITY)
-
-
-const DEATH_BURST_AHEAD := 1.5
+	GSSimFcRecoil.hurt_feedback(self, amount, lethal)
 
 
 func on_died(where: Transform3D) -> void:
-	audio.play(&"died")
-	announcer.on_own_death()
-	# Read at the moment of the death, so the setting needs no apply step. Only the blood is
-	# gated: bullet holes are not gore.
-	if settings.get_bool(&"gore", true):
-		# The origin is the dying player's own feet under their own camera: the drops would hang in the lens as red balls.
-		var ahead := Vector3(fx.viewer_forward.x, 0.0, fx.viewer_forward.z)
-		if ahead.length_squared() > 0.0001:
-			where.origin += ahead.normalized() * DEATH_BURST_AHEAD
-		fx.spawn(&"death_burst", where)
-	fx.spawn(&"death_shake", Transform3D.IDENTITY)
+	GSSimFcRecoil.death_feedback(self, where)
 
 
 func on_spawned() -> void:
@@ -240,16 +225,12 @@ func on_pickup(at: Vector3) -> void:
 ## never emitted during a replay). Only the start makes a noise; returns the voice, 0 for
 ## none.
 func on_wall_run(running: bool) -> int:
-	if audio == null or not running:
-		return 0
-	return audio.play(WALL_RUN_SOUND)
+	return GSSimFcRecoil.wall_sound(self, false) if running else 0
 
 
 ## The local player jumped off a wall (`GSFpsController.wall_jumped`).
 func on_wall_jumped() -> int:
-	if audio == null:
-		return 0
-	return audio.play(WALL_JUMP_SOUND)
+	return GSSimFcRecoil.wall_sound(self, true)
 
 
 ## A map changed. Everything drawn for the old one is meaningless now.
