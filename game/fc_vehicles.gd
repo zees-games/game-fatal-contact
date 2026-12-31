@@ -1,4 +1,4 @@
-extends Node
+extends GSSimFcVehicles
 ## Vehicles in Fatal Contact (`fc_vehicles 1`): the game side of gs-vehicle. It exists only while the
 ## cvar is on; with it off `FcGame.vehicles` is null, nothing below is loaded and a tick costs one null
 ## check. Server authoritative: on the server (or an offline match) it spawns from the map's pads,
@@ -309,118 +309,12 @@ func ask(player_id: int, action: int) -> void:
 	asks.append([player_id, action])
 
 
-## The `use` key: out of the seat, or into the nearest vehicle in reach.
-func toggle(player: Object) -> void:
-	if spawner == null or not player.is_alive():
-		return
-	var id: int = player.player_id
-	var vehicle = vehicle_of_player(id)
-	if vehicle != null:
-		if spawner.ride.exit(vehicle, StringName(str(id))).ok:
-			_unseat(id, _put_out)
-		return
-	var near: Object = null
-	var best := INF
-	for other in all_vehicles():
-		if not other.is_alive() or other.is_full() or not in_reach(player, other):
-			continue
-		var d := hull_distance(other, player.position)
-		if d < best:
-			best = d
-			near = other
-	if near != null:
-		board(player, near, &"")
-
-
 func in_reach(player: Object, vehicle: Object) -> bool:
 	return hull_distance(vehicle, player.position) <= (ENTER_REACH if vehicle.has_method(&"distance_to") else ENTER_RANGE)
 
 
 static func hull_distance(vehicle: Object, at: Vector3) -> float:
 	return vehicle.distance_to(at) if vehicle.has_method(&"distance_to") else at.distance_to(vehicle.position())
-
-
-## The driver's horn: a count the clients hear go up.
-func honk(player: Object) -> void:
-	var vehicle = vehicle_of_player(player.player_id)
-	if vehicle == null:
-		return
-	var seat_id: StringName = vehicle.seat_of(StringName(str(player.player_id)))
-	for seat in vehicle.def.seats:
-		if seat.id == seat_id and seat.drives:
-			vehicle.meta["horn"] = (int(vehicle.meta.get("horn", 0)) + 1) & 255
-
-
-## The next free seat of the vehicle the player is in.
-func next_seat(player: Object) -> void:
-	var vehicle = vehicle_of_player(player.player_id)
-	if vehicle == null:
-		return
-	var rider := StringName(str(player.player_id))
-	var seats: Array = vehicle.def.seats
-	var at := 0
-	for i in seats.size():
-		if seats[i].id == vehicle.seat_of(rider):
-			at = i
-	for step in range(1, seats.size()):
-		var seat_id: StringName = seats[(at + step) % seats.size()].id
-		if vehicle.is_seat_taken(seat_id):
-			continue
-		spawner.ride.exit(vehicle, rider, true)
-		_unseat(player.player_id)
-		if not board(player, vehicle, seat_id):
-			_place(player, _put_out)
-		return
-
-
-func board(player: Object, vehicle: Object, seat_id: StringName) -> bool:
-	var id: int = player.player_id
-	var rider := StringName(str(id))
-	if pads != null and not str(pads.refusal(rider, vehicle)).is_empty():
-		return false
-	if not spawner.ride.enter(vehicle, rider, null, seat_id).ok:
-		return false
-	var taken: StringName = vehicle.seat_of(rider)
-	var closed := closed_of(vehicle.def)
-	seated[id] = {"vehicle": vehicle.instance_id, "seat": taken, "yaw": 0.0, "pitch": 0.0, "closed": closed,
-		"invulnerable": player.health.invulnerable}
-	for body in player.find_children("*", "CollisionObject3D", true, false):
-		vehicle.node.add_collision_exception_with(body)
-	if closed:
-		player.health.invulnerable = true
-	player.arsenal.disabled = true
-	return true
-
-
-## Gives the player their body back, at [param at] when the vehicle put them out.
-func _unseat(id: int, at: Variant = null) -> void:
-	var held: Dictionary = seated.get(id, {})
-	if held.is_empty():
-		return
-	seated.erase(id)
-	var player = game.player_for(id)
-	if player == null:
-		return
-	# Put out during the round's hold (a wreck, a map change): the hold gives the player back, not this.
-	if game._round_frozen_ids.has(id):
-		game._round_frozen_ids[id] = held.invulnerable
-	else:
-		if held.closed:
-			player.health.invulnerable = held.invulnerable
-		player.arsenal.disabled = false
-	var vehicle = spawner.get_vehicle(held.vehicle) if spawner != null else null
-	if vehicle != null and vehicle.node != null:
-		for body in player.find_children("*", "CollisionObject3D", true, false):
-			vehicle.node.remove_collision_exception_with(body)
-	if people != null:
-		people.spare(id)
-	if at is Vector3:
-		_place(player, at)
-
-
-static func _place(player: Object, at: Vector3) -> void:
-	player.controller.teleport(at, player.controller.state.yaw, 0.0)
-	player.position = at
 
 
 ## A server's bots have session ids from BOT_SESSION_BASE; a solo client's offline bots have
