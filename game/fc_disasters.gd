@@ -21,8 +21,8 @@ func begin(owner: Node, authority: bool, send: Callable) -> void:
 	manager.config = GSDisasterConfig.new()
 	manager.config.director_enabled = true
 	manager.authority = authority
-	manager.bounds_fn = _bounds
-	manager.players_fn = _living
+	manager.bounds_fn = Callable(_side_bits, &"bounds").bind(game)
+	manager.players_fn = Callable(_side_bits, &"living").bind(game)
 	manager.player_push_fn = Callable(_side_bits, &"push")
 	if authority:
 		manager.send_fn = send
@@ -60,13 +60,3 @@ func configure(on: bool, frequency: float) -> void:
 func round_started() -> void:
 	if director != null and _on:
 		director.round_started()
-
-
-# native-twin: GSSimFcSideBits.living
-func _living() -> Array[Node3D]:
-	return _side_bits.living(game)
-
-
-# native-twin: GSSimFcSideBits.bounds
-func _bounds() -> AABB:
-	return _side_bits.bounds(game)
