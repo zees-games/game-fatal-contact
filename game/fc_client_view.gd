@@ -625,26 +625,6 @@ func _on_map_changing(map: GSMapDef) -> void:
 		hud.notice("Changing map to %s…" % map.name_or_id())
 
 
-## Asks the server to do something with a prop.
-##
-## [b]An intent over the wire, and the aim is the only thing on it.[/b] The server
-## already knows where this player is — it simulated them — and a client that could
-## name its own origin could grab a prop from across the map. What it cannot know is
-## where they were looking between two ticks, so that is the claim, and
-## `GSPropTool.may_act_on` is what decides whether it reaches.
-func _ask_prop(action: int) -> void:
-	last_prop_asked = action
-	if _offline or bridge == null or player == null:
-		return
-
-	var state := player.controller.state
-
-	bridge.send_request(
-		FcEvents.Ask.PROP_TOOL,
-		FcEvents.write_prop_act(action, state.yaw, state.pitch)
-	)
-
-
 ## The player picked a server.
 ##
 ## [b]It does not connect, and that is honest rather than lazy.[/b] Joining means

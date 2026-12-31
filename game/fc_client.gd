@@ -72,20 +72,6 @@ func toggle_roam() -> void:
 	_free_cam = null
 	_roam_look = Vector2.ZERO
 
-## The carried slot [param step] places along from the one in hand, wrapping. For the
-## wheel. 0 when there is nothing else to go to.
-func _cycled_slot(step: int) -> int:
-	if player == null or player.arsenal == null:
-		return 0
-
-	var carried := player.arsenal.slots()
-
-	if carried.size() < 2:
-		return 0
-
-	var at := carried.find(player.arsenal.current_slot())
-	return carried[posmod(at + step, carried.size())]
-
 ## The touch NEXT button: the carried slot after the one in hand.
 func touch_next_weapon() -> void:
 	_wanted_slot = _cycled_slot(1)
@@ -145,9 +131,6 @@ func cycle_scope_zoom() -> int:
 	# A canted sight or a flip-down magnifier steps without a scope up (fc_weapons API 105).
 	var sights: bool = view_model.has_method(&"can_cycle_sight") and view_model.can_cycle_sight()  # perf-lint: allow dynamic_call an older fc_weapons has no canted sight
 	return view_model.cycle_zoom() if _scoped() or sights else -1
-
-func _scoped() -> bool:
-	return view_model != null and view_model.has_method(&"is_scoped") and view_model.is_scoped()
 
 ## The thermal sight's picture goes over the scope's picture (the lens is HUD too) and under the rest of the HUD.
 func _build_interface() -> void:

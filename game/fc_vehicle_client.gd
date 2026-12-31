@@ -61,38 +61,6 @@ func _ready() -> void:
 	_hud.show_state({})
 
 
-# hot-script: one dictionary lookup
-func _seat() -> Dictionary:
-	if client.player == null or client.game.vehicles == null or not client.player.is_alive():
-		return {}
-	return client.game.vehicles.seated.get(client.player.player_id, {})
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if client.player == null or not event.is_pressed() or event.is_echo():
-		return
-	if client.presentation != null and client.presentation.swallows_input() or client._menu_open():
-		return
-	if client._is(event, FcBindings.VEHICLE):
-		_ask(0)
-	elif client._is(event, FcBindings.VEHICLE_SEAT) and not _seat().is_empty():
-		_ask(1)
-	elif client._is(event, FcBindings.VEHICLE_HORN) and not _seat().is_empty():
-		_ask(2)
-	elif client._is(event, FcBindings.VIEW) and not _seat().is_empty():
-		_camera.toggle()
-		get_viewport().set_input_as_handled()
-
-
-func _ask(action: int) -> void:
-	if client._offline:
-		client.game.vehicles.ask(client.player.player_id, action)
-	elif client.bridge != null:
-		client.bridge.send_request(FcEvents.Ask.VEHICLE, PackedByteArray([action]))
-
-
-
-
 ## Back on foot: the camera's field of view, the hands and the overlay as they were.
 func leave() -> void:
 	_walk.leave(self)
