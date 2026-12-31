@@ -93,24 +93,7 @@ static func aux_of(p: Object, size: int = GSKillViewRing.AUX) -> PackedFloat32Ar
 ## [method aux_of], read at most once per physics tick per player: the kill view's eye list reads it fresh ([param fresh], every game tick, however many a physics frame runs) and keeps it; the killcam's body recording
 ## (every drawn frame) reuses that reading, as the aux only changes inside a tick. The returned array is shared until the next tick: copy it before writing to it.
 static func aux_of_tick(p: Object, size: int = GSKillViewRing.AUX, fresh := false) -> PackedFloat32Array:
-	if p == null or size != SIZE:
-		return aux_of(p, size)
-	_tick_roll()
-	var key := p.get_instance_id()
-	if not fresh:
-		var hit: Variant = _tick_aux.get(key)
-		if hit != null:
-			return hit
-	var full := _aux_full(p)
-	_tick_aux[key] = full
-	return full
-
-
-static func _tick_roll() -> void:
-	var frame := Engine.get_physics_frames()
-	if frame != _tick_frame:
-		_tick_frame = frame
-		_tick_aux.clear()
+	return GSSimFcKillviewRows.tick_aux(preload("fc_kill_pov.gd"), p, size, fresh)
 
 
 static func _aux_full(p: Object) -> PackedFloat32Array:
@@ -149,32 +132,12 @@ static func marks_of(o: Object) -> Marks:
 ## [param rig]'s marks, which from the first ask on keep its last shot's recoil (pitch, yaw, signed): the per-weapon
 ## recoil model's own output, wherever the outcome is decided (the server, the local player).
 static func watch_recoil(rig: Object) -> Marks:
-	if rig.has_meta(MARKS_META):
-		return rig.get_meta(MARKS_META)
-	var marks := marks_of(rig)
-	if rig.has_signal(&"used"):
-		rig.connect(&"used", func(outcome: Object) -> void:
-			var r: Variant = outcome.get(&"recoil")
-			if r is Vector2 and (r as Vector2).is_finite():
-				marks.kick = Vector3(r.x, r.y, 1.0 if bool(outcome.get(&"recoil_signed")) else 0.0)
-				marks.rev += 1)
-	return marks
-
-
-## Counts a confirmed hit against its attacker, so the replay can flash the crosshair when it lands.
-static func count_hit(attacker: int, _victim: int, _amount: float, _point: Vector3, _headshot: bool, _lethal: bool, game: Node) -> void:
-	var who: Object = game.call(&"player_for", attacker)
-	if who != null:
-		var marks := marks_of(who)
-		marks.hits += 1
-		marks.rev += 1
+	return GSSimFcKillviewRows.watch_recoil(preload("fc_kill_pov.gd"), rig)
 
 
 ## Counts hits on [param game] once, however many kill views ask.
 static func watch_hits(game: Node) -> void:
-	if not game.has_meta(HITS_META):
-		game.set_meta(HITS_META, true)
-		game.connect(&"hit_confirmed", func(a: int, v: int, n: float, at: Vector3, h: bool, l: bool) -> void: count_hit(a, v, n, at, h, l, game))
+	rows().watch_hits(game, preload("fc_kill_pov.gd"))
 
 
 ## Keeps the field of view [param degrees] (horizontal at 4:3, as the setting is) a client reported for [param p].
