@@ -102,15 +102,6 @@ var killview: FcKillViewServer = null
 var _pending_hits: Dictionary = {}
 
 
-## Rounds a position the way `net_position` reaches a client, or an invalid Callable.
-func _position_wire(other_id: int) -> Callable:
-	var other: FcPlayerNet = _behaviours.get(other_id)
-	var spec: GSNetVar = other.find_var(&"net_position") if other != null else null
-	if spec == null or not spec.has_method(&"wire_value"):
-		return Callable()
-	return Callable(spec, &"wire_value")
-
-
 ## Prints what [method remote_feet] answered while the two are within 3 m, so a netchaos run
 ## can line the server's answers up with the client's (`tools/solid_trace.py`).
 func _trace_feet(other_id: int, mover: FcPlayerNet, tick: int, lag: float, at: Variant) -> void:
