@@ -83,118 +83,13 @@ const AIM_BITS := 16
 var weapon: int = 0
 
 
-func _write(writer: GSNetWriter) -> void:
-	move.write(writer)
-	# Slot and buttons only. The angles come from `move`; see the class notes.
-	writer.write_uint(clampi(fire.slot, 0, 15), 4)
-	writer.write_uint(fire.buttons, GSWeaponCommand.BUTTON_BITS)
-	if fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
-		writer.write_angle(move.yaw, AIM_BITS)
-		writer.write_float_range(move.pitch, -90.0, 90.0, AIM_BITS)
-		writer.write_uint(clampi(weapon, 0, (1 << FcContent.WEAPON_INDEX_BITS) - 1), FcContent.WEAPON_INDEX_BITS)
-		var reticle: Variant = fire.get(&"reticle")
-		writer.write_bool(reticle is Vector2 and reticle != Vector2.ZERO)
-		if reticle is Vector2 and reticle != Vector2.ZERO:
-				writer.write_float_range(reticle.x, -FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_BITS)
-				writer.write_float_range(reticle.y, -FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_BITS)
-	var lagged := (fire.buttons != 0 or lag_always) and view_lag_q >= 0
-	writer.write_bool(lagged)
-	if lagged:
-		writer.write_uint(clampi(view_lag_q, 0, MAX_VIEW_LAG_Q), VIEW_LAG_BITS)
-		# A firing command carries it too: the shot is rewound between the same two samples
-		# the shooter drew between (`FcNetBridge.shot_feet`), not to the ring's own ticks.
-		var bracketed := view_back >= 0
-		writer.write_bool(bracketed)
-		if bracketed:
-			writer.write_uint(clampi(view_back, 0, (1 << VIEW_BACK_BITS) - 1), VIEW_BACK_BITS)
-			writer.write_uint(clampi(view_span, 0, (1 << VIEW_SPAN_BITS) - 1), VIEW_SPAN_BITS)
-		# One bit on a lagged command that names no target of its own; only a firing command names any.
-		var targeted := fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK) and not view_targets.is_empty()
-		writer.write_bool(targeted)
-		if targeted:
-			writer.write_varint(view_targets.size() - 1)
-			for entry: Array in view_targets:
-				writer.write_varint(maxi(int(entry[0]), 0))
-				writer.write_varint(maxi(int(entry[1]), 0))
-				writer.write_varint(maxi(int(entry[2]), 0))
-				writer.write_bool(entry.size() == 6)
-				for i in range(3, entry.size()):
-					writer.write_svarint(int(entry[i]))
-
-
-## [method _read] past the movement command, as rows of kind, bits, min and max ([code]GSNetReader.Field[/code] by number: an older gs-net lacks the
-## last two), so gs-sim reads a packet's commands in one call. Change it with [method _write]; headless_net compares the two.
-const _WIRE_ROWS: PackedFloat64Array = [
-	0, 4, 0, 0, 0, GSWeaponCommand.BUTTON_BITS, 0, 0,
-	16, 3, 1, GSWeaponCommand.BUTTON_ATTACK, 9, AIM_BITS, 0, 0, 4, AIM_BITS, -90, 90, 0, FcContent.WEAPON_INDEX_BITS, 0, 0,
-	14, 13, 0, 0, 0, VIEW_LAG_BITS, 0, 0,
-	14, 2, 0, 0, 0, VIEW_BACK_BITS, 0, 0, 0, VIEW_SPAN_BITS, 0, 0,
-	14, 8, 0, 0, 17, 7, 1, 0, 2, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 14, 3, 0, 0, 3, 0, 0, 0, 3, 0, 0, 0, 3, 0, 0, 0,
-]
-const _WIRE_NAMES: PackedStringArray = [
-	"fire:slot", "fire:buttons", "", "move:yaw", "move:pitch", "weapon", "", "view_lag_q", "", "view_back", "view_span",
-	"", "view_targets", "", "", "", "", "", "", "",
-]
-
-
+## The native input codec supplies movement, weapon, reticle, lag and target fields.
 func _wire_layout() -> PackedFloat64Array:
-	# Empty with an older gs-player-controller: _read reads.
-	if not move.has_method(&"wire_layout"):
-		return PackedFloat64Array()
-	# A flag and the reticle behind the weapon (row 6 of these), inside the firing command's rows, now five.
-	var rows := _WIRE_ROWS.slice(0, 24) + PackedFloat64Array([14, 1, 0, 0, 15, FcWeaponCommand.RETICLE_BITS, -FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_MAX]) + _WIRE_ROWS.slice(24)
-	rows[9] = 5
-	return move.call(&"wire_layout", rows)
+	return stock_layout()
 
 
 func _wire_names() -> PackedStringArray:
-	if not move.has_method(&"wire_names"):
-		return PackedStringArray()
-	var names := _WIRE_NAMES.slice(0, 6) + PackedStringArray(["", "fire:reticle"]) + _WIRE_NAMES.slice(6)
-	return move.call(&"wire_names", "move", names)
-
-
-func _read(reader: GSNetReader) -> void:
-	move = GSFpsCommand.new()
-	move.read(reader)
-
-	fire = FcWeaponCommand.new()
-	fire.slot = reader.read_uint(4)
-	fire.buttons = reader.read_uint(GSWeaponCommand.BUTTON_BITS)
-	if fire.is_pressed(GSWeaponCommand.BUTTON_ATTACK):
-		move.yaw = reader.read_angle(AIM_BITS)
-		move.pitch = reader.read_float_range(-90.0, 90.0, AIM_BITS)
-		weapon = reader.read_uint(FcContent.WEAPON_INDEX_BITS)
-		if reader.read_bool():
-			var x := reader.read_float_range(-FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_BITS)
-			(fire as FcWeaponCommand).reticle = Vector2(x, reader.read_float_range(-FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_MAX, FcWeaponCommand.RETICLE_BITS))
-	else:
-		weapon = 0
-	fire.yaw = move.yaw
-	fire.pitch = move.pitch
-	view_lag_q = -1
-	view_back = -1
-	view_span = 0
-	view_targets = []
-	if reader.read_bool():
-		view_lag_q = reader.read_uint(VIEW_LAG_BITS)
-		if reader.read_bool():
-			view_back = reader.read_uint(VIEW_BACK_BITS)
-			view_span = reader.read_uint(VIEW_SPAN_BITS)
-		if reader.read_bool():
-			# Three varints of a byte or more each: a count the packet cannot hold is a malformed one, refused whole rather than read as far as it goes.
-			var count := reader.read_varint() + 1
-			if count > reader.bits_remaining() / 24:
-				reader.exhausted = true
-				return
-			for _i in count:
-				var entry := [reader.read_varint(), reader.read_varint(), reader.read_varint()]
-				if reader.read_bool():
-					entry.append_array([reader.read_svarint(), reader.read_svarint(), reader.read_svarint()])
-				if not reader.ok():
-					view_targets = []
-					return
-				view_targets.append(entry)
+	return stock_names()
 
 
 ## Clamps what a client could exaggerate.
@@ -206,13 +101,6 @@ func _read(reader: GSNetReader) -> void:
 ## ([code]fc_command.rs[/code]); this is for one command a caller sanitises itself.
 func _sanitise() -> void:
 	native().sanitise(self)
-
-
-## Stands still and holds fire, looking where it looked (GSNetConfig.starved_input_hold_sec).
-func _neutralise() -> void:
-	move.move = Vector2.ZERO
-	move.buttons = 0
-	fire.buttons = 0
 
 
 ## [member view_targets] in absolute ticks: `{net_id: [Vector2i(older, newer), ease]}`, measured from this command's own tick; ease in metres, zero for none.
