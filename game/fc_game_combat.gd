@@ -191,38 +191,8 @@ func decide_death(entity_id: int, damage: GSDamage) -> GSPlayerDeath:
 ## What the mode says a player carries, over whatever their loadout gave them: gun game's
 ## weapon at their score, or the mode's pool. Authority side; the arsenal replicates.
 func arm_for_mode(player: FcPlayer) -> void:
-	if player == null or mode == null or not mode.arms_players() or not player.is_alive():
-		return
+	GSSimFcWho.arm_for_mode(self, player)
 
-	var catalogue := player.arsenal.catalogue
-	# One list and one generator for the game's life: a round start arms every player at once.
-	var give := _arm_give
-	give.clear()
-
-	if not mode.gun_game.is_empty():
-		var record := match_node.scoreboard.find(str(player.player_id)) if match_node != null else null
-		var level := clampi(record.score if record != null else 0, 0, mode.gun_game.size() - 1)
-		give.append(StringName(mode.gun_game[level]))
-	else:
-		var pool := mode.pool_ids(catalogue)
-		if mode.pool_random and not pool.is_empty():
-			# Seeding resets the generator's state, so the pick is the one a fresh generator with this seed made.
-			_arm_rng.seed = player.player_id * 7919 + _tick
-			give.append(pool[_arm_rng.randi_range(0, pool.size() - 1)])
-		else:
-			give.append_array(pool)
-
-	player._empty_hands()
-	gungame_picked.erase(player.player_id)
-	var hand := 0
-	for id in give:
-		if catalogue.has(id) and player.arsenal.give(id).ok:
-			# The heaviest gun, never the grenade: the loadout's own rule.
-			hand = FcPlayer._better_hand(hand, catalogue.get_def(id).slot)
-	if mode.pool_keeps_melee and not player.arsenal.has_slot(AwWeaponIds.SLOT_MELEE):
-		var _knife := player.arsenal.give(FcContent.melee_id())
-	if hand > 0:
-		player.hold(hand)
 
 var _arm_give: Array[StringName] = []
 
@@ -237,52 +207,6 @@ func _kill_facts(damage: GSDamage, victim: FcPlayer, entry: GSKillFeed.Entry) ->
 
 ## The tags of a kill by no weapon (a world hazard pushed by somebody), one list for the game's life.
 var _thrown_tags: Array[StringName] = [AwWeaponIds.TAG_THROWN]
-
-## Gun game: a kill with a weapon taken off the floor gives no level unless `gungame_drop_pickup_counts_level` is on.
-##
-## Called after the kill is scored and before the killer is re-armed: it takes the point back, so the killer is armed with the
-## gun of the level they were on. The level weapon and the melee weapon always count, so a player who picked up and then went
-## back to their own gun is not punished.
-func _on_picked_up_level_kill(damage: GSDamage, killer: FcPlayer) -> void:
-	if gungame_drop_pickup_counts_level or not gungame_picked.get(damage.attacker, false) or killer.arsenal == null:
-		return
-	var weapon_id := damage.weapon_id
-	var record := match_node.scoreboard.find(str(damage.attacker))
-	if weapon_id == &"" or record == null or record.score <= 0:
-		return
-	var def := killer.arsenal.catalogue.get_def(weapon_id)
-	if def != null and def.tags.has(AwWeaponIds.TAG_MELEE):
-		return
-	var level := clampi(record.score - 1, 0, mode.gun_game.size() - 1)
-	if weapon_id == StringName(mode.gun_game[level]):
-		return
-	record.score -= 1
-	match_node.scoreboard.score_changed.emit(record)
-
-
-## Gun game: a melee kill costs the victim a gun ([member FcMode.gun_game_melee_demotes]).
-##
-## The level IS the score, so this is a point off the victim's record and nothing else:
-## [method arm_for_mode] reads the score at their respawn and hands them the gun before.
-## Never below zero, because a negative score would be a level the list has no gun for
-## and a scoreboard showing a player behind where they started.
-func _demote_for_melee(damage: GSDamage, killer: FcPlayer) -> void:
-	if not mode.gun_game_melee_demotes or killer.arsenal == null:
-		return
-
-	var weapon_id := damage.weapon_id
-	if weapon_id == &"":
-		return
-	var def := killer.arsenal.catalogue.get_def(weapon_id)
-	if def == null or not def.tags.has(AwWeaponIds.TAG_MELEE):
-		return
-
-	var record := match_node.scoreboard.find(str(damage.victim))
-	if record == null or record.score <= 0:
-		return
-
-	record.score -= 1
-	match_node.scoreboard.score_changed.emit(record)
 
 ## Puts the optional respawn delay (`fc_respawn_min` and friends) over the mode's own for this death, and tells the victim.
 func _apply_respawn_delay(victim_id: int) -> void:
