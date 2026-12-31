@@ -279,13 +279,16 @@ func _fp_animation(a: String, me, id: StringName, def: GSWeaponDef, wdir: String
 		"reload_empty", "reload_tactical":
 			res = await _fp_reload(a, me, id, def, wdir, key)
 		"melee":
-			await _ensure_in_hand(me, id, def)
-			await _clip(wdir, key, _f(40), func(i: int) -> void:
-				if i == _f(3):
-					Input.action_press(&"arena_bash")
-				elif i == _f(6):
-					Input.action_release(&"arena_bash"), res)
-			Input.action_release(&"arena_bash")
+			if not AwWeaponBash.can_bash(def):
+				res = {"status": "n/a", "why": "weapon has no bash"}
+			else:
+				await _ensure_in_hand(me, id, def)
+				await _clip(wdir, key, _f(40), func(i: int) -> void:
+					if i == _f(3):
+						Input.action_press(&"arena_bash")
+					elif i == _f(6):
+						Input.action_release(&"arena_bash"), res)
+				Input.action_release(&"arena_bash")
 		"throw":
 			res = await _fp_throw(me, id, def, wdir, key, res)
 		"sprint":
