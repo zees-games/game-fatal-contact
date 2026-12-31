@@ -662,28 +662,4 @@ func give_default_loadout() -> void:
 
 ## Puts the player into the world alive and whole.
 func spawn(at: Transform3D, tick: int, protection_ticks: int = 0) -> void:
-	# teleport() takes the look angles, not a velocity: it zeroes the velocity itself
-	# and setting yaw afterwards would miss the sampler and the view, which it also
-	# snaps.
-	controller.teleport(at.origin, rad_to_deg(at.basis.get_euler().y), 0.0)
-	_forget_drawn()
-
-	health.spawn_protection_ticks = protection_ticks
-	health.reset(tick)
-
-	arsenal.disabled = false
-	global_transform = at
-
-	# The view model back to rest, so a respawn does not inherit the last life's sway.
-	if weapons != null:
-		weapons.on_reset()
-
-	if _combat != null:
-		_combat.set_authoritative_origin(player_id, muzzle_position())
-
-	if hull_world != null:
-		var feet := controller.state.position
-		hull_world.moved(hull_slot, feet.x, feet.y, feet.z)
-		hull_world.set_alive(hull_slot, is_alive())
-
-	spawned.emit(at)
+	GSSimFcTickGame.spawn_player(self, at, tick, protection_ticks)

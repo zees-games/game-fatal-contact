@@ -59,100 +59,13 @@ func _make_batch_parts() -> void:
 ## The player is already in the world with whatever they had; the loadout arrives a
 ## frame or two later. Awaiting it inside the respawn handler would make every spawn
 ## wait on a disk or a network round trip.
-func _apply_loadout_deferred(id: int) -> void:
-	var player := player_for(id)
-
-	if player == null:
-		return
-
-	if player.arsenal.slots().is_empty():
-		# The class's loadout first: `GSPlayerClassDef.loadout_id` is the field a mode changes to change what
-		# everybody spawns holding, and it reached nothing until this line. The hardcoded pair below is the
-		# fallback for a game with no catalogue, which is what `give_default_loadout` always was.
-		var from_class := (
-			player_stack != null and player_stack.give_class_loadout(player)
-		)
-
-		if from_class:
-			player.hold(FcContent.DEFAULT_SLOT)
-		else:
-			player.give_default_loadout()
-
-	apply_loadout(id, true)
-
 func _spawn_position(key: String) -> Vector3:
 	var player := player_for(int(key))
 	return player.controller.state.position if player != null else Vector3.ZERO
 
 func _on_respawn_due(key: String, spawn: GSSpawnPoint, tick: int) -> void:
-	var id := int(key)
-	var player := player_for(id)
+	GSSimFcTickGame.respawn_due(self, key, spawn, tick)
 
-	if player == null:
-		return
-
-	# [b]The director chooses; gs-match's point is the fallback.[/b] Both read the same
-	# markers — `FcPlayerStack.refresh_spawns` copies gs-match's own `GSSpawnPoint`s
-	# into the director — so this is not a second set of spawns, it is a better choice
-	# among one set: enemy distance, line of sight, occupancy and a per-site cooldown,
-	# none of which gs-match models.
-	#
-	# It is also where spawn protection is granted, which is the half that has to go
-	# through here. `GSSpawnProtection.grant` is called inside `choose` and nowhere
-	# else, so a game that took gs-match's point and skipped this has an empty ledger
-	# and a `protection.advance()` that does nothing — which is what this one had.
-	var at := Transform3D(Basis.IDENTITY, Vector3(0.0, 1.0, 0.0))
-
-	if spawn != null:
-		at = spawn.spawn_transform()
-
-	# Fine laps (`--sim_sections 2`): a round start respawns everybody in one tick.
-	var t_lap := Time.get_ticks_usec() if FcFrameProbe.fine else 0
-	if player_stack != null:
-		var chosen := player_stack.choose_spawn(id)
-
-		if chosen.ok:
-			at = (chosen.value as GSSpawnChoice).transform
-		elif spawn == null:
-			# No point from either. Worth a line: the fallback below is the origin, and
-			# a player standing at (0, 1, 0) on every respawn is a map with no usable
-			# spawns rather than a player who found a strange corner.
-			GSLog.warn(CHANNEL, "nothing chose a spawn", {
-				"key": key, "why": chosen.error.message
-			})
-
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sp_choose", t_lap)
-	player.hitboxes.enabled = true
-	player.spawn(at, tick, match_node.spawn_protection_ticks())
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sp_spawn", t_lap)
-	_spawned_tick[id] = _tick
-	_protect_anchor.erase(id)
-	_fired_tick.erase(id)
-	if _round_frozen_ids.has(id):
-		_who.hold(self, id, player, false)
-	# Everybody else already holds the last sync's answer: a round start respawning 32 walked all 32 per respawn.
-	var want := round_frozen()
-	if want != _round_frozen_want:
-		_sync_round_freeze()
-	elif want and player.is_alive():
-		_who.hold(self, id, player, true)
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sp_freeze", t_lap)
-
-	# [b]`FcEffects.on_spawn` was written, documented, and called by nothing.[/b] It
-	# clears what survived the last life, stands the player up, and applies `PROTECTED` —
-	# so until this line Fatal Contact's own spawn-protection effect had never been applied
-	# to anybody, and a player who died burning respawned still burning. The family's
-	# "a value produced correctly and consumed by nothing", for the third time in this
-	# one respawn path.
-	if effects != null:
-		effects.on_spawn(id)
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sp_effects", t_lap)
-
-	_apply_loadout_deferred(id)
-	if t_lap != 0: t_lap = FcFrameProbe.lap(&"sp_loadout", t_lap)
-
-	player_spawned.emit(player)
-	if t_lap != 0: FcFrameProbe.lap(&"sp_signal", t_lap)
 
 func _on_match_state_changed(from: GSMatch.State, to: GSMatch.State) -> void:
 	# A new round has its own first blood, and nobody's revenge carries over from warmup.

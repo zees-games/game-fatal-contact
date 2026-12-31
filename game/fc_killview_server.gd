@@ -44,17 +44,8 @@ func collect(time: float, tick: int) -> Array[Dictionary]:
 ## The clip is only cut post_seconds after the death, so a respawn at once would beat it: a person is held for the
 ## death view (cl_killview_delay) from the death itself, clip or none, and may skip it (Space). Bots are back at once.
 func watch_body(victim: int) -> void:
-	if not rules.enabled or game == null or game.call(&"respawn_time_set", victim) or _is_bot(victim):  # perf-lint: allow dynamic_call once per death
-		return
-	var tick: int = game.call(&"current_tick")  # perf-lint: allow dynamic_call once per death
-	super._hold(victim, tick + ceili(FcSpectate.killview_delay * float(tick_rate)))
-
-
-func _is_bot(id: int) -> bool:
-	if id >= int(game.get(&"BOT_SESSION_BASE")):  # perf-lint: allow dynamic_call once per death
-		return true
-	var p: FcPlayer = game.call(&"player_for", id)  # perf-lint: allow dynamic_call once per death
-	return p != null and (p.has_meta(&"bot") or p.has_meta(&"offline_bot"))
+	if _native != null:
+		_native.watch_body(self, victim, FcSpectate.killview_delay)
 
 
 ## A client starts the replay cl_killview_delay after the death, not when the clip arrives (post_seconds after it), so

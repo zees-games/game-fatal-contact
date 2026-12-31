@@ -378,14 +378,6 @@ func _start_death_clock() -> void:
 var _respawn_asked_ms := -1
 
 
-## Puts you back in the match, where the server lets you skip the kill view.
-func _ask_respawn() -> void:
-	if bridge != null:
-		bridge.send_request(FcEvents.Ask.RESPAWN)
-	elif solo_killview != null:
-		var _skipped := solo_killview.skip()
-
-
 ## Seconds of cl_killview_delay still to run since this player died: your own body is what you watch until then.
 func _death_watch_left() -> float:
 	if _died_at_ms == 0:
