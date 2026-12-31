@@ -310,13 +310,7 @@ func _build_moderation() -> GSResult:
 	# How a peer maps to a person. gs-moderation's documented seam, and it has to be
 	# set here because only the host knows: a peer id is reassigned the moment somebody
 	# reconnects, and a ban keyed on one would be served to the next player to join.
-	moderation.key_for_peer = func(peer: int) -> String:
-		var session := server.session_of(peer)
-
-		if session == null:
-			return ""
-
-		return GSPunishmentSubject.for_uid(session.uid())
+	moderation.key_for_peer = _subject_for_peer
 
 	add_child(moderation)
 
