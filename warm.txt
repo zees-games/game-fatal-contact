@@ -522,7 +522,6 @@ addons/gs_net/prediction/gs_net_input.gd
 addons/gs_net/interest/gs_net_interest.gd
 addons/gs_net/interest/gs_net_interest_distance.gd
 addons/gs_net/interest/gs_net_interest_grid.gd
-addons/gs_net/snapshot/gs_net_interp_track.gd
 addons/gs_net/snapshot/gs_net_interpolator.gd
 addons/gs_net/core/gs_net_latency.gd
 addons/gs_net/gs_net_manager.gd
@@ -559,9 +558,7 @@ addons/gs_npc_ai_director/core/gs_npc_director_difficulty.gd
 addons/gs_npc_ai_director/core/gs_npc_director_flow.gd
 addons/gs_npc_ai_director/core/gs_npc_director_grace.gd
 addons/gs_npc_ai_director/core/gs_npc_director_rules.gd
-addons/gs_npc_ai_director/core/gs_npc_director_skill.gd
 addons/gs_npc_ai_director/core/gs_npc_director_specials.gd
-addons/gs_npc_ai_director/core/gs_npc_director_stress.gd
 addons/gs_npc/runtime/gs_npc_drive.gd
 addons/gs_npc/core/gs_npc_instance.gd
 addons/gs_npc/core/gs_npc_limits.gd
@@ -761,7 +758,6 @@ addons/gs_ui/gs_ui_config.gd
 addons/gs_ui/form/gs_ui_form.gd
 addons/gs_ui/core/gs_ui_theme.gd
 addons/gs_core/core/gs_value.gd
-addons/gs_player_char/nodes/gs_view_arms_clear.gd
 addons/gs_player_char/nodes/gs_view_arms_material.gd
 addons/gs_player_char/nodes/gs_view_arms_pose_debug.gd
 addons/gs_player_char/core/gs_view_grip.gd
@@ -902,7 +898,6 @@ addons/gs_net/gs_net_manager_ack.gd
 addons/gs_net/gs_net_manager_receive.gd
 addons/gs_net/gs_net_manager_send.gd
 addons/gs_net/gs_net_manager_state.gd
-addons/gs_net/gs_net_manager_wire.gd
 addons/gs_net/replication/gs_net_behaviour_native.gd
 addons/gs_net/replication/gs_net_behaviour_state.gd
 addons/gs_net/replication/gs_net_behaviour_views.gd
@@ -977,7 +972,6 @@ game/fc_awards.gd
 game/fc_bindings.gd
 game/fc_blood.gd
 game/fc_boards.gd
-game/fc_bot_brain.gd
 game/fc_bot_loadouts.gd
 game/fc_bot_pvs.gd
 game/fc_bot_threads.gd
@@ -1042,7 +1036,6 @@ game/fc_hud_overlays.gd
 game/fc_hud_portrait_cache.gd
 game/fc_hull_grid.gd
 game/fc_jail_view.gd
-game/fc_jump_gate.gd
 game/fc_kill_pov.gd
 game/fc_kill_pov_recoil.gd
 game/fc_kill_pov_view.gd
