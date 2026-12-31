@@ -12,8 +12,6 @@ const IDS := {"man": &"hurt_voice_man", "gruff": &"hurt_voice_gruff", "light": &
 const SELF_IDS := {"man": &"hurt_voice_man_self", "gruff": &"hurt_voice_gruff_self", "light": &"hurt_voice_light_self"}
 const TAKES := 3
 const DIR := "res://assets/audio/hurt"
-## Damage that sounds at full strength.
-const FULL_DAMAGE := 40.0
 
 var game: Object = null
 ## The presentation, for its audio manager and the camera-less tests.
@@ -54,43 +52,3 @@ static func add_to(catalogue: GSAudioCatalogue) -> void:
 				def.unit_size = 6.0
 				def.max_distance = 45.0
 			catalogue.add(def)
-
-
-## The body [param player] is drawn with: the side's when it has one, else their own.
-func body_of(player: Object) -> StringName:
-	var avatar: GSAvatar = player.get(&"avatar")
-	var id := int(player.get(&"player_id"))
-	var body := FcTeamBodies.body_of(int(game.call(&"team_of", id)), id, avatar)
-	if body == &"" and avatar != null:
-		body = avatar.part_in(FcAvatars.SLOT_BODY)
-	# Avatar documents written before the rename carry `arena_*` ids.
-	return StringName(String(body).replace("arena_", "fc_"))
-
-
-## The game's choice of a voice and a sound, only when this player actually lost health.
-func _grunt(player: Object, amount: float, lethal: bool, own: bool) -> void:
-	if game == null or presentation == null or player == null or lethal:
-		return
-	var rules: Object = game.get(&"hurt_rules")
-	var audio: Object = presentation.get(&"audio")
-	if audio == null or not rules.voice or rules.volume <= 0.0 or amount < rules.min_damage:
-		return
-	var voice: String = rules.voice_of(body_of(player))
-	if not VOICES.has(voice):
-		return
-	var at: Vector3 = player.get(&"global_position") + Vector3(0.0, 1.5, 0.0)
-	if not own and rules.hear_range > 0.0 and ear_fn.is_valid() and at.distance_to(ear_fn.call()) > rules.hear_range:
-		return
-	var id := int(player.get(&"player_id"))
-	var msec := Time.get_ticks_msec()
-	if msec - int(_last_msec.get(id, -1000000)) < rules.cooldown_ms:
-		return
-	_last_msec[id] = msec
-	# A graze is quieter and a little higher than a heavy hit.
-	var weight := clampf(amount / FULL_DAMAGE, 0.0, 1.0)
-	var volume: float = lerpf(0.55, 1.0, weight) * rules.volume
-	var pitch: float = lerpf(1.06, 0.95, weight) * rules.pitch
-	if own:
-		var _played: int = audio.call(&"play", sound_id(voice, true), volume, pitch)
-	else:
-		var _played: int = audio.call(&"play_at", sound_id(voice, false), at, volume, pitch)

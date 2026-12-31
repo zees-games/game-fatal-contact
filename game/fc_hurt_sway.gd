@@ -32,26 +32,9 @@ func concuss(at: Vector3, mask: int) -> float:
 
 ## Listens to [param body]'s hits; harmless to call again.
 func follow(body: FcPlayer) -> void:
-	if body != null and body.health != null and not body.health.damaged.is_connected(_on_damaged):
-		body.health.damaged.connect(_on_damaged)
+	if body != null and body.health != null and not body.health.damaged.is_connected(hurt):
+		body.health.damaged.connect(hurt)
 
 
 func _ready() -> void:
 	set_process(false)
-
-
-## Knocks the gun for [param amount] of damage. [param side] is 1 for a shove to the right, -1 to the left.
-func push(amount: float, side: float) -> void:
-	if rules != null \
-			and _spring.push(amount, side, rules.sway, rules.sway_degrees, rules.sway_sec, rules.sway_aimed):
-		set_process(true)
-
-
-func _on_damaged(damage: GSDamage) -> void:
-	var body: FcPlayer = local_fn.call() if local_fn.is_valid() else null
-	if body == null or body.camera == null:
-		return
-	var across := damage.direction.dot(body.camera.global_basis.x)
-	# A hit with no direction of its own (a fall) shoves to alternate sides.
-	_side = signf(across) if absf(across) > 0.1 else -_side
-	push(damage.amount, _side)
