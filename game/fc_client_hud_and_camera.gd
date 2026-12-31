@@ -200,19 +200,8 @@ func _on_grenade_fx(info: Dictionary) -> void:
 ## A kill's medals and points, as the server judged them. Every client hears every
 ## award; the HUD draws only the followed player's own and the nemesis line on their death.
 func _on_award(info: Dictionary) -> void:
-	if hud == null or game == null:
-		return
-	var own := player.player_id if player != null else 0
-	var killer := game.player_for(int(info.get("killer_id", 0)))
-	var victim := game.player_for(int(info.get("victim_id", 0)))
-	hud.note_award(
-		info, own,
-		victim.display_name if victim != null else "?",
-		killer.display_name if killer != null else "?"
-	)
-	if presentation != null and int(info.get("killer_id", 0)) == own and own != 0:
-		presentation.on_medals(info.get("medals", []))
-		presentation.on_own_kill(int(info.get("streak", 0)), info.get("medals", []))
+	_weapon_listener.award(info, self)
+
 
 ## A kill view that arrived while this client still showed its player alive: the kill event leaves the server with the
 ## shot, the health that says dead comes a snapshot later. Played from [method _local_died]; dropped on respawn.

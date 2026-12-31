@@ -346,25 +346,7 @@ func note_hit(victim: int, amount: float, point: Vector3, headshot: bool, lethal
 ## A kill's award, as every client hears it. For the followed player's own kill: the
 ## medals, "+points  Victim", and the server's streak. For their death: the nemesis line.
 func note_award(info: Dictionary, own_id: int, victim_name: String, killer_name: String) -> void:
-	_build_feedback()
-	var killer := int(info.get("killer_id", 0))
-	var victim := int(info.get("victim_id", 0))
-	var medals: Array = info.get("medals", [])
-
-	if killer == own_id and own_id != 0:
-		# The server's count, which the KILL-counted one agrees with unless an event was
-		# missed; the server's wins.
-		streaks[killer] = int(info.get("streak", streaks.get(killer, 0)))
-		nemeses.erase(victim)
-		popup("+%d" % int(info.get("points", FcAwards.KILL_POINTS)), victim_name, KILL_POPUP_SEC)
-		for i in range(medals.size()):
-			medal_row.add(int(medals[i]), FcAwards.medal_name(int(medals[i])), MedalRow.STAGGER_SEC * float(i))
-
-	if victim == own_id and medals.has(FcAwards.Medal.NEMESIS):
-		nemeses[killer] = true
-		var line := "%s is your NEMESIS" % killer_name
-		if not _death_text.contains(line):
-			_death_text += "\n" + line
+	GSSimFcRecoil.note_award(self, info, own_id, victim_name, killer_name)
 
 
 ## The hit marker, the damage numbers and the medal row. Built once, on

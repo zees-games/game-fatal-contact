@@ -294,10 +294,7 @@ func on_hit_confirmed(lethal: bool = false, headshot: bool = false, armored: boo
 ## You killed somebody: the announcer's streak, multi-kill, first blood and headshot lines.
 ## [param streak] is your unbroken count including this kill (the AWARD event's own field).
 func on_own_kill(streak: int, medals: Array) -> void:
-	announcer.on_own_kill(
-		Time.get_ticks_msec() * 0.001, streak,
-		medals.has(FcAwards.Medal.HEADSHOT), medals.has(FcAwards.Medal.FIRST_BLOOD)
-	)
+	GSSimFcRecoil.own_kill(self, streak, medals)
 
 
 ## The round went live, finished or the match ended: "prepare to fight", "round over", "flawless victory", "loser".

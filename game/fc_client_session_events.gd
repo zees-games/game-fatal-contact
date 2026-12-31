@@ -408,7 +408,7 @@ func _connect_bridge_events() -> void:
 	bridge.kill_received.connect(_on_kill)
 	bridge.hit_received.connect(_weapon_listener.confirmed.bind(self))
 	bridge.killview_received.connect(_on_killview)
-	bridge.award_received.connect(_on_award)
+	bridge.award_received.connect(_weapon_listener.award.bind(self))
 	bridge.stomp_received.connect(_on_stomp)
 	bridge.grenade_fx_received.connect(_on_grenade_fx)
 	bridge.match_received.connect(_on_match)

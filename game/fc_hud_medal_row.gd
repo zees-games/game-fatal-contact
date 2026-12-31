@@ -16,13 +16,8 @@ const MAX_SHOWN := 6
 var shown: Array[Dictionary] = []
 
 func add(medal: int, label: String, delay: float = 0.0) -> void:
-	var look := Look.medal_look(medal)
-	shown.append({
-		"medal": medal, "label": label, "icon": Look.medal_icon(String(look[0])),
-		"colour": look[1], "age": -delay, "x": NAN,
-	})
-	while shown.size() > MAX_SHOWN:
-		shown.remove_at(0)
+	GSSimFcRecoil.add_medal(self, medal, label, delay)
+
 
 ## Every medal still on screen, in order: what a check reads.
 func labels() -> PackedStringArray:

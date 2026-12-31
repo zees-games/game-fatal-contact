@@ -138,10 +138,7 @@ func on_body_hit(victim: int, point: Vector3, eye: Vector3) -> void:
 
 ## A kill's medals: the announcer says them in turn (the HUD staggers their popups).
 func on_medals(medals: Array) -> void:
-	for medal in medals:
-		# The announcer's lines (first blood, headshot, the multi kills) replace these medals' own cues.
-		if not ANNOUNCED_MEDALS.has(int(medal)):
-			announcer.request_cue(FcAwards.medal_sound(int(medal)), Time.get_ticks_msec() * 0.001)
+	GSSimFcRecoil.medals(self, medals)
 
 
 ## A head stomp at [param at]: the configured sound and effect, heard and seen by everybody.
