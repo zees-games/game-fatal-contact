@@ -133,7 +133,7 @@ func on_vote_cue(id: StringName) -> int:
 
 ## The server confirmed a hit on [param victim]: blood on the surface behind it, seen from [param eye].
 func on_body_hit(victim: int, point: Vector3, eye: Vector3) -> void:
-	var _splat := blood.on_body_hit(victim, point, eye)
+	GSSimFcRecoil.body_hit(self, victim, point, eye)
 
 
 ## A kill's medals: the announcer says them in turn (the HUD staggers their popups).

@@ -368,12 +368,7 @@ func note_kill(info: Dictionary, own_id: int, killer_name: String) -> void:
 ## [signal FcGame.hit_confirmed] offline): the hit marker flashes, red if it killed, and
 ## a number rises from [param point]. Nothing here is predicted.
 func note_hit(victim: int, amount: float, point: Vector3, headshot: bool, lethal: bool) -> void:
-	_build_feedback()
-	if hitmarker_enabled:
-		hit_marker.flash(lethal, headshot)
-	# Nothing dealt: a hit on somebody killed the moment before ([method FcGame._confirm_traded_hits]) has no number.
-	if amount > 0.0 and hit_numbers_enabled:
-		damage_numbers.add(victim, amount, point, headshot)
+	GSSimFcRecoil.note_hit(self, victim, amount, point, headshot, lethal)
 
 
 ## A kill's award, as every client hears it. For the followed player's own kill: the

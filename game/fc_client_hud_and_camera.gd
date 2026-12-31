@@ -174,13 +174,8 @@ func _apply_mouse() -> void:
 
 ## The hit drawn on the body the server says was hit: the pack's red burst at [param point].
 func _draw_body_hit(point: Vector3) -> void:
-	if not weapon_draws_shots():
-		return
-	var fx: Object = player.weapons.call(&"shot_fx")
-	if fx == null or not fx.has_method(&"play_body_hit"):
-		return
-	var from: Vector3 = player.global_position + Vector3(0.0, FcPlayer.eye_height(), 0.0)
-	fx.call(&"play_body_hit", point, point - from)
+	GSSimFcRecoil.draw_body_hit(self, point)
+
 
 ## Where the camera actually is, or the origin when there is none.
 func camera_position() -> Vector3:
@@ -190,24 +185,8 @@ func camera_position() -> Vector3:
 ## The server confirmed this player's damage landed. The hit marker, the number and the
 ## sound; nothing about a hit is drawn from the client's own prediction of its shot.
 func _on_hit(info: Dictionary) -> void:
-	if hud == null:
-		return
-	var point: Vector3 = info.get("point", Vector3.ZERO)
-	var victim := game.player_for(int(info.get("victim_id", 0))) if game != null else null
-	# Near zero rather than zero: the wire quantises, and "no point" comes back as a few
-	# millimetres off the origin.
-	if point.length() < 0.05 and victim != null:
-		# A hit with no point (world damage passed on): the chest of who took it.
-		point = victim.global_position + Vector3(0.0, 1.3, 0.0)
-	var lethal := bool(info.get("lethal", false))
-	if presentation != null and presentation.settings != null:
-		hud.hitmarker_enabled = presentation.settings.get_bool(&"hitmarker", true)
-		hud.hit_numbers_enabled = presentation.settings.get_bool(&"hitmarker_hp", false)
-	hud.note_hit(int(info.get("victim_id", 0)), float(info.get("amount", 0.0)), point, bool(info.get("headshot", false)), lethal)
-	if presentation != null:
-		presentation.on_hit_confirmed(lethal, bool(info.get("headshot", false)), bool(info.get("armored", false)))
-		presentation.on_body_hit(int(info.get("victim_id", 0)), point, camera_position())
-	_draw_body_hit(point)
+	GSSimFcRecoil.hit_stock(self, info)
+
 
 ## A stomp landed somewhere: its sound and puff where it happened.
 func _on_stomp(info: Dictionary) -> void:

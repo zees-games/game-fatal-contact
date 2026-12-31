@@ -288,16 +288,7 @@ const ANNOUNCED_MEDALS: Array[int] = [
 
 ## The server confirmed a hit: the tick, or the heavier kill sound when it was lethal.
 func on_hit_confirmed(lethal: bool = false, headshot: bool = false, armored: bool = false) -> void:
-	if audio == null:
-		return
-	var id := &"hit_marker"
-	if lethal:
-		id = KILL_CONFIRMED
-	elif headshot:
-		id = &"hit_head"
-	elif armored:
-		id = &"hit_armor"
-	var _v := audio.play(id)
+	GSSimFcRecoil.confirm_sound(self, lethal, headshot, armored)
 
 
 ## You killed somebody: the announcer's streak, multi-kill, first blood and headshot lines.

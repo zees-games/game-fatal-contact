@@ -186,14 +186,7 @@ func _widen_cover_slice() -> void:
 ## handlers a server's HIT, AWARD and KILL reach.
 ## The feed is the HUD's own `player_killed` connection, so this one leaves the feed alone.
 func _connect_offline_confirmations() -> void:
-	game.hit_confirmed.connect(
-		func(attacker: int, victim: int, amount: float, point: Vector3, headshot: bool, lethal: bool) -> void:
-			if player != null and attacker == player.player_id:
-				_on_hit({
-					"victim_id": victim, "amount": amount, "point": point,
-					"headshot": headshot, "lethal": lethal,
-				})
-	)
+	game.hit_confirmed.connect(_weapon_listener.offline_confirmed.bind(self))
 	game.stomped.connect(
 		func(_a: int, _v: int, _s: float, point: Vector3, sound: StringName, effect: StringName) -> void:
 			_on_stomp({"point": point, "sound": String(sound), "effect": String(effect)})

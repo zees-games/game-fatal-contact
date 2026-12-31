@@ -412,7 +412,7 @@ func _connect_bridge_events() -> void:
 	bridge.notice_received.connect(_on_notice)
 	bridge.vote_received.connect(_on_vote)
 	bridge.kill_received.connect(_on_kill)
-	bridge.hit_received.connect(_on_hit)
+	bridge.hit_received.connect(_weapon_listener.confirmed.bind(self))
 	bridge.killview_received.connect(_on_killview)
 	bridge.award_received.connect(_on_award)
 	bridge.stomp_received.connect(_on_stomp)
