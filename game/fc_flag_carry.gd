@@ -81,31 +81,6 @@ static func restrict(arsenal: GSWeaponArsenal, cmd: GSWeaponCommand, owned: Arra
 		cmd.slot = owned[0]
 
 
-## Server: the drop key while carrying drops the flag ahead of the aim. True when it did (the weapon stays in hand).
-static func try_drop(game, id: int, player) -> bool:
-	if not drop_key or not game.is_authority:
-		return false
-	var flag := carried(game, id)
-	if flag == null:
-		return false
-	var eye: Vector3 = player.muzzle_position()
-	var aim: Vector3 = player.aim_direction()
-	var at := eye + aim * REACH
-	var trace = game.combat.trace if game.combat != null else null
-	if trace != null:
-		var hit: GSHitbox.Hit = trace._world_ray(eye, aim, REACH + RADIUS)
-		if hit.ok():
-			at = eye + aim * maxf(hit.distance - RADIUS, 0.0)
-	at += Vector3.DOWN * BODY_UP
-	if not physics:
-		at = _floor_below(trace, at)
-	if not flag.drop(at).ok:
-		return false
-	var motion: Dictionary = game.objectives.flag_motion
-	motion[flag.home_team()] = aim * drop_speed + player.controller.state.velocity if physics else Vector3.INF
-	return true
-
-
 ## Flights gs-sim ran, for a suite to check that it did.
 static var flown := 0
 
@@ -138,10 +113,3 @@ static func bind_console(local: GSConsoleLocal, settings) -> void:
 				var _set: Variant = settings.set_value(&"lefthand", left_handed)
 			return GSResult.success(1 if left_handed else 0)
 	)
-
-
-static func _floor_below(trace, at: Vector3) -> Vector3:
-	if trace == null:
-		return at
-	var hit: GSHitbox.Hit = trace._world_ray(at + Vector3.UP * BODY_UP, Vector3.DOWN, 50.0)
-	return Vector3(at.x, hit.point.y, at.z) if hit.ok() else at

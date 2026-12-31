@@ -4,7 +4,6 @@ const FcGrenadeCook := preload("fc_grenade_cook.gd")
 const FcContent := preload("fc_content.gd")
 ## How Fatal Contact feeds the shared dropped-weapon layer: building it, the drop key, and the drop on death.
 
-const WORLD_MODEL_SCRIPT := "res://addons/fc_weapons/view/aw_world_model.gd"
 const FcFlagCarry := preload("fc_flag_carry.gd")
 const KillPovRules := preload("fc_kill_pov.gd")
 
@@ -45,33 +44,11 @@ static func build(game) -> void:
 	layer.draws = not GSPlatform.is_headless()
 	layer.collision_mask = game.ragdoll_rules.collision_mask
 	layer.keep_slots = [AwWeaponIds.SLOT_MELEE]
-	layer.team_of = func(pid: int) -> int: return game.team_of(pid) if not game.teams().is_empty() else 0
-	layer.look_of = look
-	# What a weapon swapped out by the use key carries on with (gs-weapon API 94; `set` so an older addon ignores it).
-	layer.set(&"velocity_of", func(pid: int) -> Vector3:
-		var taker = game.player_for(pid)
-		return taker.controller.state.velocity if taker != null and taker.controller != null else Vector3.ZERO)
+	GSSimWeaponTicks.wire_fc(layer, game, _looked)
 	# gs-weapon randomizes the layer's generator (a drop's spin, the eviction pick); seeded, the same match drops the same
 	# way every run, as every other roll on the server is (fc-headless-1: off vs off-again differed at the first drop).
 	layer.seed_rng(DROP_SEED)
 	game.weapon_drops = layer
-	# What is picked up off the floor goes straight into the hand, whichever slot was out. Connected to the layer so
-	# every way of taking (tap, hold, swap, ammo, auto pickup) does it. The ids are kept here: `removed` names only the drop.
-	var lying: Dictionary[int, StringName] = {}
-	layer.dropped.connect(func(drop_id: int, state: Dictionary, _at: Transform3D, _velocity: Vector3, _owner: int) -> void:
-		lying[drop_id] = StringName(state["id"]))
-	layer.removed.connect(func(drop_id: int, taker_id: int) -> void:
-		if taker_id != 0 and game.is_authority:
-			_to_hand(game, taker_id, lying.get(drop_id, &""))
-		var _gone := lying.erase(drop_id))
-	# Ammo taken off a drop that stays, or a hold trading it for the same gun carried: [method input] names the taker.
-	layer.ammo_changed.connect(func(_drop_id: int, state: Dictionary) -> void:
-		_to_hand(game, int(layer.get_meta(USER, 0)), StringName(state["id"])))
-	# A taker is somebody; 0 is expiry and the cap. Gun game reads it to refuse a level for a picked-up weapon.
-	layer.removed.connect(func(_drop_id: int, taker_id: int) -> void:
-		if taker_id != 0 and game.is_authority:
-			game.gungame_picked[taker_id] = true
-			game.weapon_takes[taker_id] = game.weapon_takes.get(taker_id, 0) + 1)
 	game.add_child(layer)
 	if layer.is_authority:
 		var spawns: Node = preload("fc_weapon_spawns.gd").new()
@@ -85,20 +62,6 @@ static func build(game) -> void:
 	# The server parks them here, before its first tick.
 	if not layer.draws and layer.is_authority:
 		warm_server(layer)
-
-
-## Layer meta: the player whose use key is acting on it, 0 outside [method input].
-const USER := &"fc_drop_user"
-
-
-## Puts [param weapon_id], just picked up by player [param id], in their hand at once.
-static func _to_hand(game, id: int, weapon_id: StringName) -> void:
-	var player = game.player_for(id) if id != 0 else null
-	if player == null or player.arsenal == null or not player.arsenal.carries(weapon_id):
-		return
-	var def: GSWeaponDef = player.arsenal.catalogue.get_def(weapon_id)
-	if def != null:
-		player.arsenal.bring_to_hand(def.slot)
 
 
 ## Bodies parked for each weapon a player starts with: a death drops one, and a round's deaths come close together, so one spare left the next drop building a model inside the tick (40 to 70 ms in the bench).
@@ -273,17 +236,6 @@ static func hook_shots(game) -> void:
 		(trace as FcGlassTrace).drops_observer = trace.ray_observer
 
 
-## The player's drop key: a press throws at once, or after `sv_weapon_drop_key_hold` seconds held.
-static func _drop_key(game, id: int) -> GSWeaponDropKey:
-	var keys: Dictionary = game.get_meta(&"drop_keys", {})
-	game.set_meta(&"drop_keys", keys)
-	var key: GSWeaponDropKey = keys.get(id)
-	if key == null:
-		key = GSWeaponDropKey.new()
-		keys[id] = key
-	return key
-
-
 ## Forgets a hold in progress: call on death, respawn and disconnect.
 static func reset_drop_key(game, id: int) -> void:
 	var keys: Dictionary = game.get_meta(&"drop_keys", {})
@@ -291,16 +243,6 @@ static func reset_drop_key(game, id: int) -> void:
 		(keys[id] as GSWeaponDropKey).reset()
 	if game.has_meta(SWALLOWED):
 		(game.get_meta(SWALLOWED) as Dictionary).erase(id)
-
-
-static func _use_key(game, id: int) -> GSWeaponUseKey:
-	var keys: Dictionary = game.get_meta(&"use_keys", {})
-	game.set_meta(&"use_keys", keys)
-	var key: GSWeaponUseKey = keys.get(id)
-	if key == null:
-		key = GSWeaponUseKey.new()
-		keys[id] = key
-	return key
 
 
 static func _team_or_none(game, id: int) -> int:
@@ -335,22 +277,7 @@ static func class_def_of(game, id: int) -> GSPlayerClassDef:
 ## look of a weapon always does: the drop box is measured from it once, and a model left for a later frame measured
 ## as nothing, so the weapon got the no-model box, drawn at full size and floating off it.
 static func look(weapon_id: StringName, now: bool = false) -> Node3D:
-	var art: Variant = AwWeaponArtTable.table().get(weapon_id)
-	if not (art is AwWeaponVisual):
-		return null
-	var script: Script = load(WORLD_MODEL_SCRIPT)
-	var model: Node3D = script.new()
-	# Its wall probe would slide the mesh out of the collision box beside any wall or step.
-	model.wall_response = false
-	# A lying weapon is a few centimetres of metal: its shadow is not worth a draw in every cascade (128 of them lay in the 32-bot bench).
-	model.cast_shadow = false
-	var budget: int = script.get(&"equip_budget_usec")
-	if now or not _looked.has(weapon_id):
-		script.set(&"equip_budget_usec", 0)
-		_looked[weapon_id] = true
-	var _drawn: GSResult = model.equip(art as AwWeaponVisual)
-	script.set(&"equip_budget_usec", budget)
-	return model
+	return GSSimWeaponTicks.fc_look(weapon_id, now, _looked)
 
 
 ## Called by the player as it dies, before its arsenal is disabled (a dead arsenal gives up nothing).
