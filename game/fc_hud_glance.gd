@@ -529,14 +529,6 @@ class WeaponSlots extends GSLoadoutBar:
 		if what == NOTIFICATION_RESIZED:
 			sync_weapon_slots()
 
-	func _draw() -> void:
-		FcWeaponIcons.shared.filter(self)
-		super._draw()
-
-	## FC's white-gun halo, behind the picture the generic bar draws.
-	func _stack_backdrop(slot: Dictionary, at: Vector2, height: float, alpha: float, max_width: float) -> void:
-		FcWeaponIcons.shared.halo(self, slot["id"], at, height, alpha, max_width)
-
 	## `{rows, pitch}`: the rows drawn, bottom-most last, and the pitch they are drawn at. All
 	## of them at [constant ROW_H] while nothing covers the box; the bottom row's centre never
 	## moves (it sits on the ammunition counter).
