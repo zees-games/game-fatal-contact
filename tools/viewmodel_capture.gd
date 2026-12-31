@@ -2,7 +2,8 @@ extends "res://tools/weapon_lab.gd"
 
 ## The player's own first-person view of every weapon, for Godot's movie writer: the lab's clip script played on the real map
 ## with the game's HUD, lighting and sound, nothing hidden. No frames are saved here: the movie holds picture and audio, and
-## each clip prints "VMCLIP <weapon> <clip> <first movie frame> <frames>" for gs-game's gs_game_viewmodel_shot.sh to cut.
+## each clip prints "VMCLIP <weapon> <clip> <first movie frame> <frames>" for gs-game's gs_game_viewmodel_shot.sh to cut, and
+## each weapon "VMMODEL <weapon> <model file>", so Nightly finds the asset it shows (the beamer is drawn with plasma_rifle).
 ##   tools/viewmodel_capture.sh [--only a,b]
 
 var _movie_frame := 0
@@ -43,6 +44,14 @@ func _build_lab() -> void:
 ## The HUD is part of what the player sees.
 func _hide_ui() -> void:
 	pass
+
+
+## After the clips, when a late weapon pack has replaced any stand-in model.
+func _first_person(id: StringName, def: GSWeaponDef, wdir: String, anims: PackedStringArray) -> void:
+	await super(id, def, wdir, anims)
+	var art: AwWeaponVisual = AwWeaponArtTable.get_art(id)
+	if art != null and art.has_model():
+		print("VMMODEL %s %s" % [id, art.model_path.get_file().get_basename()])
 
 
 func _fp_animation(a: String, me, id: StringName, def: GSWeaponDef, wdir: String, other_slot: int) -> Dictionary:
