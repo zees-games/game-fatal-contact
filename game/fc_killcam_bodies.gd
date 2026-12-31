@@ -52,7 +52,7 @@ static func configure(host: GSKillcamHost, yard_fn: Callable = Callable(), shots
 	host.state_fn = state_of
 	if GSAddonApi.build_level("gs_replay") >= 15 and FcKillcamNative.available():
 		host.set(&"rows_for", host.state_fn)
-		host.set(&"rows_fn", FcKillcamNative.record)
+		host.set(&"rows_fn", _events.capture_rows)
 	if shots != null:
 		shots.state_fn = state_of
 	host.place_body_fn = place_body
@@ -66,7 +66,7 @@ static func configure(host: GSKillcamHost, yard_fn: Callable = Callable(), shots
 			if GSAddonApi.build_level("gs_replay") >= 16 and FcKillcamNative.poses_available():
 				host.set(&"poses_for", host.get(&"pose_fn"))
 				host.set(&"unchanged_for", host.get(&"pose_unchanged_fn"))
-				host.set(&"poses_fn", read_poses)
+				host.set(&"poses_fn", _events.capture_poses)
 	if GSAddonApi.build_level("gs_replay") >= 8:
 		var tell := _events.replay_event.bind(host, yard_fn, shots)
 		host.set(&"event_fn", tell)
@@ -74,13 +74,13 @@ static func configure(host: GSKillcamHost, yard_fn: Callable = Callable(), shots
 			host.set(&"place_for", host.place_body_fn)
 			host.set(&"apply_for", host.get(&"apply_pose_fn"))
 			host.set(&"event_for", tell)
-			host.set(&"draw_fn", draw_bodies)
+			host.set(&"draw_fn", _events.draw_bodies)
 
 
 ## [code]GSKillcamHost.draw_fn[/code]: [method place_body], [method apply_pose] and [method replay_events] for the bodies
 ## that need no script.
 static func draw_bodies(host: Object, drawn: Dictionary, cull: Array, left: Dictionary) -> int:
-	return FcKillcamNative.draw(host, drawn, cull, left, _placed)
+	return _events.draw_bodies(host, drawn, cull, left)
 
 
 ## What a body did between two recorded rows: its muzzle flash and tracer for each new shot, and the death ragdoll
@@ -101,9 +101,7 @@ static func read_pose(p: Node) -> PackedFloat32Array:
 ## [method pose_unchanged] and [method read_pose] of every body in one gs-sim call, for [code]GSKillcamHost.poses_fn[/code]:
 ## how many poses it kept, then the places left for those two.
 static func read_poses(players: Array, ids: Array, last: Dictionary, held: Dictionary) -> PackedInt32Array:
-	var left := FcKillcamNative.record_poses(players, ids, last, held, _pose_read_at, pose_lod)
-	_prune_reads(Engine.get_process_frames())
-	return left
+	return _events.capture_poses(players, ids, last, held)
 
 
 static func _prune_reads(now: int) -> void:
