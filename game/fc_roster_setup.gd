@@ -23,9 +23,3 @@ static func ready() -> Object:
 		_native = ClassDB.instantiate(&"GSSimRosterSetup")
 		_native.set_shares(FcBots.RECOIL_CONTROL, GSBotProfile.DEFAULT_PRESET)
 	return _native
-
-
-## Makes row [code]i[/code]'s brain, for GSSimRosterSetup.begin (gs-sim's bot tick asks once a tick).
-static func maker(game: Object, world: FcBots.World, players: Array[FcPlayer], minds: Array[FcBots.Mind], tick: int) -> Callable:
-	return func(i: int) -> bool: return FcBots.make_brain(game, players[i], minds[i], tick, world)
-
