@@ -287,22 +287,10 @@ func keep_walkers(bodies: Array) -> void:
 ## The gear class [param player] is heard carrying; a game with its own kit overrides this.
 # native-twin: GSSimFcLate.gear_of
 func gear_of(player: FcPlayer) -> StringName:
-	return _port_gear_of.gear_of(self, player)
-
-
-# native-twin: GSSimFcLate.wear
-func _wear(player: FcPlayer) -> void:
-	_port_gear.wear(self, player)
-
-
-# native-twin: GSSimFcLate.wear
-func _wear_armour(_armour: float, player: FcPlayer) -> void:
-	_port_gear.wear(self, player)
+	return _port_gear.gear_of(self, player)
 
 
 static var _port_gear: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
-# GSSimFcLate.wear calls gear_of back: asked of the same instance, the bind fails and the game aborts.
-static var _port_gear_of: Object = ClassDB.instantiate(&"GSSimFcLate") if ClassDB.class_exists(&"GSSimFcLate") else null
 
 ## The player at this screen is heard by their own gear ids, at any distance.
 # native-twin: GSSimFcLate.hear_local_gear
