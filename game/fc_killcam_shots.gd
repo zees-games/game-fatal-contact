@@ -40,16 +40,7 @@ func take(id: int, at: float) -> Dictionary:
 
 ## Draws [param shot] as a live shot: the muzzle flash, a tracer to what it hit and a spark there.
 func play_shot(shot: Dictionary, p: Node, kind: int) -> void:
-	if parent == null or not is_instance_valid(parent) or not parent.is_inside_tree():
-		return
-	_build_fx()
-	fx.exclude_carrier(p)
-	var held: Object = p.get(&"held")
-	if held != null:
-		fx.set(&"sounds", held.get(&"sounds"))
-	var dir: Vector3 = shot["dir"]
-	var weapon: StringName = held.call(&"equipped") if held != null and held.has_method(&"equipped") else &"rifle"
-	fx.play_remote(kind, Transform3D(Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT), shot["origin"]), dir, weapon)
+	GSSimFcKillcamLog.play_shot(self, shot, p, kind)
 
 
 func _build_fx() -> void:

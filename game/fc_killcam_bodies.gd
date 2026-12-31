@@ -33,6 +33,7 @@ static var pose_lod: bool = true
 static var _pose_read_at: Dictionary = {}
 ## Where each body was last put, [feet, yaw], so an unchanged frame writes nothing.
 static var _placed: Dictionary = {}
+static var _events := GSSimFcKillcamLog.new()
 ## Metres under a replayed body's feet that still count as standing: a stair step down is not a fall.
 const GROUND_REACH := 0.35
 static var _ground_query: PhysicsRayQueryParameters3D = null
@@ -42,16 +43,6 @@ const PREWARM_META := &"killcam_body_prewarmed"
 static var _pose_read_pruned: int = 16
 
 const SKIP_ACTIONS: PackedStringArray = ["gs_fps_jump", "arena_fire", "ui_cancel"]
-const SEQ_RANGE := 4096
-const SEQ_META := &"killcam_seen_seq"
-const ALIVE_META := &"killcam_seen_alive"
-const FALL_META := &"killcam_ragdoll"
-const HIDDEN_META := &"killcam_hidden_ragdolls"
-## Aux columns in a state row (5 + aux index).
-const ROW_WEAPON := 5
-const ROW_FIRE_SEQ := 7
-const ROW_FIRE_KIND := 8
-
 
 ## Gives [param host] Fatal Contact's skip keys and body hooks. [param yard_fn] returns the client's GSPlayerRagdolls (or null).
 static func configure(host: GSKillcamHost, yard_fn: Callable = Callable(), shots: KillcamShots = null) -> void:
@@ -77,11 +68,7 @@ static func configure(host: GSKillcamHost, yard_fn: Callable = Callable(), shots
 				host.set(&"unchanged_for", host.get(&"pose_unchanged_fn"))
 				host.set(&"poses_fn", read_poses)
 	if GSAddonApi.build_level("gs_replay") >= 8:
-		var tell := func(p: Node, ra: Array, rb: Array, alpha: float, is_victim: bool) -> void:
-			var again: Array = host.get(&"_again")
-			var at: float = float((again[0] as Dictionary).get("time", -1.0)) if not again.is_empty() else -1.0
-			replay_events(p, ra, rb, alpha, is_victim, yard_fn.call() if yard_fn.is_valid() else null, shots, at,
-				host.buffer.newest_time() - at if at >= 0.0 else -1.0)
+		var tell := _events.replay_event.bind(host, yard_fn, shots)
 		host.set(&"event_fn", tell)
 		if GSAddonApi.build_level("gs_replay") >= 17 and FcKillcamNative.draws_replays():
 			host.set(&"place_for", host.place_body_fn)
@@ -100,91 +87,7 @@ static func draw_bodies(host: Object, drawn: Dictionary, cull: Array, left: Dict
 ## the frame a body's row turns dead. [param ago] is how many seconds back the drawn moment is: the corpses that fell since
 ## are hidden until the replay gets to their deaths, the older ones stay where they lie.
 static func replay_events(p: Node, ra: Array, rb: Array, alpha: float, is_victim: bool, yard: Variant, shots: KillcamShots = null, at: float = -1.0, ago: float = -1.0) -> void:
-	var row := rb if alpha >= 0.5 else ra
-	if row.size() > ROW_WEAPON and p is FcPlayer:
-		_replay_gun(p as FcPlayer, row)
-	if row.size() > ROW_FIRE_KIND:
-		var seq := int(row[ROW_FIRE_SEQ])
-		var seen: int = p.get_meta(SEQ_META, -1)
-		# Most calls see no new shot: the meta is only written when the counter moved (or on the first sight).
-		if seen != seq:
-			p.set_meta(SEQ_META, seq)
-			if seen < 0:
-				seen = seq
-			var fresh := posmod(seq - seen, SEQ_RANGE)
-			var body: Node3D = p.get(&"body_mesh")
-			var held: Node3D = p.get(&"held")
-			if fresh < SEQ_RANGE / 2 and body != null and body.visible and held != null:
-				var kind := int(row[ROW_FIRE_KIND])
-				var recoil: Vector2 = FcPlayer.WATCHED_RECOIL.get(kind, Vector2(0.6, 0.1))
-				# The recorded shot (where the gun stood and pointed) draws the flash, tracer and spark; without one the
-				# held weapon draws its own from where it points now.
-				var shot := shots.take(int(p.get(&"player_id")), at) if shots != null and at >= 0.0 else {}
-				if shot.is_empty():
-					held.call(&"on_fired", recoil, kind)
-				else:
-					held.call(&"on_fired", recoil, kind, false)
-					shots.play_shot(shot, p, kind)
-	var alive: bool = row[3]
-	var was: bool = p.get_meta(ALIVE_META, alive)
-	p.set_meta(ALIVE_META, alive)
-	if not (yard is GSPlayerRagdolls):
-		return
-	if is_victim and ago >= 0.0 and not p.has_meta(HIDDEN_META):
-		_hide_since(p, yard as GSPlayerRagdolls, Time.get_ticks_msec() - int(ago * 1000.0))
-	if was and not alive and not p.has_meta(FALL_META):
-		var body: Node3D = p.get(&"body_mesh")
-		if body != null:
-			_fall(p, body, ra, rb, alpha, yard as GSPlayerRagdolls)
-
-
-## Hides the corpses that fell after [param since_ms], noted on [param p] for [method _forget].
-static func _hide_since(p: Node, yard: GSPlayerRagdolls, since_ms: int) -> void:
-	var hidden: Array = []
-	for old: GSPlayerRagdoll in yard.live():
-		if old.visible and int(old.get_meta(&"fell_ms", 0)) >= since_ms:
-			old.visible = false
-			hidden.append(old)
-	p.set_meta(HIDDEN_META, hidden)
-
-
-## The gun a replayed body carries: the recorded one while the row has it alive. The live player may be dead, down or
-## holding something else by now, which hid the gun or drew the wrong one.
-static func _replay_gun(p: FcPlayer, row: Array) -> void:
-	if p.body_mesh != null and p.body_mesh.visible and bool(row[3]):
-		# A row that names no gun this client knows leaves the one in the hands, whose class the replayed shots are drawn with.
-		var id := KillPov.weapon_of(float(row[ROW_WEAPON]))
-		if id != &"":
-			p.replay_gun(id)
-	elif p.replaying_gun and p.held != null:
-		p.held.visible = false
-
-
-static func _fall(p: Node, body: Node3D, ra: Array, rb: Array, alpha: float, yard: GSPlayerRagdolls) -> void:
-	body.global_position = (ra[0] as Vector3).lerp(rb[0], alpha)
-	body.global_basis = Basis(Vector3.UP, lerp_angle(deg_to_rad(ra[1]), deg_to_rad(rb[1]), alpha))
-	var was_shown := body.visible
-	body.visible = true
-	var made: Variant = p.call(&"fall_body", yard, p.get_meta(&"last_death") if p.has_meta(&"last_death") else GSPlayerDeath.new(), false)
-	body.visible = was_shown
-	if made != null:
-		p.set_meta(FALL_META, made)
-
-
-## Puts back what [method replay_events] changed on [param p]: the ragdoll it made, the ones it hid, its counters.
-static func _forget(p: Node) -> void:
-	_placed.erase(p.get_instance_id())
-	if p is FcPlayer:
-		(p as FcPlayer).replay_gun_over()
-	var made: Variant = p.get_meta(FALL_META) if p.has_meta(FALL_META) else null
-	if is_instance_valid(made) and made is Node:
-		(made as Node).queue_free()
-	for old: Variant in (p.get_meta(HIDDEN_META) if p.has_meta(HIDDEN_META) else []):
-		if is_instance_valid(old) and old is Node3D:
-			(old as Node3D).visible = true
-	for key: StringName in [SEQ_META, ALIVE_META, FALL_META, HIDDEN_META]:
-		if p.has_meta(key):
-			p.remove_meta(key)
+	GSSimFcKillcamLog.replay_row(p, ra, rb, alpha, is_victim, yard, shots, at, ago)
 
 
 ## [method pose_of], noting when, for [method pose_unchanged].
@@ -308,13 +211,7 @@ static func _player_state(p: FcPlayer) -> Array:
 
 
 static func restore_body(p: Node, saved: Array) -> void:
-	_forget(p)
-	var body: Node3D = p.get(&"body_mesh")
-	if body != null:
-		body.transform = saved[0]
-		# A remote body saved hidden while down is alive again by now: the respawn drew it, and the
-		# snapshot would leave a live bot invisible. A body attached for the replay stays hidden after it.
-		body.visible = saved[1] or (saved.size() < 3 and bool(p.call(&"is_alive")))
+	GSSimFcKillcamLog.restore_body(p, saved, _placed)
 
 
 ## The player's crouch fraction (x) and slide (y, 1 or 0) now: the replay hands a hidden body no
