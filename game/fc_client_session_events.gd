@@ -421,11 +421,10 @@ func _build_killcam() -> void:
 	killcam = GSKillcamHost.new()
 	killcam_shots = FcKillcamShots.new()
 	killcam_shots.parent = self
-	FcKillcamBodies.configure(killcam, func() -> Variant: return ragdolls, killcam_shots)
+	FcKillcamBodies.configure(killcam, Callable(self, &"get").bind(&"ragdolls"), killcam_shots)
 	killcam.name = "FinalKillcam"
 	killcam.rules = game.killview_rules if game != null else null
-	killcam.players_fn = func() -> Array: return game.players() if game != null else []
-	killcam.player_for_fn = func(id: int) -> Variant: return game.player_for(id) if game != null else null
+	FcKillcamBodies.read_players(killcam, self)
 	killcam.seconds_fn = func() -> float: return game.rule("killcam") if game != null else 0.0
 	if game != null:
 		killcam.camera_mode_fn = Callable(game.killview_rules, &"get").bind(&"camera")

@@ -73,6 +73,12 @@ static func configure(host: GSKillcamHost, yard_fn: Callable = Callable(), shots
 			host.set(&"draw_fn", _events.draw_bodies)
 
 
+## Gives [param host] the players of [param client]'s game to record and replay.
+static func read_players(host: GSKillcamHost, client: Object) -> void:
+	host.players_fn = _events.every.bind(client)
+	host.player_for_fn = _events.player_for.bind(client)
+
+
 ## [code]GSKillcamHost.draw_fn[/code]: [method place_body], [method apply_pose] and [method replay_events] for the bodies
 ## that need no script.
 static func draw_bodies(host: Object, drawn: Dictionary, cull: Array, left: Dictionary) -> int:
