@@ -106,9 +106,9 @@ func _overlay() -> void:
 	var fake := InputEventMouseMotion.new()
 	fake.device = InputEvent.DEVICE_ID_EMULATION
 	_check(bool(touch.call(&"takes", tap)) and bool(touch.call(&"takes", fake)), "it takes touches and the mouse emulated from them")
-	touch.call(&"sync", true, null)
+	controls.paused = true
 	_check(not controls.visible and not bool(touch.call(&"active")), "a menu pauses it")
-	touch.call(&"sync", false, null)
+	controls.paused = false
 	_check(bool(touch.call(&"active")), "and closing the menu brings it back")
 	host.free()
 	GSPlatform.touch_override = -1
