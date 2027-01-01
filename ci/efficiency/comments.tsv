@@ -118,7 +118,6 @@ game/fc_hud.gd::long_block	7
 game/fc_hud_glance.gd::long_block	4
 game/fc_identity.gd::long_block	1
 game/fc_jail_view.gd::long_block	1
-game/fc_link_rtt.gd::long_block	1
 game/fc_map_director.gd::banner	4
 game/fc_map_director.gd::history	1
 game/fc_map_director.gd::long_block	11

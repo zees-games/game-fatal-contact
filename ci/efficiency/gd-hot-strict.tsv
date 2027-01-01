@@ -68,7 +68,6 @@ game/fc_kill_pov_port_release.gd::_ask_at::unported_gdscript	3
 game/fc_kill_pov_port_release.gd::_release::unported_gdscript	8
 game/fc_kill_pov_port_release.gd::later::unported_gdscript	2
 game/fc_killview_server.gd::collect::unported_gdscript	6
-game/fc_link_rtt.gd::rtt_ms::unported_gdscript	14
 game/fc_load_timeline.gd::first_use::unported_gdscript	13
 game/fc_load_timeline.gd::seen::unported_gdscript	1
 game/fc_loadout_guard.gd::ensure_armed::unported_gdscript	18

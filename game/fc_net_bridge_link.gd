@@ -10,7 +10,6 @@ var _wire_attach: Script = GSWeaponAttachRequest
 
 const KillPov := preload("fc_kill_pov.gd")
 const FcAttach := preload("fc_attach.gd")
-const FcLinkRtt := preload("fc_link_rtt.gd")
 
 
 const FcNpcs := preload("fc_npcs.gd")
@@ -58,9 +57,9 @@ var rtt_source: Callable = Callable()
 
 
 ## A client link's round trip in milliseconds, ENet's own measurement or else the heartbeat
-## ping; 0 while neither knows. Why it is not just `ping_ms`: see FcLinkRtt.
+## ping; 0 while neither knows. Why it is not just `ping_ms`: see [method GSSimLinkRtt.measured].
 static func link_rtt_ms(link: Node) -> float:
-	return FcLinkRtt.rtt_ms(link)
+	return GSSimLinkRtt.measured(link)
 
 
 ## Whether this end has had its HELLO. Client side.

@@ -363,7 +363,7 @@ func _build_netcode() -> GSResult:
 	# The one thing that writes an RTT sample: without it the input lead omits flight time
 	# and past ~30 ms every command arrives late.
 	if link != null:
-		bridge.rtt_source = func() -> float: return FcNetBridge.link_rtt_ms(link)
+		bridge.rtt_source = GSSimStatic.of(&"GSSimLinkRtt", &"measured").bind(link)
 	# READY only once the scene exists, or what the server sent in between hits a missing node.
 	if link != null and link.has_method("is_playing") and bool(link.call("is_playing")):
 		_announce()

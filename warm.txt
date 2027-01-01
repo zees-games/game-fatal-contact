@@ -1045,7 +1045,6 @@ game/fc_killview_server.gd
 game/fc_knife_events.gd
 game/fc_knife_follow.gd
 game/fc_launch_commands.gd
-game/fc_link_rtt.gd
 game/fc_load_timeline.gd
 game/fc_loadout_guard.gd
 game/fc_loadout_identity.gd
