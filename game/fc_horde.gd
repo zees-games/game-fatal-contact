@@ -114,15 +114,8 @@ var sounds: GSNpcAiSounds = GSNpcAiSounds.new()
 ## Puts every rocket in the air on [member sounds] in one call.
 var _rocket_noise: Object = ClassDB.instantiate(&"GSSimFcRocketNoise")
 
-## How far a shot is heard, in metres, by a monster of alertness 1. Most of the arena: a
-## gunfight is not a secret.
-const GUNFIRE_RADIUS := 32.0
-
 ## How far an explosion is heard.
 const EXPLOSION_RADIUS := 45.0
-
-## How far a gunner's shot travels before it is spent, in metres.
-const GUNNER_RANGE := 60.0
 
 ## What the monsters have learned of where players go, kept per map in `user://npc_heat`
 ## across restarts and patrolled by the monsters with the tactics for it. See
@@ -345,36 +338,12 @@ func tick(delta: float) -> void:
 ## a firefight one of them started.
 ##
 ## Returns the resolved shot, or null when none was taken.
+# hot-script: hook one native call; the native leaves ask an override
 func npc_shoot(npc: GSNpcInstance, origin: Vector3, aim_at: Vector3, amount: float) -> GSShot:
-	if game == null or game.combat == null or npc == null or not npc.is_alive():
-		return null
-
-	var type: GSDamageType = game.combat.damage_type(FcContent.DAMAGE_BULLET)
-	var direction := aim_at - origin
-
-	if type == null or direction.length_squared() < 0.0001:
-		return null
-
-	var shot := GSShot.make(
-		npc.def.id if npc.def != null else &"monster", entity_id_for(npc), game.current_tick(), 0
-	)
-	shot.origin = origin
-	shot.direction = direction.normalized()
-	shot.damage = amount
-	shot.damage_type = type
-	shot.max_range = GUNNER_RANGE
-	# The pellet directions. A weapon builds them; a shot made by hand has none until this,
-	# and gs-combat traces the pellets, not the direction — so without it every gunner
-	# shot was resolved, counted and hit nothing, which a suite asking "did it hit" found.
-	shot.scatter()
-	var resolved: GSShot = game.combat.resolve_shot(shot)
-
-	if spawner != null:
-		sounds.emit(GSNpcAiSounds.Kind.COMBAT, origin, GUNFIRE_RADIUS, spawner.now(), 0.5)
-
-	return resolved
+	return GSSimFcNpcShot.shoot(self, npc, origin, aim_at, amount)
 
 
+# hot-script: rules runs once per explosion. Per-tick work here: WRITE IT IN RUST.
 func _on_detonated(at: Vector3, _spawn: GSWeaponSpawn) -> void:
 	if spawner != null:
 		sounds.emit(GSNpcAiSounds.Kind.COMBAT, at, EXPLOSION_RADIUS, spawner.now(), 0.5)
@@ -409,6 +378,7 @@ static func is_npc_entity(entity_id: int) -> bool:
 ## resolver is what applies armour, the damage type's rules, spawn protection and the
 ## friendly-fire check, and a hit that skipped it would ignore all four — including
 ## spawn protection, which is the one whose absence a player notices immediately.
+# hot-script: rules runs on a landed blow, at most once per attack_interval. Per-tick work here: WRITE IT IN RUST.
 func npc_attack(npc: GSNpcInstance, victim_key: StringName, amount: float) -> void:
 	if game == null or game.combat == null or npc == null or not npc.is_alive():
 		return
