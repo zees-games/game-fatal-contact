@@ -116,6 +116,7 @@ func make_dead() -> void:
 
 ## Files this player in [param world] (gs-sim's `GSSimHullWorld`) as roster slot [param slot] for this players' loop;
 ## with [param native] its movement body gathers its hulls from the world. Whether the body does.
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func use_hull_world(world: Object, slot: int, native: bool) -> bool:
 	hull_world = world
 	hull_slot = slot
@@ -146,6 +147,7 @@ func _build_health() -> void:
 	health.died.connect(Callable(_port_who, &"died").bind(self))
 	health.damaged.connect(Callable(_port_who, &"damaged").bind(self))
 
+# hot-script: rules cached after the first ask. Per-tick work here: WRITE IT IN RUST.
 static func _catalogue() -> GSWeaponCatalogue:
 	Roles.ensure()
 	_build_shared_catalogue()
@@ -464,6 +466,7 @@ func _empty_hands() -> void:
 
 
 ## The shared weapon table, for anything else in the game that reads a definition.
+# hot-script: rules cached after the first ask. Per-tick work here: WRITE IT IN RUST.
 static func weapon_catalogue() -> GSWeaponCatalogue:
 	return _catalogue()
 

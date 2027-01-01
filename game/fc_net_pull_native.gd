@@ -17,6 +17,7 @@ func invalidate() -> void:
 
 ## The widths the sub-quantum hold compares through: a missing declaration is width 0 (never held);
 ## a velocity gs-net quantises some other way, or a width past 62 bits, is empty (nothing is held).
+# hot-script: rules runs once per player or piece. Per-tick work here: WRITE IT IN RUST.
 func _wire_for(net: Object) -> PackedFloat64Array:
 	var velocity_var: GSNetVar = net._velocity_var
 	var yaw_var: GSNetVar = net._yaw_var

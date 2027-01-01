@@ -383,6 +383,7 @@ func _build_world_layers() -> void:
 
 ## `spawn_protection_break` (config): a player still protected who shoots (bit 1) or moves or jumps (bit 2)
 ## loses the protection now, in all three records. Zero, the default, never calls [method end_spawn_protection].
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func _note_protected_action(id: int, player: FcPlayer, move: GSFpsCommand, fired: bool) -> void:
 	_posts.note(self, id, player, move, fired)
 

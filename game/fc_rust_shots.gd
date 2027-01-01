@@ -46,6 +46,7 @@ func _init() -> void:
 	rust.setup(_by_row, _say_kept, GSMatch.State.WARMUP)
 
 
+# hot-script: rules built once when a world opens. Per-tick work here: WRITE IT IN RUST.
 func open(world: Object) -> void:
 	if ClassDB.class_get_integer_constant(&"GSSimWorld", &"API") < WORLD_API:
 		broken = "GSSimWorld's API is below %d" % WORLD_API
@@ -67,6 +68,7 @@ func open(world: Object) -> void:
 
 
 ## A new weapon exporter, or the world was bound to another player table: everything goes over again.
+# hot-script: rules built once when a world opens. Per-tick work here: WRITE IT IN RUST.
 func bind(guns: RefCounted) -> void:
 	GSSimFcShots.bind_exporter(self, guns)
 

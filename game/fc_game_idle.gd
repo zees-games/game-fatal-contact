@@ -23,6 +23,7 @@ func _post_outcome(id: int, player: FcPlayer, move: GSFpsCommand, outcome: GSWea
 
 ## [member shot_debug]'s "fire refused" line: a human's trigger went down on a simulated command and no shot came out,
 ## with why the weapon said no. The server-side half of a tap the client drew and the server never traced.
+# hot-script: rules debug only, off by default. Per-tick work here: WRITE IT IN RUST.
 func _debug_fire(id: int, player: FcPlayer, outcome: GSWeaponOutcome) -> void:
 	if not is_authority:
 		return

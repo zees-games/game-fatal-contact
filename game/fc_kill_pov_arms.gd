@@ -36,6 +36,7 @@ static func _live(node: Variant) -> bool:
 
 
 ## True while a killer's arm rig or a gun is part built; the warm-up then steps it every frame instead of every 24th.
+# hot-script: rules runs in the warm phase, before a round. Per-tick work here: WRITE IT IN RUST.
 func arms_building() -> bool:
 	return _building_arms != null or _stage_art != null
 

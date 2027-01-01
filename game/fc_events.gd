@@ -274,7 +274,7 @@ static func read_kill(reader: GSNetReader) -> Dictionary:
 ## [param score_limit] is last and optional on the wire: an extend raises it mid-match,
 ## and HELLO — the only other place it travelled — is sent once. A reader that finds the
 ## message ends before it keeps the limit it had.
-static func write_match(
+static func write_match(  # hot-script: hook the stock game sends natively; this forwarder is for a build without the net feature. Per-tick work here: WRITE IT IN RUST.
 	state: int, remaining_ticks: int, round_number: int, score_limit: int = -1
 ) -> PackedByteArray:
 	return GSSimFcEventWire.write_match(state, remaining_ticks, round_number, score_limit)
@@ -478,7 +478,7 @@ const HIT_MAX := 4095
 ## [param shot_tick] is the command tick the shot was fired on (the client's own tick for it, a late shot's
 ## too), or -1 for damage that is no one shot (a blast, a projectile). Appended last and read only when present,
 ## so an older peer's HIT still reads; a client matches a confirmation to its tap by it, never by "the latest tap".
-static func write_hit(
+static func write_hit(  # hot-script: hook the stock game sends natively; this forwarder is for a build without the net feature. Per-tick work here: WRITE IT IN RUST.
 	victim_id: int, amount: float, point: Vector3, headshot: bool, lethal: bool, shot_tick: int = -1
 ) -> PackedByteArray:
 	return GSSimFcEventWire.write_hit(victim_id, amount, point, headshot, lethal, shot_tick)

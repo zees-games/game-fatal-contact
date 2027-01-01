@@ -6,6 +6,7 @@ extends RefCounted
 
 
 ## One of edge [param _edge_id]'s rides if a recording is among them; otherwise empty.
+# hot-script: hook the base answers nothing; a ride source overrides it. Per-tick work here: WRITE IT IN RUST.
 func pick(_edge_id: int) -> Dictionary:
 	return {}
 

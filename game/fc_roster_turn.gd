@@ -88,6 +88,7 @@ static func print_bench_end() -> void:
 
 
 ## Whether gs-player-controller's batch has the run of turns ([code]GSSimRosterTurn.run[/code]); without it every turn is a call.
+# hot-script: rules asked once. Per-tick work here: WRITE IT IN RUST.
 static func runs_ready() -> bool:
 	if _runs < 0:
 		_runs = int(GSAddonApi.build_level("gs_player_controller") >= RUN_LEVEL)

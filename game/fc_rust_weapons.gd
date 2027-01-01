@@ -91,6 +91,7 @@ func script_turn(id: int) -> void:
 		_guns.call(&"lane_stale", id)  # perf-lint: allow dynamic_call the exporter is loaded by path; only for a parachute
 
 
+# hot-script: rules built once when a world opens. Per-tick work here: WRITE IT IN RUST.
 func _open(world: Object) -> bool:
 	if ClassDB.class_get_integer_constant(&"GSSimWorld", &"API") < WORLD_API:
 		_broken = "GSSimWorld's API is below %d" % WORLD_API
@@ -111,6 +112,7 @@ func _open(world: Object) -> bool:
 
 
 ## A fresh exporter: definitions go over again.
+# hot-script: hook a game may override a row while it is built. Per-tick work here: WRITE IT IN RUST.
 func _new_guns() -> void:
 	_guns = (load(GUNS_SCRIPT) as GDScript).new()
 	_seated = _guns.get(&"_arsenals")
@@ -167,6 +169,7 @@ func rules_refused() -> void:
 
 
 ## The rig's own clocks, columns 14 to 22 of a GSSimWorld clock row, before the arsenal goes over.
+# hot-script: hook a game may override a row while it is built. Per-tick work here: WRITE IT IN RUST.
 func _rig_out(id: int, clocks: PackedFloat64Array) -> PackedFloat64Array:
 	var p := _players[id]
 	var defs: RefCounted = _guns.get(&"defs")  # perf-lint: allow dynamic_call loaded by path; only when a script wrote to an arsenal
@@ -175,6 +178,7 @@ func _rig_out(id: int, clocks: PackedFloat64Array) -> PackedFloat64Array:
 
 
 ## fc-weapons' part of a definition row: the sights, the barrel in a sprint and at a wall, the strike.
+# hot-script: hook a game may override a row while it is built. Per-tick work here: WRITE IT IN RUST.
 func _extend(def: GSWeaponDef, row: Dictionary) -> void:
 	if not _numbers.has(def.id):
 		_numbers[def.id] = _numbers.size() + 1
@@ -206,6 +210,7 @@ func _extend(def: GSWeaponDef, row: Dictionary) -> void:
 
 
 ## Where the hands turn a barrel at a wall, in the view's space; zero for no wall in front. Asked inside the turns.
+# hot-script: hook the world looks at the wall itself; asks this only for a weapon without a wall row. Per-tick work here: WRITE IT IN RUST.
 func _wall(id: int, weapon: int, origin: Vector3, direction: Vector3, speed: float, sights: float, strafe: float) -> Vector3:
 	var p: FcPlayerBody = _players.get(id)
 	if p == null:

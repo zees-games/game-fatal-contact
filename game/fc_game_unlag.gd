@@ -141,6 +141,7 @@ func unlag_history() -> int:
 
 
 ## Everybody's recent feet and crouch (GSSimUnlagRing); null without the library, and then no shot is rewound.
+# hot-script: hook the stock ring is kept in Rust; asked only for a module that overrides it. Per-tick work here: WRITE IT IN RUST.
 func _unlag_ring() -> Object:
 	if not _unlag_asked:
 		_unlag_asked = true

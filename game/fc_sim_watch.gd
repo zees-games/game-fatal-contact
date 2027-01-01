@@ -32,6 +32,7 @@ var _looks: Timer = null
 
 
 ## Starts [param path] with [param args]; its log is [param log_path]. The process id, or -1.
+# hot-script: rules starts the watch log once at launch. Per-tick work here: WRITE IT IN RUST.
 func launch(path: String, args: PackedStringArray, log_path: String) -> int:
 	_log_path = log_path
 	err_path = log_path.get_basename() + ".stderr.log"
@@ -149,12 +150,14 @@ func _read(out_pipe: FileAccess, err_pipe: FileAccess, path: String) -> void:
 			busy_until = Time.get_ticks_msec() + BUSY_HOLD_MSEC
 
 
+# hot-script: rules starts the watch log once at launch. Per-tick work here: WRITE IT IN RUST.
 static func _take(pipe: FileAccess) -> PackedByteArray:
 	var waiting := pipe.get_length()
 	return pipe.get_buffer(waiting) if waiting > 0 else PackedByteArray()
 
 
 ## Prints the whole lines of [param bytes] and gives back the rest.
+# hot-script: rules starts the watch log once at launch. Per-tick work here: WRITE IT IN RUST.
 static func _echo(bytes: PackedByteArray, is_error: bool) -> PackedByteArray:
 	var end := bytes.rfind(10)
 	if end < 0:

@@ -706,7 +706,7 @@ func blocks_damage(
 ##
 ## Somebody unassigned, spectating, or not in the roster at all gets 0. That is the part
 ## a hardcoded `return 1` got wrong: a spectator read as a team-mate of everybody.
-func team_index_of(key: String) -> int:
+func team_index_of(key: String) -> int:  # hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 	if teams == null:
 		return 0
 

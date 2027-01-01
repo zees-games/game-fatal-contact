@@ -16,6 +16,7 @@ var _bound := false
 
 
 ## [param world] takes the hands, or this does nothing.
+# hot-script: rules built once when a world opens. Per-tick work here: WRITE IT IN RUST.
 func open(world: Object) -> void:
 	_world = null
 	if not world.has_method(&"set_wall_hands") or not ResourceLoader.exists(HOOKS_PATH) or not ResourceLoader.exists(RIG_PATH):
@@ -29,6 +30,7 @@ func open(world: Object) -> void:
 
 
 ## The gun's numbers for a definition row, empty where gs-sim takes none (it refuses a key it does not know).
+# hot-script: rules built once when a world opens. Per-tick work here: WRITE IT IN RUST.
 func row(ads: AwAdsRules, id: StringName) -> PackedFloat64Array:
 	if _world == null:
 		return PackedFloat64Array()

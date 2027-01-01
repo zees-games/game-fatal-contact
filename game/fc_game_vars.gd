@@ -391,12 +391,14 @@ var _surf_after := false
 var clock_shift: float = 0.0
 
 ## A number that changes with every join or leave, so a caller re-reads [method players] only then.
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func roster_generation() -> int:
 	_ensure_roster()
 	return _roster_gen
 
 ## Rebuilds [member _roster] (the players by id, and their ids) after a join or a leave. The order is that of
 ## [method player_ids]: gs-sim answers by roster index, and the players' passes read those answers by that one.
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func _ensure_roster() -> void:
 	if _roster_dirty and _tick_walks != null:
 		_tick_walks.ensure_roster(self, _hull_grid)

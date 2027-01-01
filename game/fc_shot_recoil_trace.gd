@@ -38,6 +38,7 @@ static func load_row(id: StringName, catalogue: GSWeaponCatalogue, arsenal: GSWe
 
 
 ## [param arsenal]'s own behaviour when it holds [param def], else null.
+# hot-script: rules runs when a gun's recoil row is loaded, or for an overridden recoil. Per-tick work here: WRITE IT IN RUST.
 static func _behaviour_for(arsenal: GSWeaponArsenal, def: GSWeaponDef) -> Object:
 	var slot: GSWeaponSlot = arsenal.current()
 	return slot.behaviour if slot != null and slot.behaviour != null and slot.behaviour.def == def else null
