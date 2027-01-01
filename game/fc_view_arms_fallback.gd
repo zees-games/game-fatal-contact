@@ -45,7 +45,9 @@ func tick(arms: GSPlayerViewArms, model: AwViewModel, camera: Camera3D, depth: f
 ## Every mesh under [param root] drawn with a shader that has `instance uniform`s gets a copy of that material with
 ## plain `uniform`s; the copies are returned (one per original material).
 static func plain_materials(root: Node) -> Array[ShaderMaterial]:
-	return GSSimFcArms.plain_materials(root)
+	var out: Array[ShaderMaterial] = []
+	out.assign(GSSimFcArms.plain_materials(root))
+	return out
 
 
 ## One plain shader per source shader: every arms rebuild reuses it, so its variants link once a session. A fresh
