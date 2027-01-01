@@ -84,13 +84,13 @@ static func prewarm_ids() -> Array:
 
 
 ## Parks one body per weapon of [param ids] from index [param from] until [param until_msec]; returns the next index. Under the loading cover, a slice a frame, so the first throw builds nothing.
-# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
+# native-twin: GSSimWeaponDropReads.prewarm_until
 static func prewarm_step(game, ids: Array, from: int, until_msec: int) -> int:
-	var next := from
-	while next < ids.size() and Time.get_ticks_msec() < until_msec and game.weapon_drops != null:
-		game.weapon_drops.prewarm(ids[next], POOL_DEPTH if ids[next] in FcContent.default_loadout() else pick_depth())
-		next += 1
-	if next >= ids.size() and game.weapon_drops != null:
+	if game.weapon_drops == null:
+		return from
+	var next: int = GSSimWeaponDropReads.prewarm_until(
+		game.weapon_drops, ids, from, FcContent.default_loadout(), POOL_DEPTH, pick_depth(), until_msec)
+	if next >= ids.size():
 		game.weapon_drops.set_meta(POOLED, true)
 	return next
 
