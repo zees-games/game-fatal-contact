@@ -167,7 +167,7 @@ func _physics_rest(server_tick: int) -> void:
 		var due := server_tick + 1
 		var newest := buffer.newest()
 		if _verbose:
-			var slack := (newest.tick - server_tick) if newest != null else -99
+			var slack: int = (newest.tick - server_tick) if newest != null else -99
 			_w["slack"] = _w.get("slack", []) + [slack]
 			if newest != null and not _w_seen_up.has(newest.tick) and _w_sent_at.has(newest.tick):
 				_w_seen_up[newest.tick] = true
