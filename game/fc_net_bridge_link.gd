@@ -1,7 +1,6 @@
 extends "fc_net_bridge_world.gd"
 
 var _wire_log: Script = GSLog
-var _wire_clip: Script = GSKillViewClip
 var _wire_content: Script = FcContent
 var _wire_spawn: Script = GSWeaponSpawn
 var _wire_marks: Script = KillPov.Marks
