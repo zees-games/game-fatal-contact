@@ -41,6 +41,7 @@ func row(ads: AwAdsRules, id: StringName) -> PackedFloat64Array:
 
 ## A seated player's body, layers and the muzzle of each gun carried, when its arsenal goes over. [param index_by_def]
 ## is the exporter's numbering.
+# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func send(id: int, rig: AwWeaponRig, arsenal: GSWeaponArsenal, index_by_def: Dictionary[GSWeaponDef, int]) -> void:
 	if _world == null:
 		return

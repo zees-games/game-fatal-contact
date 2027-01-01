@@ -478,6 +478,7 @@ func record(player_id: int, stat_id: StringName, value: float = 1.0) -> void:
 	refresh_challenge(player_id)
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func refresh_challenge(player_id: int) -> void:
 	var player: Object = _game.player_for(player_id) if _game != null else null
 

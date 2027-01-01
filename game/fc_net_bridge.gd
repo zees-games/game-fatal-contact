@@ -25,6 +25,7 @@ static func _make_inbox() -> Object:
 
 
 ## The bots in the game, oldest first.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func bot_ids() -> Array[int]:
 	var out: Array[int] = []
 	for id in _bot_minds.keys():

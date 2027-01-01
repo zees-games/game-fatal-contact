@@ -165,6 +165,7 @@ static func hull_at(feet: Vector3, tunables: GSFpsTunables, crouch_fraction: flo
 ## player stood when the tick began. For a caller that runs these three alone; a player runs all of its map's volumes in one
 ## visit (`fc_volume_prefilter.gd`), and a map script that overrides this runs there first.
 # native-twin: GSSimMapPlaces.visit
+# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func simulate(motor: GSFpsMotor, state: GSFpsState, start: Vector3, delta: float) -> void:
 	if motor == null or state.mode == GSFpsState.Mode.NOCLIP:
 		return

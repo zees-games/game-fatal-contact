@@ -68,6 +68,7 @@ static func point() -> Node3D:
 
 
 ## The box around every mesh under [param node], in [param node]'s parent space.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func bounds(node: Node3D, xf := Transform3D.IDENTITY) -> AABB:
 	var here := xf * node.transform
 	var box := AABB()

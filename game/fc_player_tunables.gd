@@ -72,6 +72,7 @@ static func configure_body(height_units: float, crouch_units: float, radius_unit
 	avatar_unit_metres = clampf(unit_metres, 0.005, 0.1)
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func stand_height_m() -> float:
 	return avatar_height_units * avatar_unit_metres
 
@@ -80,6 +81,7 @@ static func crouch_height_m() -> float:
 	return avatar_crouch_units * avatar_unit_metres
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func radius_m() -> float:
 	return avatar_radius_units * avatar_unit_metres
 

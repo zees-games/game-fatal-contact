@@ -84,6 +84,7 @@ static func prewarm_ids() -> Array:
 
 
 ## Parks one body per weapon of [param ids] from index [param from] until [param until_msec]; returns the next index. Under the loading cover, a slice a frame, so the first throw builds nothing.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func prewarm_step(game, ids: Array, from: int, until_msec: int) -> int:
 	var next := from
 	while next < ids.size() and Time.get_ticks_msec() < until_msec and game.weapon_drops != null:

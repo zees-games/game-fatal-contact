@@ -299,10 +299,12 @@ class World:
 
 	## Through this tick's [GSBotContactTable] when gs-sim filled one: its view, written on this read.
 	# native-twin: GSSimFcBotNav.contact
+	# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 	func contact(id: int) -> GSBotContact:
 		return _ways.contact(self, id)
 
 	# native-twin: GSSimFcBotNav.contacts
+	# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 	func contacts() -> Array:
 		return _ways.contacts(self)
 
@@ -314,6 +316,7 @@ class World:
 	## spawns on one platform (surf_snipers_island: 48); gs-sim takes spawns close together as one place, or they outweigh the
 	## few landings and ramp starts a ride is taken from.
 	# native-twin: GSSimFcBotNav.waypoints
+	# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 	func waypoints() -> PackedVector3Array:
 		return _ways.waypoints(self)
 
@@ -329,6 +332,7 @@ class World:
 
 	## How fast the held weapon's shot flies, m/s; 0 for hitscan, a swing or a throw.
 	# native-twin: GSSimFcBotNav.projectile_speed
+	# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 	func projectile_speed(shooter: GSBotContact) -> float:
 		return _ways.projectile_speed(self, shooter)
 

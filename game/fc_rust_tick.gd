@@ -50,6 +50,7 @@ func tell_blockers(combat: GSCombatManager) -> void:
 
 ## The GDScript hooks installed on [param combat] that keep every shot in script, by part; anything else that keeps a
 ## tick's shots there is counted in fc_rust_shots.gd. Team, shot feet and shot crouch hooks go over as data.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func blockers(combat: GSCombatManager) -> Dictionary[String, PackedStringArray]:
 	var shots := PackedStringArray()
 	if combat != null:

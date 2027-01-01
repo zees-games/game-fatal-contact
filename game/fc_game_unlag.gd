@@ -173,6 +173,7 @@ func teams() -> Array[GSTeam]:
 	return _who.teams(self)
 
 
+# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func player_for(id: int) -> FcPlayer:
 	return _players.get(id)
 

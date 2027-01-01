@@ -16,6 +16,7 @@ var _earnable: Dictionary[StringName, int] = {}
 
 ## The HUD's challenge bar: an index into [method FcAwards.catalogue] and what is held of it, `(-1, 0)` for none.
 ## [b]Chosen, not configured:[/b] the locked, unhidden, one-rule achievement the player is closest to by fraction.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func nearest(id: int, catalogue: GSAchievementCatalogue, progress: GSAchievementProgress) -> Vector2i:
 	if _native != null and _seats.get(id) != progress:
 		_seat(id, catalogue, progress)
@@ -66,6 +67,7 @@ func _seat(id: int, catalogue: GSAchievementCatalogue, progress: GSAchievementPr
 
 
 ## The locked, unhidden, one-rule goals, in the catalogue's order.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _read(catalogue: GSAchievementCatalogue) -> void:
 	for i in catalogue.achievements.size():
 		var a: GSAchievement = catalogue.achievements[i]

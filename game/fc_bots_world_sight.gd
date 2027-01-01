@@ -13,6 +13,7 @@ class SightWorld:
 	## gs-bot's hook: the native ray's [code]clear[/code] when this world's sight is one plain engine ray (a plain physics
 	## or glass trace; smoke and the jail glass rule go with it), else [method line_of_sight].
 	# native-twin: GSSimFcSight.callable
+	# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 	func sight_callable() -> Callable:
 		return _sight.callable(self)
 

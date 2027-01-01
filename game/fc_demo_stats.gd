@@ -100,6 +100,7 @@ func release() -> void:
 		_plays.clear()
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func is_on() -> bool:
 	return recorder != null and recorder.is_on()
 
@@ -135,6 +136,7 @@ func weight_waypoints(points: PackedVector3Array) -> PackedVector3Array:
 
 
 ## Reloads the heatmap and aim statistics for the current map from the store.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func refresh() -> GSResult:
 	if store == null or recorder == null:
 		return GSResult.fail(GSError.CODE_STATE, "Not set up.")
@@ -185,12 +187,14 @@ func _fresh_folds() -> void:
 	_roam_cache = [0, PackedVector3Array()]
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _new_heatmap() -> GSBotDemoHeatmap:
 	var h := GSBotDemoHeatmap.new()
 	h.fight_index = 3
 	return h
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _new_stats() -> GSBotAimStats:
 	var a := GSBotAimStats.new()
 	a.track_index = 2

@@ -126,6 +126,7 @@ static func _last(lines: PackedStringArray) -> PackedStringArray:
 
 ## The reader thread: stderr to [param path], and stdout away (the server's own log has it). A thread, because a map load holds the main one for seconds.
 ## Out of an export both are printed here too, as they were when the server shared this process's terminal: suites and benches read them.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _read(out_pipe: FileAccess, err_pipe: FileAccess, path: String) -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	var echo := not OS.has_feature("template")

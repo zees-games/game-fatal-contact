@@ -45,6 +45,7 @@ static func hold(root: Node3D, field: Node3D) -> void:
 		_movers = int((_mirror.call(&"stats") as Dictionary).get("movers", 0))
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _adopt(root: Node3D) -> void:
 	_props_held = false
 	var held: Variant = root.get_meta(PROPS) if root.has_meta(PROPS) else null

@@ -26,6 +26,7 @@ var _task: int = -1
 var _done: Array = []
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _save_progress(player: String, progress: GSAchievementProgress) -> GSResult:
 	for held in _refused:
 		if not _pending.has(held):
@@ -52,6 +53,7 @@ func _load_progress(player: String) -> GSResult:
 
 
 ## Writes whatever is still unwritten, now, and waits for a batch in flight. For shutdown: no frame may follow.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func finish() -> void:
 	_collect(true)
 	# The last chance for a save that was refused: it goes out again with the rest.
@@ -65,6 +67,7 @@ func finish() -> void:
 	_stop_ticking()
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _stop_ticking() -> void:
 	if not _ticking:
 		return
@@ -74,6 +77,7 @@ func _stop_ticking() -> void:
 		tree.process_frame.disconnect(_tick)
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _tick() -> void:
 	if not _collect(false):
 		return
@@ -92,6 +96,7 @@ static func writes_on_worker(threads: bool, web: bool) -> bool:
 
 
 ## Moves up to [param count] saves out of the queue as [player, path, data] rows, plain data the worker owns from here.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _take(count: int) -> Array:
 	var batch: Array = []
 	for player in _pending.keys():
@@ -103,6 +108,7 @@ func _take(count: int) -> Array:
 
 
 ## False while a batch is still being written. [param wait] blocks until it is done.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func _collect(wait: bool) -> bool:
 	if _task != -1:
 		if not wait and not WorkerThreadPool.is_task_completed(_task):
@@ -129,6 +135,7 @@ func _collect(wait: bool) -> bool:
 	return true
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _write(batch: Array, atomically: bool, done: Array) -> void:
 	var report := {"wrote": 0, "failed": [], "why": ""}
 	for row in batch:

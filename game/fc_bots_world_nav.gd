@@ -94,6 +94,7 @@ class NavWorld:
 	## For each gun whose bullets fly: a ballistics of its own whose `speed` is how fast a round flies now, 0 while guns hit at once.
 	var _leads: Dictionary[GSWeaponDef, GSWeaponBallistics] = {}
 	# native-twin: GSSimFcSight.wall_ahead
+	# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 	func wall_ahead(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
 		return _sight.wall_ahead(self, from, dir, reach)
 
@@ -276,10 +277,12 @@ class NavWorld:
 			_nav_source = null
 
 	# native-twin: GSSimFcBotNav.walkable_near
+	# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 	func walkable_near(at: Vector3) -> Vector3:
 		return _ways.walkable_near(self, at)
 
 	# native-twin: GSSimFcBotNav.drops
+	# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 	func drops() -> Array:
 		return _ways.drops(self)
 

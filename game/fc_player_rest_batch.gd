@@ -10,6 +10,7 @@ func _notification(what: int) -> void:
 
 
 # native-twin: GSSimRemoteRender.crowd_drop
+# hot-script: hook asked by gs-sim only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func _row_drop() -> void:
 	_row_armed = false
 	if _render == null:

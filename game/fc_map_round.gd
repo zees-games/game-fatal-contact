@@ -51,6 +51,7 @@ func bind_match() -> void:
 
 
 ## Lets every setup gate go at once: outside a control point or flag round nobody waits for a setup phase, and no spawn room is one side's own.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 func open() -> void:
 	var io: GSMapIO = node.world.io
 	GSMapRound.open(io)
