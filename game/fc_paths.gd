@@ -21,6 +21,12 @@ extends RefCounted
 const _SELF := preload("fc_paths.gd")
 
 
+## gs-sim loads this game's scripts too, and is told where they are before it loads one.
+# hot-script: rules runs once at load or setup: path strings. Per-tick work here: WRITE IT IN RUST.
+static func _static_init() -> void:
+	GSSimFcPaths.mount(root())
+
+
 ## This game's content root: [code]res://[/code] built in, the mount prefix delivered.
 # hot-script: rules runs once at load or setup: path strings. Per-tick work here: WRITE IT IN RUST.
 static func root() -> String:

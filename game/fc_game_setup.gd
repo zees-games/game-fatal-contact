@@ -233,6 +233,8 @@ var _setup_step := 0
 
 ## The mode and the map; then [method setup_step] until [method setup_done]. Not re-entrant, like setup.
 func setup_begin(p_map: FcMap = null) -> GSResult:
+	# Again here: a mount that comes back finds fc_paths.gd cached, and its _static_init does not run twice.
+	GSSimFcPaths.mount(FcPaths.root())
 	if _motor_batch == null:
 		_make_batch_parts()
 	_setup_step = 0
