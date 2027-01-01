@@ -236,6 +236,7 @@ func rewear(next: GSAvatar) -> void:
 
 	rebuild_body()
 
+# hot-script: hook a game may override it: its other caller aim_of is used by an example only. Per-tick work here: WRITE IT IN RUST.
 func aim_direction() -> Vector3:
 	return _command.aim_direction()
 

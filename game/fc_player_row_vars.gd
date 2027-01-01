@@ -155,5 +155,6 @@ var beyond_figure: bool = false:
 
 
 ## Hands this body back to [method present]; the native half is `fc_player_rest_batch.gd`'s.
+# hot-script: hook a game may override it: base stub. Per-tick work here: WRITE IT IN RUST.
 func _row_drop() -> void:
 	_row_armed = false

@@ -15,7 +15,7 @@ static var _movers := 0
 ## The mirror of [param root]'s collision, built on the first ask after a map change and re-posed once a physics
 ## frame; null when off, without gs-sim's class, or with no root in the tree. [param baked] names a blob to load the
 ## static part from when it exists and is one; otherwise the scene is walked. Main thread only.
-static func of(root: Variant, baked: String = "") -> Object:
+static func of(root: Variant, baked: String = "") -> Object:  # hot-script: rules runs once at load or setup: mirror built once a map. Per-tick work here: WRITE IT IN RUST.
 	if not enabled or not root is Node3D or not (root as Node3D).is_inside_tree() \
 			or not GSSim.has(&"trace_mirror"):
 		return null

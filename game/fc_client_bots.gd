@@ -26,6 +26,7 @@ func _keep_offline_bots(count: int) -> void:
 	var _kept := _bot_roster.keep(count, ids, _add_offline_bot, _remove_offline_bot, taken)
 
 
+# hot-script: rules runs on an event: bot count changed. Per-tick work here: WRITE IT IN RUST.
 func _add_offline_bot(bot_name: String) -> int:
 	var id := _next_bot_id
 	_next_bot_id += 1
@@ -44,6 +45,7 @@ func _add_offline_bot(bot_name: String) -> int:
 	return id
 
 
+# hot-script: rules runs on an event: bot count changed. Per-tick work here: WRITE IT IN RUST.
 func _remove_offline_bot(id: int) -> void:
 	_bots.erase(id)
 	_bot_minds.erase(id)

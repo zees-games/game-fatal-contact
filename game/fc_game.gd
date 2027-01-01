@@ -237,7 +237,7 @@ var _side_texts := PackedStringArray()
 ## under a name the others cannot find. It also refuses to be an account id: gs-stats'
 ## reporter rejects anything with a `backbone:` prefix before it leaves the server, and
 ## a key built from the session id can never carry one.
-static func storage_key(id: int) -> String:
+static func storage_key(id: int) -> String:  # hot-script: rules runs once at load or setup: when a body is dressed. Per-tick work here: WRITE IT IN RUST.
 	return FcLoadoutIdentity.seat_key(id)
 
 ## Where player [param id] was at [param at], blended between the recorded ticks [param older]

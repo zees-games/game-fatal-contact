@@ -261,6 +261,7 @@ func _held_code_new() -> int:
 signal held_made(who: Node3D)
 
 ## Hangs a [AwWorldModel] on [method attachment]'s hand. Client side, with the body.
+# hot-script: rules runs once at load or setup: when a body is built. Per-tick work here: WRITE IT IN RUST.
 func _hold_weapon() -> void:
 	if held != null:
 		return
@@ -400,7 +401,7 @@ func _apply_near_hide() -> void:
 ## `FcPlayer` drew a coloured capsule — a value produced correctly and consumed by
 ## nobody, which is this family's most repeated shape and which the "a method whose
 ## name occurs once" detector is what caught.
-func attach_body_mesh(colour: Color, avatar: GSAvatar = null) -> void:
+func attach_body_mesh(colour: Color, avatar: GSAvatar = null) -> void:  # hot-script: rules runs once at load or setup: when a body is built. Per-tick work here: WRITE IT IN RUST.
 	if body_mesh != null:
 		return
 

@@ -687,6 +687,7 @@ func _name_of(player_id: int) -> String:
 
 
 ## The key [param player_id]'s numbers are filed under, resolved once per stay.
+# hot-script: rules runs on an event: match, round, unlock and join events. Per-tick work here: WRITE IT IN RUST.
 func _key_of(player_id: int) -> String:
 	if _keys.has(player_id):
 		return _keys[player_id]

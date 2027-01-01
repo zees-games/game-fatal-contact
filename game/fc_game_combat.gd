@@ -304,9 +304,11 @@ func _thrown_knife_look(weapon: StringName) -> Node3D:
 
 
 ## A presentation rule's current value: the server's, or the default.
+# hot-script: hook a game may override it: stock answer read in Rust. Per-tick work here: WRITE IT IN RUST.
 func rule(key: String) -> float:
 	return float(movement_rules.get(key, SHOW_DEFAULTS.get(key, 0.0)))
 
+# hot-script: rules runs at setup or on an event: match build, rule change or connect. Per-tick work here: WRITE IT IN RUST.
 func _override_rules(rules: GSMatchRules) -> void:
 	# The final killcam plays inside the match's end, so the end is that much longer.
 	rules.match_end_sec = mode.rules.match_end_sec + FcSpectate.end_extra(rule("killcam"))
@@ -336,6 +338,7 @@ func _override_rules(rules: GSMatchRules) -> void:
 	_override_ctf_rules(rules)
 
 ## After the generic limits, on the first build of the match and on every change: capture the flag is limited by captures (`fc_ctf_capturelimit`) and by seconds only when `fc_ctf_timelimit` says so (0, the default, is no clock; the generic `fc_timelimit` and its 600 s do not apply). Its score is captures only: a kill is still a kill on the scoreboard, worth no points.
+# hot-script: rules runs at setup or on an event: match build, rule change or connect. Per-tick work here: WRITE IT IN RUST.
 func _override_ctf_rules(rules: GSMatchRules) -> void:
 	if mode == null or mode.objective_layout != &"ctf":
 		return

@@ -99,6 +99,7 @@ func watched_bounds() -> Array:
 	return drops.call(&"bounds")  # perf-lint: allow dynamic_call gs-weapon 96 API, once a tick for all bullets
 
 
+# hot-script: hook a game may override it: stock answer native in gs_combat/resolve.rs and fc_tick/flags.rs. Per-tick work here: WRITE IT IN RUST.
 func line_of_sight(from: Vector3, to: Vector3) -> bool:
 	_sight_query = true
 	var seen := super(from, to)

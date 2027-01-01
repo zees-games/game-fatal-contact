@@ -341,6 +341,7 @@ static func clear() -> void:
 
 
 ## The weapon id that fills [param role]; the default when no pack does.
+# hot-script: rules runs once at load or setup: catalogue build and sign-on. Per-tick work here: WRITE IT IN RUST.
 static func resolve(role: StringName) -> StringName:
 	ensure()
 	return _by_role.get(role, ROLE_DEFAULT.get(role, &""))

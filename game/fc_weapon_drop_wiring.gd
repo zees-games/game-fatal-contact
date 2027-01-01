@@ -73,6 +73,7 @@ const POOL_DEPTH := 8
 const PICK_DEPTH := 3
 
 
+# hot-script: rules runs once at load or setup: pool warm-up. Per-tick work here: WRITE IT IN RUST.
 static func pick_depth() -> int:
 	return PICK_DEPTH if preload("fc_hitch_cvars.gd").drop_pool else 1
 
@@ -100,6 +101,7 @@ const SWALLOWED := &"drop_swallowed"
 
 
 ## Whether [param game]'s drop layer still has to be given its parked bodies (true after every game or map rebuild).
+# hot-script: rules runs once at load or setup: pool warm-up. Per-tick work here: WRITE IT IN RUST.
 static func needs_pool(game) -> bool:
 	return game != null and game.weapon_drops != null and game.weapon_drops.draws and not game.weapon_drops.has_meta(POOLED)
 
@@ -181,6 +183,7 @@ static func teardown(game) -> void:
 
 ## Lets every traced shot and splash push a dropped weapon (a splash not through a wall); idempotent, as the trace is built
 ## later than the layer. The server's tick calls it once a tick, before any player's input.
+# hot-script: hook a game may override it: stock native in fc_tick/driver.rs. Per-tick work here: WRITE IT IN RUST.
 static func hook_shots(game) -> void:
 	if game.weapon_drops == null or game.combat == null or not game.combat.trace is GSTrace:
 		return

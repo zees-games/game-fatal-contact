@@ -22,6 +22,7 @@ const _SELF := preload("fc_paths.gd")
 
 
 ## This game's content root: [code]res://[/code] built in, the mount prefix delivered.
+# hot-script: rules runs once at load or setup: path strings. Per-tick work here: WRITE IT IN RUST.
 static func root() -> String:
 	# Through Resource, because a const-preloaded script is typed as its own class and
 	# `resource_path` is not reachable on that -- "Cannot find member resource_path in
@@ -49,7 +50,7 @@ static func rebase(path: String) -> String:
 ## here, and a suite asserting one passes whatever the body says. That is measured rather
 ## than argued: in another game the idempotence below was asserted, the guard was removed,
 ## and the suite reported 101 passed and 0 failed with the bug back in place.
-static func rebase_onto(path: String, here: String) -> String:
+static func rebase_onto(path: String, here: String) -> String:  # hot-script: rules runs once at load or setup: path strings. Per-tick work here: WRITE IT IN RUST.
 	if not path.begins_with("res://"):
 		return path
 

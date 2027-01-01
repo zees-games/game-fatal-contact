@@ -97,6 +97,7 @@ func _build_controller() -> void:
 	_use_map_volumes()
 	add_child(controller)
 
+# hot-script: hook a game may override it: Rust reads health unless overridden. Per-tick work here: WRITE IT IN RUST.
 func is_alive() -> bool:
 	return health.alive
 

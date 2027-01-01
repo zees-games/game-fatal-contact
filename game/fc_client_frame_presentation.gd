@@ -42,9 +42,11 @@ func _watch_draw() -> void:
 	RenderingServer.frame_post_draw.connect(_on_post_draw)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 
+# hot-script: rules for tools and reports: connected only while the frame probe runs. Per-tick work here: WRITE IT IN RUST.
 func _on_pre_draw() -> void:
 	_draw_at_usec = Time.get_ticks_usec()
 
+# hot-script: rules for tools and reports: connected only while the frame probe runs. Per-tick work here: WRITE IT IN RUST.
 func _on_post_draw() -> void:
 	if _draw_at_usec > 0:
 		FcFrameProbe.add(&"draw", _draw_at_usec)

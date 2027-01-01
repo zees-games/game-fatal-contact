@@ -106,6 +106,7 @@ func _apply_ctf_teams() -> void:
 		mode.set_gun_game_teams(gungame_teams)
 
 
+# hot-script: rules runs once at load or setup: match and map setup. Per-tick work here: WRITE IT IN RUST.
 func apply_match_limits() -> void:
 	if match_node == null or match_node.rules == null or mode == null:
 		return

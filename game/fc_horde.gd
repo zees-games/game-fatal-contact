@@ -387,7 +387,7 @@ func _on_detonated(at: Vector3, _spawn: GSWeaponSpawn) -> void:
 ## [b]A lookup now, not a formula.[/b] It was derived from the node's engine instance
 ## id, which is what made two monsters able to share an id; the table holds the
 ## node -> id direction so nothing has to derive anything.
-func entity_id_for(npc: GSNpcInstance) -> int:
+func entity_id_for(npc: GSNpcInstance) -> int:  # hot-script: hook a game may override it: stock answer native in zz_horde_tick/events.rs. Per-tick work here: WRITE IT IN RUST.
 	if npc == null or game == null:
 		return 0
 

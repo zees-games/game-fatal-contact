@@ -127,6 +127,7 @@ func _tune_rules(r: GSSpectatorRules) -> GSSpectatorRules:
 
 
 ## What the final killcam adds to the match's end, [param killcam] seconds long: the wait for it and the replay.
+# hot-script: rules runs on an event: death camera or match end set up. Per-tick work here: WRITE IT IN RUST.
 static func end_extra(killcam: float) -> float:
 	return killcam + finalkill_delay if killcam > 0.0 else 0.0
 

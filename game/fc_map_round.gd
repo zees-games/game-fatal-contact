@@ -75,6 +75,7 @@ func rescale(r: float) -> void:
 		_running[entity] = roundi(float(_running[entity]) * r)
 
 
+# hot-script: rules runs on an event: match state and captures. Per-tick work here: WRITE IT IN RUST.
 func _has_setup() -> bool:
 	return game.mode != null and game.mode.objective_layout in [&"cp", &"ctf"]
 

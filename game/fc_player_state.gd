@@ -570,6 +570,7 @@ func lod_held() -> bool:
 
 ## Tells the native thinning to hand this body its held-gun and figure-range bits again: the figure or gun they act on was
 ## just rebuilt.
+# hot-script: rules runs once at load or setup: once per gun or body built. Per-tick work here: WRITE IT IN RUST.
 func _refresh_crowd_bits() -> void:
 	if _crowd_lod != null:
 		_crowd_lod.refresh(get_instance_id())

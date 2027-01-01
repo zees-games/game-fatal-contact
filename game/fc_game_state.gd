@@ -697,6 +697,7 @@ var _unlag_nearest: Dictionary = {}  # perf-lint: allow all hitreg bookkeeping k
 var _unlag_skipped: Dictionary = {}  # perf-lint: allow all hitreg bookkeeping keyed by peer id, mixed value shapes, per-server not per-tick-per-entity
 
 ## Adds one to [member shot_rewind_counts] under [param key].
+# hot-script: hook a game may override it: stock answer native in fatal_contact/aim.rs. Per-tick work here: WRITE IT IN RUST.
 func count_shot_rewind(key: StringName) -> void:
 	shot_rewind_counts[key] = int(shot_rewind_counts.get(key, 0)) + 1
 	_last_rewind_key = key

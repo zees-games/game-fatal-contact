@@ -70,6 +70,7 @@ func record(time: float) -> void:
 	_native.record(self, time)
 
 
+# hot-script: rules runs on an event: a player left. Per-tick work here: WRITE IT IN RUST.
 func forget(id: Variant) -> void:
 	super.forget(id)
 	_native.forget(id)

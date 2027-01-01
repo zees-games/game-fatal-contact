@@ -21,6 +21,7 @@ static func make_store(dir: String = STORE_DIR) -> GSLoadoutStore:
 
 
 ## The per-session key of player [param id]; FcGame.storage_key is this.
+# hot-script: rules runs on an event: join, leave or loadout save. Per-tick work here: WRITE IT IN RUST.
 static func seat_key(id: int) -> String:
 	return SEAT_PREFIX + "%08d" % id
 

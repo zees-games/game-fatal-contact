@@ -129,6 +129,7 @@ const RECOIL_CONTROL := {"easy": 0.3, "medium": 0.55, "hard": 0.75, "nightmare":
 
 
 ## Forgets a bot that left, so its brain is not told about hits any more.
+# hot-script: rules runs once at load or setup: nav world per map. Per-tick work here: WRITE IT IN RUST.
 static func forget(game: Object, id: int) -> void:
 	if game != null and game.has_meta(WORLD_META):
 		var held: Variant = game.get_meta(WORLD_META)

@@ -75,6 +75,7 @@ static func tick_event(event: StringName) -> void:
 	_tick_events[event] = int(_tick_events.get(event, 0)) + 1
 
 
+# hot-script: rules for tools and reports: profiler sections. Per-tick work here: WRITE IT IN RUST.
 static func _tick_add(section: StringName, spent: int) -> void:
 	var row: PackedInt64Array = _tick_spans.get(section, PackedInt64Array([0, 0]))
 	row[0] += spent
@@ -143,7 +144,7 @@ static func _split_rows(report: Dictionary, n: int) -> void:
 ## A launch option for a measurement, from `--name value` or the page's `?name=value`; ""
 ## when neither gives it. A browser has no command line, and a measurement has to be
 ## repeatable from a URL.
-static func launch_value(option: String) -> String:
+static func launch_value(option: String) -> String:  # hot-script: rules runs at setup or on an event: reads. Per-tick work here: WRITE IT IN RUST.
 	var args := OS.get_cmdline_user_args()
 	var index := args.find("--" + option)
 	if index >= 0 and index + 1 < args.size():
@@ -154,7 +155,7 @@ static func launch_value(option: String) -> String:
 ## The per-frame budget in ms for the warm-ups behind the loading screen (the painter's photo materials, the level's meshes,
 ## the gate's warm), from `--cl_warm_frame_ms N` or the page's `?cl_warm_frame_ms=N`: 0 is unlimited (everything in one frame),
 ## unset or not a number gives [param fallback], the stage's own default.
-static func warm_frame_ms(fallback: float) -> float:
+static func warm_frame_ms(fallback: float) -> float:  # hot-script: rules runs at setup or on an event: reads. Per-tick work here: WRITE IT IN RUST.
 	var asked := launch_value("cl_warm_frame_ms")
 	if asked == "" or not asked.is_valid_float():
 		return fallback
@@ -182,11 +183,13 @@ static func sections() -> Dictionary:
 
 ## Adds the time since [param since_usec] to [param section]: `var t := Time.get_ticks_usec()` before the work, `FcFrameProbe.add(&"name", t)` after.
 ## While the dot profiler records ([member GSFrameCost.enabled]) the time is also charged to [GSFrameCost] as `arena.<section>`, so a recorded profile's hitches name the section (`r_tag`, `bot_after`, ...) instead of a bare `engine.script`.
+# hot-script: rules for tools and reports: profiler sections. Per-tick work here: WRITE IT IN RUST.
 static func add(section: StringName, since_usec: int) -> void:
 	add_spent(section, Time.get_ticks_usec() - since_usec)
 
 
 ## [method add] with the time already measured: a sum of several spans charged once.
+# hot-script: rules for tools and reports: profiler sections. Per-tick work here: WRITE IT IN RUST.
 static func add_spent(section: StringName, spent: int) -> void:
 	if spent >= FcLoadTimeline.SLOW_SECTION_USEC and FcLoadTimeline.tracing:
 		FcLoadTimeline.mark("section %s %d ms" % [section, spent / 1000])
@@ -266,6 +269,7 @@ static func charge_weapon_phases() -> void:
 			_pa_seen[i] = ars[i]
 
 
+# hot-script: rules for tools and reports: profiler sections. Per-tick work here: WRITE IT IN RUST.
 static func _profiled(section: StringName) -> StringName:
 	var name: Variant = _profiled_names.get(section)
 	if name == null:

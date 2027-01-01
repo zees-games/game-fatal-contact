@@ -201,6 +201,7 @@ static func add_vars(local: GSConsoleLocal) -> void:
 
 ## `cl_spare_apart 0` (launch argument; default on): the spare view's own build (a view model and its arms, 26 to 30 ms on staging) takes its frame alone,
 ## the first weapon stage following on the next, rather than both in one frame (the 99 ms hitch at 4 s of a bot match).
+# hot-script: rules runs once at load or setup: prewarm. Per-tick work here: WRITE IT IN RUST.
 static func spare_apart() -> bool:
 	return preload("fc_frame_probe.gd").launch_value("cl_spare_apart") != "0"
 

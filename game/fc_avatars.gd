@@ -180,7 +180,7 @@ const STOCK_INSTEAD_HEAD := &"fc_head_kenney_p"
 ## consecutive (bots, a busy evening), so dividing that hash and taking a remainder gave
 ## players 112..118 one head between them: a row of the same face in the world and in the
 ## HUD's portraits. `headless_presentation` checks 16 consecutive ids.
-static func stock_avatar(player_key: StringName) -> GSAvatar:
+static func stock_avatar(player_key: StringName) -> GSAvatar:  # hot-script: rules runs once at load or setup: a figure is built or a look is picked. Per-tick work here: WRITE IT IN RUST.
 	var seed_value := absi(hash(String(player_key)))
 	var avatar := GSAvatar.make(SCHEMA_ID)
 
@@ -210,12 +210,13 @@ static func stock_avatar(player_key: StringName) -> GSAvatar:
 ## no floats, no engine hash of anything but the key, and every product kept under 2^59
 ## (a 32-bit value times a 27-bit constant), so nothing relies on how a 64-bit overflow
 ## wraps. The salt keeps the slots independent of one another.
-static func _pick(seed_value: int, slot: int, count: int) -> int:
+static func _pick(seed_value: int, slot: int, count: int) -> int:  # hot-script: rules runs once at load or setup: a figure is built or a look is picked. Per-tick work here: WRITE IT IN RUST.
 	return _mix(_mix(seed_value) ^ (slot * 0x9E3779B1 & 0xFFFFFFFF)) % count
 
 
 ## A 32-bit integer finaliser: every input bit moves about half the output bits, so ids
 ## one apart land far apart.
+# hot-script: rules runs once at load or setup: a figure is built or a look is picked. Per-tick work here: WRITE IT IN RUST.
 static func _mix(value: int) -> int:
 	var x := value & 0xFFFFFFFF
 	x = (((x >> 16) ^ x) * 0x45D9F3B) & 0xFFFFFFFF
