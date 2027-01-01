@@ -14,7 +14,6 @@ const WEB_COVER_WARM_MAX_SEC := 30.0
 ## view-model prewarm over 218 frames. `cl_cover_slice_msec N` (launch argument) sets it; -1 keeps gs-core's default, as before.
 const NATIVE_COVER_SLICE_MSEC := 32
 var _rest_paths: Array[String] = []
-var _board_wait := 0
 
 ## The client's platform build and the warm-up of what the gate does not cover (spawn models, weapons) after it lifts. Split out of fc_client_session_events.gd for file size.
 
@@ -36,42 +35,14 @@ func _warm_rest_tick() -> void:
 	AwModelCache.scene(_rest_paths.pop_back())
 
 
-## Frames between two arm-rig builds, and between looks at who joined since: one build is 25-33 ms native, 145 on the web.
-const KILLER_ARMS_FRAMES := 24
-## Players whose look is judged a turn once nothing is being built.
-const KILLER_LOOKS := 8
-
-
-## Builds the arm rigs for the players who may kill the local one, and then view models for the guns they hold, one every
-## [constant KILLER_ARMS_FRAMES] frames, so the first death by each does not build one in its frame (146-149 ms spikes in the first minute of a web match).
-func _warm_killer_arms_tick() -> void:
-	if not is_instance_valid(_killer_arms_pov):
-		get_tree().process_frame.disconnect(_warm_killer_arms_tick)
-		return
-	_killer_arms_wait += 1
-	if _killer_arms_wait < KILLER_ARMS_FRAMES and not bool(_killer_arms_pov.call(&"arms_building")):
-		return
-	_killer_arms_wait = 0
-	if _killer_arms_pov.get(&"_stage_art") != null:
-		var _stepped: bool = _killer_arms_pov.call(&"warm_held")
-		return
-	# One build a turn: the killers' arm rigs first, then (cl_killview_cache) a parked view model for a gun in someone's hand.
-	if _killer_arms_pov.call(&"warm_killers", KILLER_LOOKS):
-		var _built: bool = _killer_arms_pov.call(&"warm_held")
-
-
-## Every [constant KILLER_ARMS_FRAMES] frames, lets the hidden Tab board draw its rows if the roster grew (cl_scoreboard_warm).
-func _warm_board_tick() -> void:
-	_board_wait += 1
-	if _board_wait < KILLER_ARMS_FRAMES or board == null:
-		return
-	_board_wait = 0
-	var _drew := board.warm()
+## Set once the cover lifts on a client that draws. The client's native frame then builds, a little every few frames, the arm rigs and
+## view models of the players who may kill the local one and the hidden Tab board's rows (`GSSimFcClientLoop`, client_loop/warm.rs), so
+## the first death by each and the first Tab do not build one in their frame (146-149 ms spikes in the first minute of a web match).
+var _warm_rest_on := false
 
 
 func _begin_warm_rest() -> void:
-	if not GSPlatform.is_headless() and not get_tree().process_frame.is_connected(_warm_board_tick):
-		get_tree().process_frame.connect(_warm_board_tick)
+	_warm_rest_on = not GSPlatform.is_headless()
 	var first := _spawn_model_paths()
 	for path in AwWeaponArtTable.model_paths():
 		if not first.has(path):
@@ -79,8 +50,6 @@ func _begin_warm_rest() -> void:
 	_rest_paths.append_array(AttachWarm.paths())
 	if not _rest_paths.is_empty() and not get_tree().process_frame.is_connected(_warm_rest_tick):
 		get_tree().process_frame.connect(_warm_rest_tick)
-	if not GSPlatform.is_headless() and is_instance_valid(_killer_arms_pov) and not get_tree().process_frame.is_connected(_warm_killer_arms_tick):
-		get_tree().process_frame.connect(_warm_killer_arms_tick)
 
 
 func _weapon_warm_items() -> Array:
