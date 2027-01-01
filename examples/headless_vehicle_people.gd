@@ -269,9 +269,8 @@ func _parity_seat(ride: GDScript, car: Object) -> void:
 
 
 func _parity_mounts(car: Object) -> void:
-	var script: GDScript = load("res://addons/gs_vehicle/runtime/gs_vehicle_mounts.gd")
 	var held: RefCounted = veh.mounts.get(car.instance_id)
-	if not _check(held != null and script._wire_native() != null, "mount rows go native by default"):
+	if not _check(held != null, "the vehicle has mount rows"):
 		return
 	var sent: GSNetBehaviour = load("res://game/fc_vehicle_net.gd").new()
 	sent.vehicle = car
@@ -281,25 +280,18 @@ func _parity_mounts(car: Object) -> void:
 	var rounds: PackedInt32Array = held._ammo.duplicate()
 	held._rows[0] = -1.3
 	held._rows[1] = 0.21
-	var pulled: Array = []
-	var applied: Array = []
-	for native: bool in [true, false]:
-		script.native_step = native
-		held.pull(sent)
-		pulled.append(sent.values.duplicate())
+	held.pull(sent)
+	var pulled: Dictionary = sent.values.duplicate()
 	for spec: Dictionary in held.specs():
 		sent.values[spec.property] = 1234
-	for native: bool in [true, false]:
-		script.native_step = native
-		held._rows = rows.duplicate()
-		held._ammo = rounds.duplicate()
-		held.apply(sent)
-		applied.append([held._rows.duplicate(), held._ammo.duplicate()])
-	script.native_step = true
+	held._rows = rows.duplicate()
+	held._ammo = rounds.duplicate()
+	held.apply(sent)
+	var applied: PackedInt32Array = held._ammo.duplicate()
 	held._rows = rows
 	held._ammo = rounds
-	_check(pulled[0] == pulled[1] and not held.specs().is_empty(), "mounts go on the wire the same", str(pulled))
-	_check(applied[0] == applied[1] and applied[0][1][0] == 1233, "and come off it the same", str(applied))
+	_check(not held.specs().is_empty() and held.specs().all(func(spec: Dictionary) -> bool: return pulled.has(spec.property)), "every mount value goes on the wire", str(pulled))
+	_check(applied[0] == 1233, "and comes off it", str(applied))
 	sent.free()
 
 
@@ -558,7 +550,7 @@ func _in_hatch(view: Node, man: Object, vehicle: Object, id: String) -> void:
 func _drawn_heights(view: Node, man: Object, vehicle: Object) -> Dictionary:
 	for i in 40:
 		man.present(1.0 / 60.0)
-		view._pose_rider(MAN, man, vehicle, &"gunner")
+		view._draw.pose_rider(MAN, man, vehicle, &"gunner")
 	var sk: Skeleton3D = man.figure.skeleton()
 	var into: Transform3D = vehicle.node.global_transform.affine_inverse() * sk.global_transform
 	var y := {}

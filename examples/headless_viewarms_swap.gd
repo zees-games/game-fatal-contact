@@ -373,10 +373,10 @@ func _measure() -> Dictionary:
 	out["node"] = arms.global_transform.basis.get_scale().y
 	out["figure"] = arms.arms().global_transform.basis.get_scale().y
 	out["fore"] = float(arms.get(&"_fore"))
-	out["hand_world"] = arms._hand_world_size()
+	out["hand_world"] = (arms.hand_life_size() * arms.global_transform.basis.get_scale().y)
 	out["depth"] = float(va.get(&"_depth"))
 	var life := arms.held_scale * arms.hand_size * arms.hand_scale / 0.5
-	out["hand_x_life"] = arms._hand_world_size() / maxf(life, 0.0001)
+	out["hand_x_life"] = (arms.hand_life_size() * arms.global_transform.basis.get_scale().y) / maxf(life, 0.0001)
 	var hands := arms.hands()
 	if hands.size() == 2 and hands[0].visible:
 		out["real_hand"] = hands[0].global_transform.basis.get_scale().y
@@ -433,7 +433,7 @@ func _sample_drawn() -> void:
 			var key := _name(mi)
 			_close[key] = minf(float(_close.get(key, INF)), snappedf(d, 0.001))
 	var k := arms.lens()
-	var size := arms._hand_world_size()
+	var size := (arms.hand_life_size() * arms.global_transform.basis.get_scale().y)
 	for hand in arms.hands():
 		if hand.is_visible_in_tree():
 			var d := hand.global_position.distance_to(eye)

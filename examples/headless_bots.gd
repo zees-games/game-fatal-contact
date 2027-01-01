@@ -316,8 +316,8 @@ func _play_ticks(game: FcGame, trace: GSTrace, bot_mind: FcBots.Mind, ref_mind: 
 				# Sight as the brain judges it (its eye to the target's chest or head) or from the muzzle: a corner can block one and not the other.
 				var chest := target.global_position + Vector3.UP * FcBots.chest_height() if target != null else Vector3.ZERO
 				var seen := _sighted(trace, bot, target)
-				# The brain reuses a sight answer for GSBotBrain.SIGHT_REUSE, so a shot within it of the target leaving sight is still sighted.
-				var stale_ticks := int(ceil(GSBotBrain.SIGHT_REUSE * TICK_RATE)) + 1
+				# The brain reuses a sight answer for 0.045 s (SIGHT_REUSE in gs-sim's brain.rs), so a shot within it of the target leaving sight is still sighted.
+				var stale_ticks := int(ceil(0.045 * TICK_RATE)) + 1
 				if not seen and (target == null or tick - int(last_seen_tick.get(brain.last.target_id, -1000)) > stale_ticks):
 					_blind_shots += 1
 

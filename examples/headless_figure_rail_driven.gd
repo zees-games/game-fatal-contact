@@ -216,8 +216,8 @@ func _line(target: FcPlayer, m: Dictionary) -> String:
 	var fig: Node3D = target.figure
 	var st: GSFpsState = target.controller.state
 	var carry: Object = fig.carry
-	return "state %s clip %s overlay %s crouch %.2f speed %.1f slide %s ground %s wall %s sprint %.2f port %s top %.3f down %.0f gap %.3f aim %.2f raised %s swap %.2f wall_pull %.2f" % [
+	return "state %s clip %s overlay %s crouch %.2f speed %.1f slide %s ground %s wall %s sprint %.2f top %.3f down %.0f gap %.3f aim %.2f raised %s swap %.2f wall_pull %.2f" % [
 		fig.state, fig.clip, fig.overlay, fig.crouch_amount, Vector2(st.velocity.x, st.velocity.z).length(), target._drawn_sliding(st),
-		st.is_grounded(), st.is_wall_running(), fig._sprint, fig._wall_hit, m.top, m.down, m.gap, carry.aim, carry.raised, carry.swap, carry.wall_pull]
+		st.is_grounded(), st.is_wall_running(), fig._sprint, m.top, m.down, m.gap, carry.aim, carry.raised, carry.swap, carry.wall_pull]
 
 

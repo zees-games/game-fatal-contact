@@ -160,9 +160,6 @@ static func _make_layer_watch() -> Object:
 
 ## The last sides text sent to everybody.
 var _teams_wire := ""
-## The two messages below out of the scoreboard's native table.
-var _score_wire := FcScoreWire.new()
-
 
 ## The last SCORE body sent to everybody.
 var _scores_wire := PackedByteArray()

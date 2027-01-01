@@ -457,7 +457,7 @@ static func figure_state(me: Node, clip: String, i: int) -> Dictionary:
 		"swap": snappedf(carry.swap, 0.01), "switching": carry.switching, "aim": snappedf(carry.aim, 0.01), "raised": carry.raised,
 		"reload": snappedf(carry.reload, 0.01), "wall_pull": snappedf(carry.wall_pull, 0.01), "support_set": carry.support_grip.is_finite(),
 		"crouch": snappedf(float(fig.crouch_amount), 0.01), "speed": snappedf(float(fig._speed), 0.1), "sprinting": fig.sprinting,
-		"sprint_clip": fig._sprint_clip, "pitch": snappedf(rad_to_deg(float(fig.aim_pitch)), 1.0), "wall_hit": fig._wall_hit, "first_person": fig.first_person, "held_visible": held != null and held.is_visible_in_tree(),
+		"sprint_clip": fig._sprint_clip, "pitch": snappedf(rad_to_deg(float(fig.aim_pitch)), 1.0), "first_person": fig.first_person, "held_visible": held != null and held.is_visible_in_tree(),
 		"windup": snappedf(float(me.windup), 0.01)})
 	var sk: Skeleton3D = fig.skeleton()
 	# The body's height state: the hips over the figure's origin against the rest pose's (a sprint lunge reads well under 0.85),
