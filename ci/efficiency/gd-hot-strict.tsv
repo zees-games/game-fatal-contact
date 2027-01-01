@@ -5,12 +5,9 @@ game/fc_app_wiring.gd::player_left::unported_gdscript	5
 game/fc_attach.gd::held_code::unported_gdscript	6
 game/fc_attach_studio.gd::_num::unported_gdscript	4
 game/fc_attach_studio.gd::_raw::unported_gdscript	15
-game/fc_avatars.gd::_mix::unported_gdscript	4
-game/fc_avatars.gd::_pick::unported_gdscript	1
 game/fc_avatars.gd::crest_of::unported_gdscript	17
 game/fc_avatars.gd::current_id::unported_gdscript	6
 game/fc_avatars.gd::migrated::unported_gdscript	13
-game/fc_avatars.gd::stock_avatar::unported_gdscript	13
 game/fc_bindings.gd::slide_takes_c::unported_gdscript	11
 game/fc_body_fingers.gd::_give::unported_gdscript	12
 game/fc_body_fingers.gd::_reskin::unported_gdscript	31
@@ -48,10 +45,8 @@ game/fc_drop_paths.gd::pack_dir_under::unported_gdscript	19
 game/fc_early_reads.gd::reading::unported_gdscript	1
 game/fc_effects.gd::remove::unported_gdscript	3
 game/fc_flashlight.gd::hold_ticks::unported_gdscript	1
-game/fc_frame_probe.gd::_profiled::unported_gdscript	5
 game/fc_frame_probe.gd::lap::unported_gdscript	16
 game/fc_frame_probe.gd::lap_start::unported_gdscript	1
-game/fc_frame_probe.gd::launch_value::unported_gdscript	5
 game/fc_game.gd::_apply_respawn_delay::unported_gdscript	1
 game/fc_game.gd::break_rules::unported_gdscript	6
 game/fc_game.gd::respawn_time_set::unported_gdscript	4
@@ -66,7 +61,6 @@ game/fc_goal_table.gd::_seat::unported_gdscript	9
 game/fc_goal_table.gd::nearest::unported_gdscript	3
 game/fc_goal_table.gd::played::unported_gdscript	1
 game/fc_hitch_cvars.gd::killview_rig_keeps::unported_gdscript	1
-game/fc_hitch_cvars.gd::spare_apart::unported_gdscript	1
 game/fc_hitch_cvars.gd::store::unported_gdscript	29
 game/fc_hitch_cvars.gd::value::unported_gdscript	30
 game/fc_kill_pov.gd::is_replay_camera::unported_gdscript	1
@@ -79,7 +73,6 @@ game/fc_load_timeline.gd::first_use::unported_gdscript	13
 game/fc_load_timeline.gd::seen::unported_gdscript	1
 game/fc_loadout_guard.gd::ensure_armed::unported_gdscript	18
 game/fc_loadout_identity.gd::is_durable::unported_gdscript	1
-game/fc_loadout_identity.gd::seat_key::unported_gdscript	1
 game/fc_map_edit.gd::shown::unported_gdscript	8
 game/fc_map_layer.gd::patched::unported_gdscript	9
 game/fc_map_layer.gd::script::unported_gdscript	1
@@ -145,8 +138,6 @@ game/fc_parachute_view.gd::_ground_under::unported_gdscript	5
 game/fc_parachute_view.gd::_release::unported_gdscript	27
 game/fc_party.gd::host::unported_gdscript	15
 game/fc_paths.gd::rebase::unported_gdscript	1
-game/fc_paths.gd::rebase_onto::unported_gdscript	5
-game/fc_paths.gd::root::unported_gdscript	2
 game/fc_player.gd::replay_gun::unported_gdscript	2
 game/fc_player.gd::replay_gun_over::unported_gdscript	2
 game/fc_player_body.gd::_mend_body::unported_gdscript	1
@@ -179,7 +170,6 @@ game/fc_spawn_generate.gd::embedded::unported_gdscript	10
 game/fc_spawn_generate.gd::sites::unported_gdscript	22
 game/fc_spawn_generate.gd::target::unported_gdscript	1
 game/fc_spawn_prune.gd::prune_generated::unported_gdscript	8
-game/fc_spectate.gd::end_extra::unported_gdscript	1
 game/fc_surf.gd::_sim_for::unported_gdscript	20
 game/fc_surf_ahead.gd::_box::unported_gdscript	2
 game/fc_surf_ahead.gd::_vector::unported_gdscript	3
@@ -199,7 +189,6 @@ game/fc_vehicles.gd::find::unported_gdscript	1
 game/fc_vehicles.gd::shutdown::unported_gdscript	4
 game/fc_vote_source.gd::unavailable_reason::unported_gdscript	25
 game/fc_weapon_drop_wiring.gd::class_def_of::unported_gdscript	3
-game/fc_weapon_drop_wiring.gd::needs_pool::unported_gdscript	1
 game/fc_weapon_drop_wiring.gd::prewarm_ids::unported_gdscript	1
 game/fc_weapon_packs.gd::_find::unported_gdscript	19
 game/fc_weapon_packs.gd::_index::unported_gdscript	1
