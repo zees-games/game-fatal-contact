@@ -149,7 +149,6 @@ class _HurtEar:
 	extends FcHurtVoices
 	var heard: Array[String] = []
 	@warning_ignore("native_method_override")
-	@warning_ignore("native_method_override")
 	func _grunt(player: Object, amount: float, lethal: bool, own: bool) -> void:
 		heard.append("%d %s %s %s" % [player.get(&"player_id"), amount, lethal, own])
 
