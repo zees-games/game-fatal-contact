@@ -175,7 +175,7 @@ func _first_person(id: StringName, def: GSWeaponDef, wdir: String, anims: Packed
 	_apply_view_args(me)
 	var given: GSResult = me.arsenal.give(id)
 	if not given.ok:
-		print("WEAPON_LAB %s: give failed: %s" % [id, given.message])
+		print("WEAPON_LAB %s: give failed: %s" % [id, given.error.message])
 	else:
 		# The game's catalogue may put a weapon in another slot than the pack's table does; the arsenal switches by its own.
 		def = (given.value as GSWeaponSlot).def

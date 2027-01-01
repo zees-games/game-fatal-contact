@@ -519,8 +519,9 @@ func _test_leaving() -> void:
 	# The window expiring.
 	var window := roster.config.reconnect_window_ticks()
 	# The stack walks held seats once a second, so tick past the window for a whole one.
+	var systems: Object = ClassDB.instantiate(&"GSSimFcSystems")
 	for i in range(_game.tick_rate):
-		_stack().tick(_game.current_tick() + window + i)
+		systems.player_stack(_stack(), _game, _game.current_tick() + window + i)
 
 	_check(
 		not roster.has_player("4"),

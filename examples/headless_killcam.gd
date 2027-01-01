@@ -319,11 +319,11 @@ func _check_events(killer: Object, me: Object) -> void:
 
 ## The scan notes a shot each time a body's fire count moves on, the wrap included.
 func _check_fire_scans(bot: Object) -> void:
-	var scan := KillcamShots.new()
+	var scan: RefCounted = ClassDB.instantiate(&"GSSimKillcamFires")
 	var counts: Array[int] = []
 	for seq: int in [4094, 4094, 4095, 1, 1, 0, 2]:
 		bot.mirror_fire_seq = seq
-		counts.append(scan._fired([null, bot]).size())
+		counts.append(scan.fired([null, bot]).size())
 	_check(counts == ([0, 0, 1, 1, 0, 0, 1] as Array[int]), "the fire scan notes each move of a body's count", str(counts))
 
 

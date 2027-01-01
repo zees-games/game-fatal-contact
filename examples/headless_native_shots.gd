@@ -492,7 +492,6 @@ func _faced(flat: GSTraceFlat) -> FacedTrace:
 	faced.floor_y = flat.floor_y
 	faced.boxes.assign(flat.boxes)
 	faced.box_materials.assign(flat.box_materials)
-	faced.native = flat.native
 	faced.repack()
 	return faced
 

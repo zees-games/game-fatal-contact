@@ -207,7 +207,7 @@ func _arm_reload(me: Variant, id: StringName, def: GSWeaponDef, left: int) -> fl
 		me.arsenal.carry.enabled = false
 	var given: GSResult = me.arsenal.give(id)
 	if not given.ok:
-		print("%s: give failed: %s" % [id, given.message])
+		print("%s: give failed: %s" % [id, given.error.message])
 	me.arsenal.equip(def.slot)
 	await _wait(2.5)
 	var slot: GSWeaponSlot = me.arsenal.current()
@@ -385,7 +385,7 @@ func _holds(args: PackedStringArray) -> void:
 			me.arsenal.carry.enabled = false
 		var given: GSResult = me.arsenal.give(id)
 		if not given.ok:
-			print("%s: give failed: %s" % [id, given.message])
+			print("%s: give failed: %s" % [id, given.error.message])
 		me.arsenal.equip(def.slot)
 		await _wait(1.4)
 		var slot: GSWeaponSlot = me.arsenal.current()

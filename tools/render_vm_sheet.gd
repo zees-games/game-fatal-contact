@@ -102,7 +102,7 @@ func _variant(id: StringName, variant: String, mounts: Dictionary) -> bool:
 		me.arsenal.carry.enabled = false
 	var given: GSResult = me.arsenal.give(id)
 	if not given.ok:
-		_problem("%s: give failed: %s" % [id, given.message])
+		_problem("%s: give failed: %s" % [id, given.error.message])
 		return false
 	var slot_index: int = (given.value as GSWeaponSlot).def.slot
 	_bring_up(me.arsenal, slot_index)
@@ -111,7 +111,7 @@ func _variant(id: StringName, variant: String, mounts: Dictionary) -> bool:
 		fitting.fit(mount, mounts[mount])
 	var fitted: GSResult = me.arsenal.fit(slot_index, fitting)
 	if not fitted.ok:
-		_problem("%s %s: fit failed: %s" % [id, variant, fitted.message])
+		_problem("%s %s: fit failed: %s" % [id, variant, fitted.error.message])
 		return true
 	await _wait(1.6)
 	var slot: GSWeaponSlot = me.arsenal.current()

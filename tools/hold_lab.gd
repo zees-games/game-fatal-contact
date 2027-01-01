@@ -204,7 +204,7 @@ func _give(id: StringName) -> GSWeaponDef:
 	var me = client.get("player")
 	var given: GSResult = me.arsenal.give(id)
 	if not given.ok:
-		printerr("HOLDLAB %s: %s" % [id, given.message])
+		printerr("HOLDLAB %s: %s" % [id, given.error.message])
 		return null
 	return (given.value as GSWeaponSlot).def
 

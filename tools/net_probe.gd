@@ -47,7 +47,6 @@ var _eye_on: Array[Node3D] = []
 var _eye_laps := 1
 ## --workers N: GSNetConfig.snapshot_workers; unset keeps the server's own (sv_snapshot_workers' default).
 var _workers := -2
-var _native := 1
 var _noshort := false
 var _fake_sent := [0, 0]
 ## --control N: N more fake peers without an eye, sent everything: the same run's bytes with no relevance, so a before/after of the rings is one run, not two runs of different fights.
@@ -84,7 +83,9 @@ func _ready() -> void:
 			"--budget": _budget = int(args[i + 1])
 			"--pps": _pps = int(args[i + 1])
 			"--workers": _workers = int(args[i + 1])
-			"--native": _native = int(args[i + 1])
+			"--native":
+				if int(args[i + 1]) == 0:
+					push_error("net_probe: --native 0 is gone, gs-net has no script encode path; this run measures native")
 			"--noshort": _noshort = true
 			"--fake": _fake = int(args[i + 1])
 			"--aoi": _aoi = String(args[i + 1]).split(",")
@@ -192,7 +193,6 @@ func _tune_server() -> void:
 	GSNetBehaviour.native_encode_shortcuts = not _noshort
 	if _workers >= -1:
 		_net.config.snapshot_workers = _workers
-	_net.config.native = _native != 0
 	if _budget >= 0:
 		_net.config.per_client_budget = _budget
 	if _pps >= 0:

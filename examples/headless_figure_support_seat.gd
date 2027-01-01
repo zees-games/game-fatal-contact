@@ -190,7 +190,8 @@ func _measure(target: FcPlayer, fig: Node3D, held: AwWorldModel, case: Array) ->
 		var seat: Vector3 = grip["target"]
 		if not held._two_art:
 			# A sidearm's support hand cups under the gun hand at the carry's own point (gs-player-char CUP_REACH).
-			if fig.has_method(&"_cup") and fig._cup():
+			if not fig.support_point.is_finite() and fig.carry.support_grip.is_finite() and fig.carry.style != null \
+					and fig.carry.style.support.length() < GSHumanoidFigure.CUP_REACH:
 				_m_cups += 1
 				_m_cup_worst = maxf(_m_cup_worst, FigureForeEnd.support_palm(sk).distance_to(sk.global_transform * seat))
 			continue

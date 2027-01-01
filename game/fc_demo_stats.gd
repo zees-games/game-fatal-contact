@@ -160,7 +160,7 @@ func refresh() -> GSResult:
 static func preset_lines(p_store: GSBotDemoStore, p_map_id: String, p_version: String, min_count: int = 0) -> PackedStringArray:
 	var counts: GSResult = p_store.counts(p_map_id, p_version, GSBotAimStats.KIND)
 	if not counts.ok:
-		return PackedStringArray([str(counts.message)])
+		return PackedStringArray([str(counts.error.message)])
 	var aim := _new_stats()
 	aim.map_id = p_map_id
 	aim.map_version = p_version
@@ -168,7 +168,7 @@ static func preset_lines(p_store: GSBotDemoStore, p_map_id: String, p_version: S
 		aim.min_count = min_count
 	var folded: GSResult = await aim.fold_store(p_store, p_map_id, p_version, (counts.value as Dictionary).keys())
 	if not folded.ok:
-		return PackedStringArray([str(folded.message)])
+		return PackedStringArray([str(folded.error.message)])
 	return aim.describe_lines() + aim.suggest_lines()
 
 

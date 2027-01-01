@@ -62,7 +62,7 @@ func _run() -> void:
 			me.arsenal.carry.enabled = false
 		var given: GSResult = me.arsenal.give(id)
 		if not given.ok:
-			print("%s: give failed: %s" % [id, given.message])
+			print("%s: give failed: %s" % [id, given.error.message])
 		# The arsenal files a weapon under the slot its own catalogue names (the game pins every grenade to slot 4 and
 		# every gun to 3), not the pack row's raw slot, so equip that one or frag stays in hand and the throwable is skipped.
 		var held_def: GSWeaponDef = me.arsenal.catalogue.get_def(id)

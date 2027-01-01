@@ -147,7 +147,16 @@ func _solid_lag_height_check(c: Dictionary) -> void:
 	_server_game._ensure_roster()
 	if ClassDB.class_has_method(&"GSSimHullRows", &"lagged"):
 		# The native path is the players' loop's: file the grid as the loop does.
-		_server_game._hull_grid.begin(_server_game._roster, _server_game._roster_ids)
+		var cells: Object = ClassDB.instantiate(&"GSSimHullWorld")
+		var slots := PackedFloat64Array()
+		for p: FcPlayer in _server_game._roster:
+			var feet: Vector3 = p.controller.state.position
+			# x, y, z, radius, stand height, flags (1 present, 2 alive).
+			slots.append_array([feet.x, feet.y, feet.z, p.controller.tunables.radius,
+				p.controller.tunables.stand_height, 3.0 if p.is_alive() else 1.0])
+		cells.begin(_server_game._roster_ids, slots, _server_game.body_rules.pair_fn, _server_game.HULL_REACH_SQ)
+		_server_game._hull_grid._native = cells
+		_server_game._hull_grid.live = true
 		var got: Array = _server_game.solid_hulls_for(server_a.player_id, _server_game.current_tick())
 		_server_game._hull_grid.live = false
 		var tall := (got[0] as AABB).size.y if got.size() == 1 else -1.0
