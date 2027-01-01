@@ -273,7 +273,7 @@ func _guard_camera(p: FcPlayer) -> void:
 	if p.camera.get_node_or_null(^"Fade") == null:
 		var fade := GSCameraFade.new()
 		fade.name = "Fade"
-		fade.bodies_fn = GSSimCrowdLook.fade_figures.bind(self)
+		fade.bodies_fn = GSSimStatic.of(&"GSSimCrowdLook", &"fade_figures").bind(self)
 		p.camera.add_child(fade)
 	if not game.view_rules.changed.is_connected(_on_view_rules_changed):
 		game.view_rules.changed.connect(_on_view_rules_changed)

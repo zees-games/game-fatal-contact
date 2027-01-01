@@ -44,13 +44,13 @@ func _setup(client: Node, host: Control, sampler: GSFpsSampler, rules: GSMobileR
 	if rules != null:
 		controls.rules = rules
 	if menu_button != null:
-		controls.ignore_fn = GSSimMobileControls.menu_hit.bind(menu_button)
+		controls.ignore_fn = GSSimStatic.of(&"GSSimMobileControls", &"menu_hit").bind(menu_button)
 	controls.setup(sampler, LAYOUT)
 	# Asked every frame, so gs-sim answers. A client's own `touch_live() -> bool` still decides whether they may act.
-	controls.live_fn = GSSimFcTouch.live.bind(client)
-	controls.crosshair_fn = GSSimFcTouch.crosshair.bind(client, TagRules)
-	controls.targets_fn = GSSimFcTouch.targets.bind(client, TagRules)
-	controls.eye_fn = GSSimFcTouch.eye.bind(client)
+	controls.live_fn = GSSimStatic.of(&"GSSimFcTouch", &"live").bind(client)
+	controls.crosshair_fn = GSSimStatic.of(&"GSSimFcTouch", &"crosshair").bind(client, TagRules)
+	controls.targets_fn = GSSimStatic.of(&"GSSimFcTouch", &"targets").bind(client, TagRules)
+	controls.eye_fn = GSSimStatic.of(&"GSSimFcTouch", &"eye").bind(client)
 	controls.button_pressed.connect(_pressed)
 	host.add_child(controls)
 
