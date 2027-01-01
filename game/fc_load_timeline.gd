@@ -29,7 +29,6 @@ var _drawn_by_source: Array[int] = []
 ## Where a drawn frame's pipelines were compiled: at a mesh's or material's load (on worker threads), or at the draw itself.
 const PIPELINE_SOURCES := [RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_MESH, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SURFACE,
 		RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_DRAW, RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION]
-const PIPELINE_SOURCE_NAMES := ["mesh", "surface", "draw", "specialization"]
 var _drawn_texture_kb := 0
 var _drawn_buffer_kb := 0
 
@@ -55,7 +54,6 @@ var _trace_items := false
 ## Under that trace, what each [GSRenderWarmup] round put up, stamped with a slow draw.
 var _warm_new: Array[String] = []
 var _drawn_usec := 0
-const WARM_ITEM_MARK_MS := 100
 
 
 ## A named moment in the client's own load, e.g. `mark("level_built")`. A frame's own stamps pass [param detail] (a hold, a gap, a state) instead of a built string; [method _report] words them once.
@@ -222,43 +220,6 @@ func trace_frames(frames: int) -> void:
 ## (a load step) from the nodes' own _process pass.
 class PassStart extends GSSimFcTimelinePassNode:
 	pass
-
-
-## "drawn" with what that draw cost the renderer: pipelines compiled since the last draw (mesh, surface, draw,
-## specialization), its draw calls, and how far texture and buffer memory moved. A slow draw with pipelines is
-## shader first-use; with memory, an upload.
-# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
-func _on_drawn() -> void:
-	var pipelines := 0
-	var by_source: Array[int] = []
-	for info: int in PIPELINE_SOURCES:
-		var n := int(RenderingServer.get_rendering_info(info))
-		pipelines += n
-		by_source.append(n)
-	var texture_kb := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)) >> 10
-	var buffer_kb := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)) >> 10
-	var draws := int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
-	if _drawn_pipelines < 0:
-		_drawn_pipelines = pipelines
-		_drawn_by_source = by_source
-		_drawn_texture_kb = texture_kb
-		_drawn_buffer_kb = buffer_kb
-	var sources: PackedStringArray = []
-	for i in by_source.size():
-		if by_source[i] > _drawn_by_source[i]:
-			sources.append("%s %d" % [PIPELINE_SOURCE_NAMES[i], by_source[i] - _drawn_by_source[i]])
-	mark("drawn", "pipelines +%d%s, draws %d, textures %+d KB, buffers %+d KB" % [
-		pipelines - _drawn_pipelines, " (%s)" % ", ".join(sources) if not sources.is_empty() else "", draws,
-		texture_kb - _drawn_texture_kb, buffer_kb - _drawn_buffer_kb])
-	_drawn_pipelines = pipelines
-	_drawn_by_source = by_source
-	_drawn_texture_kb = texture_kb
-	_drawn_buffer_kb = buffer_kb
-	var now := Time.get_ticks_usec()
-	if not _warm_new.is_empty() and (now - _drawn_usec) / 1000 >= WARM_ITEM_MARK_MS:
-		mark("warm drew %s: %d ms" % [", ".join(_warm_new), (now - _drawn_usec) / 1000])
-	_warm_new.clear()
-	_drawn_usec = now
 
 
 ## The load trace's warm-up attribution: every warm-up draws one item a round, each named with its draw.
