@@ -65,7 +65,7 @@ static var _props_held := false
 
 
 ## The mirror of [param game]'s map ([code]map.collision_root[/code]), or null as [method of].
-# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
+# hot-script: rules runs when a map's mirror is first built. Per-tick work here: WRITE IT IN RUST.
 static func of_game(game: Object) -> Object:
 	if not enabled or game == null:
 		return null
@@ -77,7 +77,7 @@ static func of_game(game: Object) -> Object:
 
 ## Where a map's baked mirror lives: beside its manifest, [code]<manifest>.gscm[/code]; empty for a map without
 ## one (the built-in boxes are walked, which is quick).
-# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
+# hot-script: rules runs when a map's mirror is first built. Per-tick work here: WRITE IT IN RUST.
 static func bake_path(manifest_path: String) -> String:
 	return "" if manifest_path.is_empty() or manifest_path == "<null>" else manifest_path.get_basename() + ".gscm"
 
