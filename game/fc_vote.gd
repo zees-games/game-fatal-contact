@@ -180,7 +180,7 @@ func setup() -> GSResult:
 	# delivered pack runs on the shell's gs-vote, and one older than API 3 has no such field
 	# (naming it would fail the pack's parse); there it holds, as it did before.
 	if "round_in_progress_fn" in director:
-		director.set(&"round_in_progress_fn", round_in_progress)
+		director.set(&"round_in_progress_fn", GSSimStatic.of(&"GSSimVoteTick", &"round_live_at").bind(get_instance_id()))
 
 	feed = GSVoteBallotFeed.of(director, func(state: Dictionary) -> void:
 		if ballot_fn.is_valid():
@@ -206,16 +206,7 @@ func _wire_director_callbacks() -> void:
 	director.player_count_fn = func() -> int:
 		return game.players().size() if game != null else 0
 
-	director.voters_fn = func() -> Array:
-		var out: Array = []
-
-		if game == null:
-			return out
-
-		for id in game.player_ids():
-			out.append(StringName(str(id)))
-
-		return out
+	director.voters_fn = GSSimStatic.of(&"GSSimVoteTick", &"shooters_at").bind(get_instance_id())
 
 	director.is_admin_fn = func(voter: StringName) -> bool:
 		return is_admin_fn.is_valid() and bool(is_admin_fn.call(voter))
@@ -407,14 +398,6 @@ func _bind_match() -> void:
 
 	if _match != null:
 		_match.round_ended.connect(_on_round_ended)
-
-
-## Whether a round is live right now: not warmup, not between rounds. Read through `game` on
-## every call, because a map change builds the match anew. No match is "cannot tell", which
-## holds a finish_round change as gs-vote always did.
-func round_in_progress() -> bool:
-	var node: GSMatch = game.match_node if game != null else null
-	return node == null or node.is_live()
 
 
 func _on_round_ended(_round: int, _winner: int, _outcome: GSMatchRules.Outcome) -> void:
