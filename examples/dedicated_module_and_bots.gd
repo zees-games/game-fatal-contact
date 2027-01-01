@@ -462,7 +462,7 @@ func _check_renamed_rtv(module: FcModule) -> void:
 	var session := _server.session_by_userid(77)
 	if _check(session != null, "the adopted player is still here"):
 		var replies := PackedStringArray()
-		var ctx := session.make_context(
+		var ctx: GSCmdContext = session.make_context(
 			"rockthevote", PackedStringArray(), GSCmdContext.Source.CHAT,
 			func(line: String) -> void: replies.append(line)
 		)
@@ -505,7 +505,7 @@ func _test_loadout_command() -> void:
 
 	var say := func(line: String) -> Dictionary:
 		var words := line.split(" ", false)
-		var ctx := session.make_context("loadout", words.slice(1), GSCmdContext.Source.CHAT, func(_l: String) -> void: pass)
+		var ctx: GSCmdContext = session.make_context("loadout", words.slice(1), GSCmdContext.Source.CHAT, func(_l: String) -> void: pass)
 		var _r := _server.console.execute(line, ctx)
 		return cmd.get(&"last_result")
 

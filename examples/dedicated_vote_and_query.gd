@@ -266,7 +266,7 @@ func _test_maps_and_vote() -> void:
 
 	if _check(session != null, "the adopted player is still here"):
 		var replies := PackedStringArray()
-		var ctx := session.make_context(
+		var ctx: GSCmdContext = session.make_context(
 			"nominate", PackedStringArray(["dm_atrium"]), GSCmdContext.Source.CHAT,
 			func(line: String) -> void: replies.append(line)
 		)

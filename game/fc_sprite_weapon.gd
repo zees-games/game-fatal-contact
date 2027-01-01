@@ -43,7 +43,7 @@ func show_weapon(id: StringName) -> void:
 		return
 	_shown_id = id
 	_shown_style = FcWeaponIcons.shared.style
-	var tex := FcWeaponIcons.shared.icon_set().texture_for(id)
+	var tex: Texture2D = FcWeaponIcons.shared.icon_set().texture_for(id)
 	texture = tex
 	visible = tex != null
 	if tex != null:
