@@ -32,7 +32,7 @@ func _init(p_rules: GSKillViewRules = null, p_game: Node = null) -> void:
 
 
 ## Drops the clip of a victim already back on a chosen respawn time: the client would hold it and play it on the next death.
-func collect(time: float, tick: int) -> Array[Dictionary]:
+func collect(time: float, tick: int) -> Array[Dictionary]:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	var out := super(time, tick)
 	if out.is_empty() or game == null:
 		return out
@@ -50,7 +50,7 @@ func watch_body(victim: int) -> void:
 
 ## A client starts the replay cl_killview_delay after the death, not when the clip arrives (post_seconds after it), so
 ## the respawn is held that much longer. The server cannot read a client's cvar: this is the default's worth.
-func _hold(victim: Variant, until: int) -> void:
+func _hold(victim: Variant, until: int) -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	if game != null and game.call(&"respawn_time_set", int(victim)):  # perf-lint: allow dynamic_call once per clip
 		return
 	super(victim, until + ceili(maxf(FcSpectate.killview_delay - rules.post_seconds, 0.0) * float(tick_rate)))

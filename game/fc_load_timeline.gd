@@ -275,7 +275,7 @@ func _report() -> void:
 
 
 ## [param list]'s stamps worded: the log rows and the published [ms, frame, label] triples.
-func _rows(list: Array) -> Array:
+func _rows(list: Array) -> Array:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	var rows: PackedStringArray = []
 	var marks: Array = []
 	var prev := int(list[0][0]) if not list.is_empty() else 0

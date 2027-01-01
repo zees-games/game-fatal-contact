@@ -32,7 +32,7 @@ func attach(with_bridge: Node, with_console: GSConsoleController, local_console:
 	console = with_console
 	local = local_console
 	bridge.host_replied.connect(_on_replied)
-	source.send_fn = func(line: String) -> void:
+	source.send_fn = func(line: String) -> void:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var _answer: GSResult = await ask(line, true)
 	if console != null:
 		console.add_source(source)

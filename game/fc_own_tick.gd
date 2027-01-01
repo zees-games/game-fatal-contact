@@ -24,7 +24,7 @@ static func setup() -> Object:
 	var out: Object = ClassDB.instantiate(&"GSSimOwnTick")
 	var here := (FcFrameProbe as Script).resource_path.get_base_dir()
 	# Loaded when first asked, not preloaded: the player's script reaches this one.
-	out.setup(func(player: Object) -> bool: return not GSNativeHooks.overridden(player, load(here.path_join("fc_player_sim.gd")), HOOKS, "own tick"),
+	out.setup(func(player: Object) -> bool: return not GSNativeHooks.overridden(player, load(here.path_join("fc_player_sim.gd")), HOOKS, "own tick"),  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		func() -> GSWeaponOutcome: return GSWeaponOutcome.nothing("Dead."),
 		FcContent.Roles,
 		FcFrameProbe, FcNativeVitals, AwWeaponIds, Vector2i(AwWeaponIds.SLOT_SIDEARM, AwWeaponIds.SLOT_MELEE))

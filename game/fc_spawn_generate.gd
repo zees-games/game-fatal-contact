@@ -72,7 +72,7 @@ static func sites(game: Object, count: int, settings: Dictionary, existing: Arra
 	walk.clearance = clearance
 	walk.open_min = float(settings["site_open"])
 	# Capture the map and the margin, never `walk` or `game`: a lambda that holds the object holding it is a reference cycle that outlives the game.
-	walk.hazard_fn = func(at: Vector3) -> bool: return _hazard(map, at, clearance)
+	walk.hazard_fn = func(at: Vector3) -> bool: return _hazard(map, at, clearance)  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 	var made: Array[GSSpawnSite] = []
 	for site in walk.sample(game.map.bounds, count, existing, ray):
 		if not embedded(trace, site.position):

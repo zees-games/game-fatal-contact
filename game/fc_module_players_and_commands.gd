@@ -685,7 +685,7 @@ func _add_extra_commands() -> void:
 		var map_commands := GSMapCommands.new()
 		map_commands.session = maps.session
 		map_commands.changer = maps.sync
-		map_commands.player_count_fn = func() -> int:
+		map_commands.player_count_fn = func() -> int:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 			return game.players().size() if game != null else 0
 		map_commands.rotation_file_fn = func() -> GSMapRotationFile:
 			return maps.rotation_file if maps != null else null

@@ -273,7 +273,7 @@ func _build_classes() -> void:
 	var _rebuilt := classes.catalogue.build()
 
 	classes.rules = GSPlayerClassRules.instant()
-	classes.team_fn = func(key: String) -> StringName: return teams.team_of(key)
+	classes.team_fn = func(key: String) -> StringName: return teams.team_of(key)  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 	classes.alive_fn = _alive_of_key
 	classes.live_fn = Callable(game, &"round_is_live")
 	add_child(classes)

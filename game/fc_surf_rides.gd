@@ -115,7 +115,7 @@ func setup(p_game: Object, p_config: GSBotDemoConfig, p_store: GSBotDemoStore, p
 	recorder.is_server = true
 	recorder.tick_rate = tick_rate
 	recorder._player_game = weakref(game)
-	recorder.include_fn = func(subject: Variant) -> bool:
+	recorder.include_fn = func(subject: Variant) -> bool:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var p: Object = game.call(&"player_for", int(subject))
 		return p != null and not p.has_meta(&"bot")
 	recorder._include_stock = recorder.include_fn

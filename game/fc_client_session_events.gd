@@ -405,7 +405,7 @@ func _build_killview() -> void:
 	killview.name = "KillView"
 	add_child(killview)
 	killview.setup(game.killview_rules)
-	killview.hide_fn = func() -> Array: return [hud, view_model]
+	killview.hide_fn = func() -> Array: return [hud, view_model]  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 	killview.stage = killcam
 	killview.over.connect(func(_skipped: bool) -> void: _show_killview_killer())
 	_killer_arms_pov = KillPovView.mount(self, game, killview, "KillViewScreen", not _builds_in_frames())
@@ -413,7 +413,7 @@ func _build_killview() -> void:
 	killview.respawn_requested.connect(_ask_respawn)
 	if _offline and game.killview_rules.enabled:
 		solo_killview = GSKillViewSolo.new(game.make_killview_server())
-		solo_killview.local_id_fn = func() -> Variant: return player.player_id if player != null else null
+		solo_killview.local_id_fn = func() -> Variant: return player.player_id if player != null else null  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		solo_killview.tick_fn = game.current_tick
 		solo_killview.deliver_fn = _on_killview
 

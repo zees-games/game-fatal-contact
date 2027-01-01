@@ -229,7 +229,7 @@ static func bind_native() -> bool:
 
 
 ## Puts a view model's hands on [param body]'s camera: AwViewModel's own when there is no API, else these arms under [param parent].
-static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumanoidLook, p_rules: Object = null) -> Node3D:
+static func mount(parent: Node, model: AwViewModel, body: Node3D, look: GSHumanoidLook, p_rules: Object = null) -> Node3D:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	if not available() or not model.has_signal(&"hands_reached"):
 		return null
 	model.show_arms = false

@@ -344,9 +344,9 @@ func _build_mod_tools() -> void:
 	mod_tools.immunity_fn = func(id: StringName) -> int:
 		var session: GSClientSession = server.session_by_userid(String(id).to_int()) if String(id).is_valid_int() else null
 		return session.immunity if session != null else 0
-	mod_tools.position_fn = func(id: StringName) -> Variant:
+	mod_tools.position_fn = func(id: StringName) -> Variant:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		return FcModTools.position_of(game, id)
-	mod_tools.teleport_fn = func(id: StringName, to: Variant) -> void:
+	mod_tools.teleport_fn = func(id: StringName, to: Variant) -> void:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		FcModTools.teleport(game, id, to)
 
 	var table := FcModTools.handlers(game)

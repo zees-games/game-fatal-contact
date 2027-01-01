@@ -63,11 +63,11 @@ static func attach(host: Node, wb: GSGameWorkbench, game: FcGame, camera_fn: Cal
 	mode.workbench = wb
 	mode.camera_fn = camera_fn
 	mode.map_id_fn = func() -> String: return String(game.map.id) if game.map != null else ""
-	mode.ray_fn = func(from: Vector3, dir: Vector3) -> Dictionary: return _ray(game, from, dir)
+	mode.ray_fn = func(from: Vector3, dir: Vector3) -> Dictionary: return _ray(game, from, dir)  # hot-script: menu editor or admin tool, driven by input. Per-tick work here: WRITE IT IN RUST.
 	mode.shown_fn = func() -> Array: return shown(game)
 	mode.weapon_shown_fn = func() -> Array: return shown_weapons(game)
 	mode.weapon_ids = FcContent.weapon_table().keys()
-	mode.typing_fn = func() -> bool: return GSGameWorkbench.text_has_focus(host.get_viewport().gui_get_focus_owner())
+	mode.typing_fn = func() -> bool: return GSGameWorkbench.text_has_focus(host.get_viewport().gui_get_focus_owner())  # hot-script: menu editor or admin tool, driven by input. Per-tick work here: WRITE IT IN RUST.
 	mode.world_fn = func() -> Node: return game
 	# gs-game 73 members, set by name so the pinned older shell (no world editor) still loads this pack.
 	if &"world_doc_fn" in mode:

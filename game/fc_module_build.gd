@@ -156,7 +156,7 @@ func _build_netcode() -> GSResult:
 	if not avatar.ok:
 		log_warn("avatar actions not served", {"why": avatar.error.message})
 	else:
-		(avatar.value as GSGameAvatarActionRelay).position_fn = func(peer: int) -> Variant: return FcEmotePlace.of(game, server, peer)
+		(avatar.value as GSGameAvatarActionRelay).position_fn = func(peer: int) -> Variant: return FcEmotePlace.of(game, server, peer)  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 
 	# The remote workbench's frame (inert until sv_workbench_remote) and the profile rows an admin's edit sends.
 	var bench := GSGameWorkbenchRemote.serve(net)
@@ -285,10 +285,10 @@ func _build_mod_commands() -> void:
 		return
 
 	mod_commands = GSModToolCommands.install(self, services.mod_tools, server)
-	mod_commands.alive_fn = func(id: StringName) -> bool:
+	mod_commands.alive_fn = func(id: StringName) -> bool:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var player := game.player_for(String(id).to_int()) if String(id).is_valid_int() else null
 		return player != null and player.is_alive()
-	mod_commands.team_fn = func(id: StringName) -> String:
+	mod_commands.team_fn = func(id: StringName) -> String:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		return str(game.team_of(String(id).to_int())) if String(id).is_valid_int() else ""
 	mod_commands.items_fn = func() -> PackedStringArray:
 		return FcModTools.item_ids(game)
@@ -326,17 +326,17 @@ func _build_maps() -> GSResult:
 
 	# The transport. gs-map is deliberately transport-agnostic — it depends on nothing
 	# but gs-core — so the host says where a payload goes, one peer at a time.
-	maps.sync.send_fn = func(peer: int, payload: Dictionary) -> void:
+	maps.sync.send_fn = func(peer: int, payload: Dictionary) -> void:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		if bridge != null and bridge.link != null:
 			bridge.link.send_map(peer, payload)
 
-	bridge.map_report_fn = func(peer: int, payload: Dictionary) -> void:
+	bridge.map_report_fn = func(peer: int, payload: Dictionary) -> void:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		if maps != null:
 			maps.handle(peer, payload)
 
 	# Admitted at READY rather than at the seat: a client builds its world on the default map, and only an admission tells it the one the server is on.
 	# Otherwise every client joining after a map change predicted against the wrong level for the whole map (a correction on most frames, walls in the wrong place).
-	bridge.peer_ready_fn = func(peer: int) -> void:
+	bridge.peer_ready_fn = func(peer: int) -> void:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		bridge.air_net().signon(peer)
 		if maps != null:
 			maps.admit_peer(peer)
@@ -409,7 +409,7 @@ func _build_vote() -> GSResult:
 		else:
 			server.broadcast_message(line)
 
-	vote.is_admin_fn = func(voter: StringName) -> bool:
+	vote.is_admin_fn = func(voter: StringName) -> bool:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var session := server.session_by_userid(String(voter).to_int())
 		# has_permission, not permissions.has: the second misses `root`.
 		return session != null and session.has_permission(GSAdminFlags.CHANGEMAP)
@@ -425,7 +425,7 @@ func _build_vote() -> GSResult:
 				&"", "", float(state.get("seconds", -1.0)), MAP_BALLOT_TOPIC, data
 			))
 
-	vote.people_fn = func(voter: StringName) -> Dictionary:
+	vote.people_fn = func(voter: StringName) -> Dictionary:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		var session := server.session_by_userid(String(voter).to_int())
 
 		if session == null:

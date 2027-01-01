@@ -156,8 +156,8 @@ func _setup_pieces(timeline: FcLoadTimeline) -> void:
 	FcLoadTimeline.mark("setup: projectiles, ragdolls, killcam, kill view")
 	if not GSPlatform.is_headless():
 		# The first draw with a game camera, then the frames to the level's first draw traced (ticks, setup steps, draws).
-		RenderingServer.frame_pre_draw.connect(func() -> void: FcLoadTimeline.mark("first draw begins"), CONNECT_ONE_SHOT)
-		RenderingServer.frame_post_draw.connect(func() -> void:
+		RenderingServer.frame_pre_draw.connect(func() -> void: FcLoadTimeline.mark("first draw begins"), CONNECT_ONE_SHOT)  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
+		RenderingServer.frame_post_draw.connect(func() -> void:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 			FcLoadTimeline.mark("first draw done")
 			timeline.trace_frames(24), CONNECT_ONE_SHOT)
 	_connect_solo_signals()
@@ -258,8 +258,8 @@ func _setup_finish(timeline: FcLoadTimeline) -> void:
 	FcLoadTimeline.mark("setup: platform")
 	if not GSPlatform.is_headless():
 		# The first draw of the built level and HUD compiles their pipelines (672 ms on staging02): marked, so it is not mistaken for setup.
-		RenderingServer.frame_pre_draw.connect(func() -> void: FcLoadTimeline.mark("level draw begins"), CONNECT_ONE_SHOT)
-		RenderingServer.frame_post_draw.connect(func() -> void:
+		RenderingServer.frame_pre_draw.connect(func() -> void: FcLoadTimeline.mark("level draw begins"), CONNECT_ONE_SHOT)  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
+		RenderingServer.frame_post_draw.connect(func() -> void:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 			FcLoadTimeline.mark("level draw done")
 			timeline.trace_frames(12), CONNECT_ONE_SHOT)
 		# The first processed frame (the bodies' first pass, 420 ms) drawn a frame after that first level draw: together they were one 634 ms frame on staging02.

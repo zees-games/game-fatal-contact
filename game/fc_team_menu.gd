@@ -34,7 +34,7 @@ func bind(p_game: FcGame, add: Callable, host: Object) -> void:
 	server.play_fn = func(key: Variant) -> GSResult: return set_spectating(int(key), false)
 	server.window_fn = func(_key: Variant) -> bool:
 		return game.match_node == null or not game.match_node.is_live()
-	server.clock_fn = func() -> float: return game.sim_sec()
+	server.clock_fn = func() -> float: return game.sim_sec()  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 	var _installed: Variant = server.install(host)
 	apply_layout()
 

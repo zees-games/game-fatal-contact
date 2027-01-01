@@ -6,7 +6,7 @@ extends GSChatRelay
 var server: GSServer = null
 
 @warning_ignore("native_method_override")
-func _enqueue(row: Dictionary) -> void:  # perf-lint: allow untyped_array the parent's signature
+func _enqueue(row: Dictionary) -> void:  # perf-lint: allow untyped_array the parent's signature  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	var player: Variant = row.get("player")
 	var key: Variant = player.get("gameId") if player != null else null  # perf-lint: allow dynamic_call once a chat line
 	if server != null and router != null and key != null and key != "":

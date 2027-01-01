@@ -99,7 +99,7 @@ func _wire_names() -> PackedStringArray:
 ## (1, 1) is two legal components and a length of 1.41, which is 41% more speed than
 ## anyone else — the length is clamped too. gs-sim does it for every command a peer sends without asking here
 ## ([code]fc_command.rs[/code]); this is for one command a caller sanitises itself.
-func _sanitise() -> void:
+func _sanitise() -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	native().sanitise(self)
 
 
@@ -111,7 +111,7 @@ func view_target_pairs() -> Dictionary:
 static var _native: Object = null
 
 ## The one [code]GSSimFcNetInput[/code] every net and command shares: it keeps no state.
-static func native() -> Object:
+static func native() -> Object:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	if _native == null:
 		_native = ClassDB.instantiate(&"GSSimFcNetInput")
 	return _native

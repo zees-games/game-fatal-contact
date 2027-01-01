@@ -21,7 +21,7 @@ func run_span(from: int, until: int) -> int:
 
 
 ## The base's proofs, a shot at a time: one the world cannot run is left to the script, and the rest of the tick stays native.
-func _send_rounds(fired: PackedFloat64Array, by_row: Dictionary[int, GSShot]) -> String:
+func _send_rounds(fired: PackedFloat64Array, by_row: Dictionary[int, GSShot]) -> String:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	return _rows.send_rounds(self, world, fired, by_row, true)
 
 
@@ -52,7 +52,7 @@ func _hooks() -> String:
 	return ""
 
 
-func _send_space() -> String:
+func _send_space() -> String:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	var trace := _flat()
 	if trace == null:
 		return super._send_space()
@@ -74,7 +74,7 @@ func _send_space() -> String:
 
 
 ## What a round meets in a wall of [param material]: the base's `_surface` without a collider.
-func _material_row(material: StringName) -> PackedFloat64Array:
+func _material_row(material: StringName) -> PackedFloat64Array:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	var number := _materials.find(material)
 	if number < 0:
 		number = _materials.size()

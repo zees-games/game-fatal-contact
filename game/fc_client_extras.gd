@@ -327,14 +327,14 @@ func _build_maps() -> void:
 	)
 
 	# The reports go back the way they came.
-	maps.send_fn = func(payload: Dictionary) -> void:
+	maps.send_fn = func(payload: Dictionary) -> void:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		if bridge != null and bridge.link != null:
 			bridge.link.send_map_report(payload)
 
 
 ## What the server announces reaches the map layer through the bridge.
 func _hook_maps() -> void:
-	bridge.map_in_fn = func(payload: Dictionary) -> void:
+	bridge.map_in_fn = func(payload: Dictionary) -> void:  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 		if maps != null:
 			_prefer_delivered(payload)
 			maps.handle(payload)

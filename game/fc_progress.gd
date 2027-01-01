@@ -246,7 +246,7 @@ func _build() -> GSResult:
 	_build_kill_feed()
 	points = GSStatsPoints.new()
 	points.stat_id = FcStats.POINTS
-	points.record_fn = func(who: Variant, stat: StringName, value: float) -> void: record(int(who), stat, value)
+	points.record_fn = func(who: Variant, stat: StringName, value: float) -> void: record(int(who), stat, value)  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 	_follow_combat()
 	rank = GSStatsRank.new()
 	rank.stat_id = FcStats.RANK_SCORE
@@ -256,8 +256,8 @@ func _build() -> GSResult:
 		{"stat": String(FcStats.HEADSHOTS), "weight": 0.5},
 		{"stat": String(FcStats.POINTS), "weight": 0.01},
 	]
-	rank.record_fn = func(who: Variant, stat: StringName, value: float) -> void: record(int(who), stat, value)
-	rank.key_fn = func(who: Variant) -> StringName: return StringName(_key_of(int(who)))
+	rank.record_fn = func(who: Variant, stat: StringName, value: float) -> void: record(int(who), stat, value)  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
+	rank.key_fn = func(who: Variant) -> StringName: return StringName(_key_of(int(who)))  # hot-script: hook callback for events, setup or a script override, not on a traced tick path. Per-tick work here: WRITE IT IN RUST.
 	# gs-game's GSGameStatsFeed and anything else duck-typed finds the tracker by this name.
 	GSRegistry.register(STATS_SERVICE, stats)
 
