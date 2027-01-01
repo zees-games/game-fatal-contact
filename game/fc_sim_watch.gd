@@ -50,6 +50,7 @@ func launch(path: String, args: PackedStringArray, log_path: String) -> int:
 
 
 ## From here on the server is meant to stay up until [method finish].
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func watch(link: Object) -> void:
 	var _joined: int = link.connect(&"disconnected", _on_link_lost)
 	_looks = Timer.new()
@@ -61,6 +62,7 @@ func watch(link: Object) -> void:
 
 
 ## Stops looking and closes the stderr file. The server has ended by now, or the reader would lose its last words.
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func finish() -> void:
 	if _looks != null:
 		_looks.stop()
@@ -71,6 +73,7 @@ func finish() -> void:
 
 
 ## The host is about to stop the server itself: a link that closes now is not a loss.
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func stand_down() -> void:
 	_wanted = false
 	if _looks != null:
@@ -85,6 +88,7 @@ func _on_link_lost(reason: String) -> void:
 	GSLog.error(CHANNEL, "the link to the server was lost", {"pid": _pid, "why": reason})
 
 
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func _look() -> void:
 	if not OS.is_process_running(_pid):
 		finish()
@@ -100,6 +104,7 @@ func _look() -> void:
 
 
 ## Why the server ended: its exit code, the last error lines of its log and the end of its stderr.
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func exit_reason() -> String:
 	var code := OS.get_process_exit_code(_pid)
 	var parts := PackedStringArray(["exit %d (0x%X)" % [code, code & 0xFFFFFFFF]])
@@ -120,6 +125,7 @@ func exit_reason() -> String:
 	return "; ".join(parts)
 
 
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 static func _last(lines: PackedStringArray) -> PackedStringArray:
 	return lines.slice(maxi(lines.size() - 3, 0))
 

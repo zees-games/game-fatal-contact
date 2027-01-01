@@ -350,6 +350,7 @@ func _hook_maps() -> void:
 ## announce is accepted as delivered content, checked against its mount like any other.
 ## The link stays on the disk; `FcImportedMaps.add_mounted` makes the mount win for that
 ## id once the pack is here.
+# hot-script: rules runs while the client starts and loads. Per-tick work here: WRITE IT IN RUST.
 func _prefer_delivered(payload: Dictionary) -> void:
 	if not GSMapMessage.is_map_message(payload) \
 			or GSMapMessage.kind_of(payload) != GSMapMessage.KIND_ANNOUNCE:

@@ -23,6 +23,7 @@ func bind_from_node(node: Node3D) -> void:
 		collision_mask |= GSPhysicsLayout.shooter_3d().layer_mask(&"prop")
 
 
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func _world_ray(from: Vector3, direction: Vector3, max_distance: float) -> GSHitbox.Hit:
 	if glass == null or glass.glass_mask == 0:
 		return super(from, direction, max_distance)

@@ -104,6 +104,7 @@ var _pending_hits: Dictionary = {}
 
 ## Prints what [method remote_feet] answered while the two are within 3 m, so a netchaos run
 ## can line the server's answers up with the client's (`tools/solid_trace.py`).
+# hot-script: rules runs on an event: join, leave, prop or map change. Per-tick work here: WRITE IT IN RUST.
 func _trace_feet(other_id: int, mover: FcPlayerNet, tick: int, lag: float, at: Variant) -> void:
 	var other: FcPlayerNet = _behaviours.get(other_id)
 	if mover.player == null or other == null or other.player == null:

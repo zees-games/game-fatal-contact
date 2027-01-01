@@ -20,17 +20,20 @@ func leave(match_node: GSMatch, id: int) -> void:
 
 ## Every pending note into the records (tests and a match (re)start, before its ticks
 ## count from the start again).
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func flush(match_node: GSMatch) -> void:
 	if _native != null and _pending:
 		_write(match_node, _native.activity_flush())
 		_pending = false
 
 
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func _write(match_node: GSMatch, pairs: PackedInt64Array) -> void:
 	for i in range(0, pairs.size(), 2):
 		_write_one(match_node, pairs[i], pairs[i + 1])
 
 
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func _write_one(match_node: GSMatch, id: int, noted: int) -> void:
 	var record := match_node.scoreboard.find(str(id))
 	# Later than now: stamped before a restart, which the next note overwrites.

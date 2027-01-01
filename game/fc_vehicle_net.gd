@@ -37,6 +37,7 @@ func _get(property: StringName) -> Variant:
 	return values.get(property)
 
 
+# hot-script: hook the native tick does this itself; the script is for an override or a direct call. Per-tick work here: WRITE IT IN RUST.
 func _set(property: StringName, value: Variant) -> bool:
 	var axis := AXES.find(property)
 	if axis >= 0:

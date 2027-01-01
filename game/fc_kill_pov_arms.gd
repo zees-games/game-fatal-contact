@@ -31,6 +31,7 @@ var _stage_art: AwWeaponVisual = null
 var _next_art: AwWeaponVisual = null
 
 
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 static func _live(node: Variant) -> bool:
 	return node != null and is_instance_valid(node) and not (node as Node).is_queued_for_deletion()
 

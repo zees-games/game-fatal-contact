@@ -54,6 +54,7 @@ func shots_pass(trace: GSTrace, on: bool) -> void:
 
 
 ## Whether [param at] is past the combat area. Never, over a map with no sky box.
+# hot-script: hook the native tick does this itself; the script is for an override or a direct call. Per-tick work here: WRITE IT IN RUST.
 func lost(at: Vector3) -> bool:
 	return _copy != null and (at.y < area.position.y or at.y > area.end.y
 			or at.x < area.position.x or at.x > area.end.x or at.z < area.position.z or at.z > area.end.z)

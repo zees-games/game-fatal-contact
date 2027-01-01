@@ -40,6 +40,7 @@ static func facing(at: Vector3, direction: Vector3) -> Transform3D:
 var _first_shot := true
 var _hole_sizes: Dictionary = FcHoleSizes.sizes
 
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func _record_first_shot() -> void:
 	FcLoadTimeline.first_use("shot")
 
@@ -317,6 +318,7 @@ func use_shot_rules(rules: GSShotRules) -> void:
 var _remote_listener := GSSimFcRecoil.new()
 var _first_remote_shot := true
 
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func _record_first_remote_shot() -> void:
 	FcLoadTimeline.first_use("remote_shot")
 

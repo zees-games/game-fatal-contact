@@ -207,6 +207,7 @@ static func read_hello(reader: GSNetReader) -> Dictionary:
 
 # --- LEAVE -----------------------------------------------------------------
 
+# hot-script: rules runs on an event: join, leave, prop or map change. Per-tick work here: WRITE IT IN RUST.
 static func write_leave(session_id: int) -> PackedByteArray:
 	return GSSimFcEventWire.write_leave(session_id)
 

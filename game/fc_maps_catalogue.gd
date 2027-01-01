@@ -319,6 +319,7 @@ static func build_workshop(def: GSMapDef) -> GSResult:
 
 ## The id [param def]'s map is played under: the document's own for an imported map (see
 ## [method build_workshop]), else the entry's.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func workshop_map_id(def: GSMapDef) -> StringName:
 	if not is_workshop(def):
 		return def.id if def != null else &""
@@ -338,6 +339,7 @@ static var _doc_ids: Dictionary = {}
 
 ## The id of the imported-map manifest at [param path], or "" when it is not one (missing, not
 ## JSON, a box-list document, or not `"kind": "arena"`).
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func _imported_doc_id(path: String) -> String:
 	if not FileAccess.file_exists(path):
 		return ""
@@ -382,6 +384,7 @@ static func _build_workshop_imported(def: GSMapDef, doc_id: String) -> GSResult:
 ## The rows of the solo map menu (M), in the ballot's ids so a server's list reads the same:
 ## every map that can host [param mode] (`map:<id>`), then every mode [param here] can host
 ## (`mode:<id>`) from [param modes] (passed in: `fc_modes.gd` preloads this file). [param show_suggested] false leaves out the CDN's maps ([GSMapSuggested]), keeping the workshop's and the player's own. A pack's map is named with its pack, "Name [Pack]".
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func menu_rows(
 	catalogue: GSMapCatalogue, here: StringName, mode: FcMode, modes: Array, show_suggested: bool = true
 ) -> Array:
@@ -426,6 +429,7 @@ const PREVIEW_DIR := "res://game/map_previews"
 ## A map's picture for the map menu: the manifest's `meta.banner` (a res://, user:// or pack path) when it names one
 ## that loads, else the game's preview of that map, else null and the menu makes its own (it can also download a
 ## pack map's).
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func banner_for(def: GSMapDef) -> Variant:
 	var named := str(def.meta.get("banner", ""))
 	if named != "" and ResourceLoader.exists(named):

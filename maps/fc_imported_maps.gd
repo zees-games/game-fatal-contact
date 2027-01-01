@@ -126,6 +126,7 @@ static func manifest_path(id: StringName) -> String:
 ## directory has no `<id>.json` and `<id>.bin`, or when the manifest's kind is not
 ## [constant KIND]: a pack the server names is still only an arena map if it says so,
 ## which is the same rule the roots are scanned by.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func add_mounted(id: StringName, dir: String) -> GSResult:
 	var key := String(id)
 	var base := dir.rstrip("/")
@@ -152,6 +153,7 @@ static func add_mounted(id: StringName, dir: String) -> GSResult:
 
 
 ## Forgets a delivered map's directory, so the id falls back to a root's copy, if any.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func remove_mounted(id: StringName) -> void:
 	var key := String(id)
 
@@ -160,12 +162,14 @@ static func remove_mounted(id: StringName) -> void:
 
 
 ## Whether [param id] is registered from a mount.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func is_mounted(id: StringName) -> bool:
 	return _mounted.has(String(id))
 
 
 ## The kind a manifest at [param path] declares, or empty. For a pack already on the disk,
 ## checked before the map is offered.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func kind_at(path: String) -> String:
 	if not FileAccess.file_exists(path):
 		return ""

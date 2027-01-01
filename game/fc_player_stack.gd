@@ -687,6 +687,7 @@ func give_class_loadout(player: FcPlayer) -> bool:
 ## `GSDamageResolver.adjust`. Self damage is never blocked and world damage is not
 ## either — a protected player who walks into a pit is meant to die in it — and both of
 ## those decisions are [GSSpawnProtection]'s rather than this file's.
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func blocks_damage(
 	attacker_key: String, victim_key: String, tick: int, world_damage: bool = false
 ) -> bool:

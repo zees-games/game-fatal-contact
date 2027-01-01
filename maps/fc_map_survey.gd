@@ -208,6 +208,7 @@ static func _surface_under(map: FcMap, axis: int, at_axis: float, at_other: floa
 
 
 ## Whether some box occupies the slot between two faces at the height it is walked.
+# hot-script: rules for tools, surveys and map building. Per-tick work here: WRITE IT IN RUST.
 static func _filled(
 	map: FcMap, axis: int, near_a: float, near_b: float, lo: float, hi: float, floor_y: float
 ) -> bool:

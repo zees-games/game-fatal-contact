@@ -470,6 +470,7 @@ func leave(player_id: int) -> void:
 
 
 ## Records one reading against a player. The single door into gs-stats.
+# hot-script: rules runs on a scoring event. Per-tick work here: WRITE IT IN RUST.
 func record(player_id: int, stat_id: StringName, value: float = 1.0) -> void:
 	if not _attached or player_id >= BOT_SESSION_BASE:
 		return

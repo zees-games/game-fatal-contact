@@ -59,6 +59,7 @@ const WARM_ITEM_MARK_MS := 100
 
 
 ## A named moment in the client's own load, e.g. `mark("level_built")`. A frame's own stamps pass [param detail] (a hold, a gap, a state) instead of a built string; [method _report] words them once.
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 static func mark(label: String, detail: Variant = null) -> void:
 	_marks.append([Time.get_ticks_msec(), Engine.get_process_frames(), label, detail])
 
@@ -120,6 +121,7 @@ class FirstUseWatch extends RefCounted:
 		pipelines_at = FirstUseWatch.pipelines()
 		marks_at = marks.size()
 
+	# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 	static func pipelines() -> int:
 		var n := 0
 		for info: int in PIPELINE_SOURCES:
@@ -189,6 +191,7 @@ func rearm(title: String) -> void:
 ## Traces the next [param frames] frames: at each frame's process signal (after the awaits it resumes) the
 ## physics ticks run since the last stamp and their node time, and at each draw's end "drawn". Splits a slow
 ## frame into catch-up ticks, setup continuations and the draw.
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func trace_frames(frames: int) -> void:
 	_trace_left = maxi(_trace_left, frames)
 	tracing = true
@@ -224,6 +227,7 @@ class PassStart extends GSSimFcTimelinePassNode:
 ## "drawn" with what that draw cost the renderer: pipelines compiled since the last draw (mesh, surface, draw,
 ## specialization), its draw calls, and how far texture and buffer memory moved. A slow draw with pipelines is
 ## shader first-use; with memory, an upload.
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func _on_drawn() -> void:
 	var pipelines := 0
 	var by_source: Array[int] = []

@@ -92,6 +92,7 @@ static func attached_to(
 ## few times an hour — a bit-packed wire for them would be a second schema to keep in
 ## step with gs-map's own, for a saving of about forty bytes per map change. The
 ## bit-packing exists for the snapshot, which is thirty-two of them a second.
+# hot-script: rules runs on an event: join, leave, prop or map change. Per-tick work here: WRITE IT IN RUST.
 func send_map(peer_id: int, payload: Dictionary) -> void:
 	if peer_id <= 0 or not _live():
 		return
@@ -109,6 +110,7 @@ func send_map(peer_id: int, payload: Dictionary) -> void:
 
 
 ## A client's answer: how far through the download it is, or that it is ready.
+# hot-script: rules runs on an event: join, leave, prop or map change. Per-tick work here: WRITE IT IN RUST.
 func send_map_report(payload: Dictionary) -> void:
 	if not _live():
 		return
@@ -167,6 +169,7 @@ func _net_voice_frame(payload: PackedByteArray) -> void:
 
 ## A map-change announcement from the server.
 @rpc("authority", "reliable", "call_remote", CHANNEL_STATE)
+# hot-script: rules runs on an event: join, leave, prop or map change. Per-tick work here: WRITE IT IN RUST.
 func _net_map(payload: Dictionary) -> void:
 	map_received += 1
 	_flush_held()
@@ -177,6 +180,7 @@ func _net_map(payload: Dictionary) -> void:
 
 ## A client's progress or readiness. The peer comes from the transport.
 @rpc("any_peer", "reliable", "call_remote", CHANNEL_STATE)
+# hot-script: rules runs on an event: join, leave, prop or map change. Per-tick work here: WRITE IT IN RUST.
 func _net_map_report(payload: Dictionary) -> void:
 	map_received += 1
 

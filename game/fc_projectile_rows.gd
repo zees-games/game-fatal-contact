@@ -35,6 +35,7 @@ func set_combat(combat: Object, thrown: float, inside: float, lift: float) -> vo
 
 ## The world ray of a trace with a script of its own (a map's or a mod's): empty for a
 ## miss, else the contact's point and normal, so gs-sim bounces and rolls a grenade off it as off the space.
+# hot-script: hook the native tick does this itself; the script is for an override or a direct call. Per-tick work here: WRITE IT IN RUST.
 func _blocked(from: Vector3, direction: Vector3, distance: float) -> PackedVector3Array:
 	var hit := _trace._world_ray(from, direction, distance)
 	return PackedVector3Array([hit.point, hit.normal]) if hit.ok() else PackedVector3Array()

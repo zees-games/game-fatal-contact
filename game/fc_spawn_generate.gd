@@ -15,6 +15,7 @@ static func target(settings: Dictionary) -> int:
 
 
 ## Up to `count` of the sites the converter baked into the map (`ffa_spawns`), each clear of hurt volumes (the converter cannot see the mechanics). Empty for a map baked without them; [method sites] then finds them all at load.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func baked(game: Object, count: int, settings: Dictionary) -> Array[GSSpawnSite]:
 	var out: Array[GSSpawnSite] = []
 	var map: Object = game.map if game != null else null
@@ -95,6 +96,7 @@ static func embedded(trace: GSTrace, at: Vector3) -> bool:
 	return close >= 2
 
 
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func _stands(trace: GSTrace, at: Vector3) -> bool:
 	var up := trace.ray(at + Vector3(0.0, 0.1, 0.0), Vector3.UP, STAND_HEIGHT)
 

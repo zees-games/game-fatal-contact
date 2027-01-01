@@ -122,6 +122,7 @@ func _restart() -> void:
 	spawns.open()
 
 
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 func _go_live() -> void:
 	if not _has_setup():
 		open()
@@ -138,6 +139,7 @@ func _go_live() -> void:
 
 
 ## The map asks for the round to be won, or gives a point away, in a few maps with several stages; the arena's own sweep decides that, so only the phases and the bombs are followed.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 func _on_event(kind: String, data: Dictionary) -> void:
 	if kind == "team_spawn" and spawns != null:
 		spawns.heard()

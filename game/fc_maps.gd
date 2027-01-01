@@ -20,6 +20,7 @@ static var _dead_keys: Dictionary = {}
 
 ## True in the server a player's own start menu runs (GameSpice Menu's native Self-Host): no server tool names its packs,
 ## so it offers and fetches the published ones, as a solo game does.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func self_hosted() -> bool:
 	return OS.get_cmdline_user_args().has("--gs_host")
 
@@ -191,6 +192,7 @@ static func delivered_def(key: String) -> GSMapDef:
 ## Fetches a delivered map's pack when it is not mounted and gives `FcImportedMaps` its directory, so
 ## `FcMap.by_id` builds the map from the mounted manifest. Shared by the map session (a server's change)
 ## and the solo picker. A pack whose manifest is not `"kind": "arena"` is refused and leaves [param catalogue].
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func mount_delivered(
 	map: GSMapDef, loader: GSMapLoader, catalogue: GSMapCatalogue = null, allow_latest := false
 ) -> GSResult:
@@ -322,6 +324,7 @@ static func hosted(fetched: GSResult, catalogue: GSMapCatalogue, id: StringName,
 
 ## Fills a mounted delivered map's listing from its manifest, as `_imported_def_for` does for a linked one, over what
 ## [method delivered_def] took from the published table: the manifest also says which listed modes it cannot play.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func refresh_delivered_meta(def: GSMapDef) -> void:
 	var map: FcMap = FcMap.imported(def.id, true) if def != null else null
 
@@ -337,6 +340,7 @@ static func refresh_delivered_meta(def: GSMapDef) -> void:
 
 
 ## Marks a pack key unusable for the rest of the session.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func mark_dead(key: String, why: String) -> void:
 	_dead_keys[key] = why
 
@@ -351,6 +355,7 @@ static func clear_dead() -> void:
 
 ## Textures the map manifest in [param dir] declares for its surfaces (a lightmap is optional: imports declare one they may lack) that the mount lacks:
 ## a hollow pack resolves and mounts but has no content. Empty when complete.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func missing_declared_files(dir: String, manifest: Dictionary) -> PackedStringArray:
 	var out := PackedStringArray()
 
@@ -380,6 +385,7 @@ static func missing_declared_files(dir: String, manifest: Dictionary) -> PackedS
 
 ## Solo only: the pinned version is not published, so retry at the pack's `latest.json` version and
 ## re-point [param map] at it. A server's change never comes here: online both ends use the server's exact version.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func _fetch_latest(map: GSMapDef, loader: GSMapLoader) -> GSResult:
 	var pinned := map.effective_content_version()
 	var latest := await latest_version(String(map.content_id))
@@ -407,6 +413,7 @@ static func _fetch_latest(map: GSMapDef, loader: GSMapLoader) -> GSResult:
 
 ## The version `<content id>/latest.json` names on the cloud client's origin, or "" when unknown. A client that
 ## has `latest_version(id)` answers it itself; otherwise the registered client's HTTP bases are asked.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func latest_version(content_id: String) -> String:
 	var cloud: Object = GSRegistry.get_service(GSMapLoader.CLOUD_SERVICE)
 
@@ -445,6 +452,7 @@ static func mount_of(def: GSMapDef) -> String:
 
 ## The directory [param def]'s pack really mounted in: [method mount_of], or the same path under
 ## [constant LEGACY_MOUNT_ROOT] when only that one exists (a pack signed before the rename). Asked after the fetch.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func mounted_dir(def: GSMapDef) -> String:
 	var dir := mount_of(def)
 
@@ -490,6 +498,7 @@ static func _map_id_of(pack_id: String) -> String:
 ## `"kind": "arena"` is skipped with one warning. One not fetched yet is checked when it is
 ## (`FcMapSession`), and leaves the catalogue then. A built-in map's id is never
 ## replaced: `FcMap.by_id` would build the built-in whatever the catalogue said.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func adopt_delivered(
 	catalogue: GSMapCatalogue, keys: PackedStringArray, playing: StringName = &""
 ) -> Dictionary:
@@ -562,6 +571,7 @@ static func adopt_delivered(
 
 
 ## Records that the pack [param key] is not an arena map, once, with the one warning.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func refuse(key: String, kind: String) -> void:
 	if _refused_keys.has(key):
 		return

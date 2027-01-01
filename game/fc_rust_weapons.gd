@@ -154,15 +154,18 @@ func _seat(id: int, p: FcPlayerBody) -> void:
 		_players.erase(id)
 
 
+# hot-script: rules logs when a script override keeps a turn off the native path. Per-tick work here: WRITE IT IN RUST.
 func say_waiting() -> void:
 	_say_once("weapon turns stay in script while the batched native tick does not run or hold every player (FcNativeTick off, or an old gs-sim)")
 
 
+# hot-script: rules logs when a script override keeps a turn off the native path. Per-tick work here: WRITE IT IN RUST.
 func say_sprint() -> void:
 	_told_sprint = true
 	_say_once("players with other sprint rules than the first keep the script weapon turn")
 
 
+# hot-script: rules logs when a script override keeps a turn off the native path. Per-tick work here: WRITE IT IN RUST.
 func rules_refused() -> void:
 	_broken = "GSSimWorld refused the turn rules"
 	GSLog.warn(CHANNEL, "sv_rust_tick: weapon turns go back to script: %s" % _broken)

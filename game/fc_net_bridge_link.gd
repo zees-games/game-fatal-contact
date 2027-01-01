@@ -191,6 +191,7 @@ func open_link(parent: Node) -> FcNetLink:
 
 
 ## Takes a bot out, told to everybody as a leave.
+# hot-script: rules runs on an event: join, leave, prop or map change. Per-tick work here: WRITE IT IN RUST.
 func remove_bot(session_id: int) -> void:
 	if not _bot_minds.has(session_id):
 		return

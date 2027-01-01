@@ -41,6 +41,7 @@ func world() -> RefCounted:
 
 
 ## Once a match: what stays in script, and why.
+# hot-script: rules checked once per match or owner: what the script overrides. Per-tick work here: WRITE IT IN RUST.
 func tell_blockers(combat: GSCombatManager) -> void:
 	_told = true
 	var why := blockers(combat)
@@ -66,6 +67,7 @@ static func blockers(combat: GSCombatManager) -> Dictionary[String, PackedString
 
 
 ## Makes the world once. False (logged once) without a gs-sim library that has it.
+# hot-script: rules checked once per match or owner: what the script overrides. Per-tick work here: WRITE IT IN RUST.
 func _open() -> bool:
 	if _world != null:
 		return true

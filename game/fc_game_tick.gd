@@ -59,6 +59,7 @@ func _make_batch_parts() -> void:
 ## The player is already in the world with whatever they had; the loadout arrives a
 ## frame or two later. Awaiting it inside the respawn handler would make every spawn
 ## wait on a disk or a network round trip.
+# hot-script: rules runs once per respawn. Per-tick work here: WRITE IT IN RUST.
 func _spawn_position(key: String) -> Vector3:
 	var player := player_for(int(key))
 	return player.controller.state.position if player != null else Vector3.ZERO

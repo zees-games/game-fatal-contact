@@ -43,6 +43,7 @@ func attach(with_bridge: Node, with_console: GSConsoleController, local_console:
 
 ## Sends one line and waits for its answer: the text on success, the server's refusal otherwise.
 ## [param echo] prints each answered line in the console as it comes.
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func ask(line: String, echo: bool = false) -> GSResult:
 	_seq = (_seq + 1) % (1 << FcHostWire.SEQ_BITS)
 	var seq := _seq
@@ -62,6 +63,7 @@ func claims(command: String) -> bool:
 	return (local != null and bool(local.call(&"claims", command))) or source.names().has(command.to_lower())
 
 
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func execute(line: String) -> GSResult:
 	if local != null and bool(local.call(&"claims", line.get_slice(" ", 0))):
 		return local.call(&"execute", line)
@@ -81,10 +83,12 @@ func run_launch_commands(args: PackedStringArray) -> void:
 
 ## Answers [param seq] for the server once it has been silent [member answer_sec]; a line heard meanwhile
 ## moves the deadline.
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func _watch(seq: int, line: String, after_sec: float) -> void:
 	get_tree().create_timer(after_sec).timeout.connect(_expire.bind(seq, line))
 
 
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func _expire(seq: int, line: String) -> void:
 	# A frame that stalled (this process building a map) leaves the server's lines unread in the link
 	# until the next poll: they are read before the silence is judged.

@@ -262,6 +262,7 @@ static func item_ids(game: FcGame) -> PackedStringArray:
 	return out
 
 
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 static func position_of(game: FcGame, id: StringName) -> Variant:
 	var player := _player(game, id)
 	return player.controller.state.position if player != null else null

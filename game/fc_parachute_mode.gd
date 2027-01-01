@@ -63,6 +63,7 @@ func _uses_crouch() -> bool:
 
 
 ## Once a tick, before the move, for a wearer: opens the canopy. A subclass may answer for its own.
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func update(motor: GSFpsMotor, state: GSFpsState, command: GSFpsCommand) -> void:
 	var lib := native()
 	if lib != null:

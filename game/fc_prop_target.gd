@@ -5,6 +5,7 @@ var damage: GSPropDamage = null
 var prop_id := 0
 
 
+# hot-script: rules runs on a player, entity or button event. Per-tick work here: WRITE IT IN RUST.
 func hurt(amount: float, _at: Vector3 = Vector3.ZERO, by: StringName = &"") -> bool:
 	if damage == null or not damage.is_breakable(prop_id):
 		return false

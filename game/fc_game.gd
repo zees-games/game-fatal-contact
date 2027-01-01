@@ -42,6 +42,7 @@ var player_script: GDScript = FcPlayer
 
 
 ## Adds a player, builds their body, and puts them in the match.
+# hot-script: rules runs on a player, entity or button event. Per-tick work here: WRITE IT IN RUST.
 func add_player(
 	id: int, display_name: String, wanted_team: int = 0
 ) -> GSResult:

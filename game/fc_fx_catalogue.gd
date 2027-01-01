@@ -55,6 +55,7 @@ static func make(fx_dir: String, explosion_id: StringName) -> GSFxCatalogue:
 	return c
 
 
+# hot-script: rules runs when a weapon, its art or its effects are built, picked or used. Per-tick work here: WRITE IT IN RUST.
 static func _scene(fx_dir: String, id: StringName, scene: String, lifetime_ms: int, cost: int, priority: int, max_distance: float, min_quality: int = 0) -> GSFxDef:
 	var d := GSFxDef.new()
 	d.id = id

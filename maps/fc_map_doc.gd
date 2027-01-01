@@ -79,12 +79,14 @@ static func build(text: String, entry_id: StringName) -> GSResult:
 	return GSResult.success(map)
 
 
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func _number(value: Variant) -> float:
 	if (value is float or value is int) and is_finite(float(value)):
 		return float(value)
 	return NAN
 
 
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func _numbers(value: Variant, count: int) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
 	if not (value is Array) or (value as Array).size() != count:

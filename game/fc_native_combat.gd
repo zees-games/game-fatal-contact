@@ -26,6 +26,7 @@ func _send_rounds(fired: PackedFloat64Array, by_row: Dictionary[int, GSShot]) ->
 
 
 ## The flat trace in play, or null: a map with a physics space, a trace of the game's own, or a gs-sim without flat walls.
+# hot-script: rules checked once per match or owner: what the script overrides. Per-tick work here: WRITE IT IN RUST.
 func _flat() -> GSTraceFlat:
 	var trace := manager.trace as GSTraceFlat
 	if trace == null or trace.get_script() != FLAT_TRACE or not world.has_method(&"set_flat_walls"):  # perf-lint: allow dynamic_call only on a tick with a shot; gs-sim is reached by name
@@ -34,6 +35,7 @@ func _flat() -> GSTraceFlat:
 
 
 ## The base's refusals, less the one about the trace. Keep the two lists alike.
+# hot-script: rules checked once per match or owner: what the script overrides. Per-tick work here: WRITE IT IN RUST.
 func _hooks() -> String:
 	if _flat() == null:
 		return super._hooks()

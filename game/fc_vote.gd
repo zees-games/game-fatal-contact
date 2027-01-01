@@ -390,6 +390,7 @@ func leading_score() -> int:
 
 ## Follows the game onto its current match. A map change builds a new one and frees the
 ## old, and a connection to a freed match would simply never fire again.
+# hot-script: rules runs when a vote is started or cast. Per-tick work here: WRITE IT IN RUST.
 func _bind_match() -> void:
 	var node: GSMatch = game.match_node if game != null else null
 

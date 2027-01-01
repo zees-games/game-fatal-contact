@@ -69,6 +69,7 @@ func add_climb(of_name: String, from_box: AABB, to_box: AABB) -> RefCounted:
 
 ## Declares a route the walls make, from [param from_box]'s top to [param to_box]'s. See
 ## [member wall_routes]; [param kind] is `&"run"` or `&"jump"`.
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 func add_wall_route(
 	of_name: String, kind: StringName, from_box: AABB, to_box: AABB, walls: Array
 ) -> RefCounted:

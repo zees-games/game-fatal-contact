@@ -46,6 +46,7 @@ static func choice(listed: bool, installed: bool) -> Dictionary:
 
 
 ## The RULES keys for [param applied], the pair a server registered.
+# hot-script: rules runs when a weapon, its art or its effects are built, picked or used. Per-tick work here: WRITE IT IN RUST.
 static func rules(applied: Dictionary) -> Dictionary:
 	if applied.is_empty():
 		return {}

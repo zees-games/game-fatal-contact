@@ -39,6 +39,7 @@ static func request(paths: PackedStringArray, type_hint: String = "") -> int:
 
 
 ## Whether [param path] was asked early and not taken yet.
+# hot-script: rules runs while the client starts and loads. Per-tick work here: WRITE IT IN RUST.
 static func asked(path: String) -> bool:
 	return _reads != null and bool(_reads.call(&"asked", path))
 

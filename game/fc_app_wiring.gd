@@ -151,6 +151,7 @@ func player_key(player_id: int) -> String:
 
 
 ## Players who are not bots, right now.
+# hot-script: rules runs at setup, on a setting change or on a command. Per-tick work here: WRITE IT IN RUST.
 func humans() -> int:
 	var count := 0
 	for id: int in _player_ids():
@@ -166,6 +167,7 @@ func _has_bots() -> bool:
 	return false
 
 
+# hot-script: rules runs at setup, on a setting change or on a command. Per-tick work here: WRITE IT IN RUST.
 func _player_ids() -> Array:
 	if game == null or not game.has_method(&"player_ids"):
 		return []

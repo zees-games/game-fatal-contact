@@ -473,6 +473,7 @@ var _last_short := -1
 
 ## Once a second, so a bot may arrive a second late (GSSimFcServerModule). Adds or removes bots until there are as many as the quota wants for the people here. Newest out first, so a person joining takes the place of the bot that came last and the longest-standing bots keep their scores.
 ## A bot an admin's map change or a mode change took out is simply counted again.
+# hot-script: rules runs at setup, on a setting change or on a command. Per-tick work here: WRITE IT IN RUST.
 func _keep_bots() -> void:
 	if _bot_quota == null or bridge == null or not is_instance_valid(game):
 		return
@@ -508,6 +509,7 @@ var _npc_lod: GSGameNpcLod = null
 
 
 ## A horde with a new spawner: its level of detail is attached to that one.
+# hot-script: rules runs at setup, on a setting change or on a command. Per-tick work here: WRITE IT IN RUST.
 func _attach_npc_lod(spawner: Object) -> void:
 	if _npc_lod != null:
 		_npc_lod.release()

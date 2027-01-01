@@ -195,6 +195,7 @@ static func shown_weapons(game: FcGame) -> Array:
 	return out
 
 
+# hot-script: rules runs when maps are listed, built, baked or loaded. Per-tick work here: WRITE IT IN RUST.
 static func _ray(game: FcGame, from: Vector3, dir: Vector3) -> Dictionary:
 	var trace: GSTrace = game.combat.trace if game.combat != null else null
 	if trace == null:

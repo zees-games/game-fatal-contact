@@ -31,6 +31,7 @@ var _own_shadow_figure: Object = null
 
 ## Breaks this player's body apart on a death, [param rules] deciding how much. Client side, drawing only. [param direction]
 ## is the killing hit's travel; the seed is the victim and the tick, so every client breaks the same body the same way.
+# hot-script: rules runs when a figure or look is built or changes. Per-tick work here: WRITE IT IN RUST.
 func break_body(
 	rules: GSPlayerBreakRules, direction: Vector3, p_seed: int, critical: bool, parts: int = -1
 ) -> Node3D:

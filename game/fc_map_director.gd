@@ -433,6 +433,7 @@ func add_peer(peer_id: int) -> void:
 
 ## Registers a peer and tells it the map this server is on (now, or once a running
 ## change settles). The join path: [method add_peer] alone tells a joiner nothing.
+# hot-script: rules runs on an event: join, leave, prop or map change. Per-tick work here: WRITE IT IN RUST.
 func admit_peer(peer_id: int) -> void:
 	if sync != null:
 		sync.admit_peer(peer_id)
@@ -450,6 +451,7 @@ func handle(peer_id: int, payload: Dictionary) -> bool:
 
 
 ## What a joining peer is told so it can load the map before it spawns.
+# hot-script: rules runs on an event: join, leave, prop or map change. Per-tick work here: WRITE IT IN RUST.
 func join_payload() -> Dictionary:
 	return sync.join_payload() if sync != null else {}
 

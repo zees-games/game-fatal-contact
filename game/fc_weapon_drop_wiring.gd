@@ -220,5 +220,6 @@ static func class_def_of(game, id: int) -> GSPlayerClassDef:
 ## [param now]: build the model in this call whatever [member AwWorldModel.equip_budget_usec] says. A layer's first
 ## look of a weapon always does: the drop box is measured from it once, and a model left for a later frame measured
 ## as nothing, so the weapon got the no-model box, drawn at full size and floating off it.
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 static func look(weapon_id: StringName, now: bool = false) -> Node3D:
 	return GSSimWeaponTicks.fc_look(weapon_id, now, _looked)

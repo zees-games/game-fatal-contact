@@ -37,7 +37,7 @@ static func make_guard() -> Object:
 
 
 ## Called every frame by the arms. True while the arms are theirs to draw.
-# native-twin: GSSimViewArmsGuard.guard
+# native-twin: GSSimFcArms.fallback_tick
 func tick(arms: GSPlayerViewArms, model: AwViewModel, camera: Camera3D, depth: float) -> bool:
 	return GSSimFcArms.fallback_tick(self, arms, model, camera, depth)
 

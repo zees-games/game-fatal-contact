@@ -337,6 +337,7 @@ func _wire_identity() -> void:
 
 ## What a session looks like: what gs-platform resolved for them, or null for the stock
 ## figure. Through `player_for`, because the hub keys a player by their scoped profile key.
+# hot-script: rules runs at setup, on a setting change or on a command. Per-tick work here: WRITE IT IN RUST.
 func _avatar_for(session_id: int) -> GSAvatar:
 	var session: GSClientSession = server.session_by_userid(session_id) if server != null else null
 	var platform: Object = server.modules.get_module("platform") \

@@ -26,6 +26,7 @@ var _watched_knives: Node = null
 var _watching_respawn_waits := false
 
 
+# hot-script: rules made once, on the first ask. Per-tick work here: WRITE IT IN RUST.
 func _vehicles() -> RefCounted:
 	if _vehicle_net == null:
 		_vehicle_net = (load(FcPaths.rebase(NET_VEHICLES)) as GDScript).new()
@@ -34,6 +35,7 @@ func _vehicles() -> RefCounted:
 
 
 ## The weather on the wire. The server's module hooks it once the bridge has its game, and tells each player who is ready.
+# hot-script: rules made once, on the first ask. Per-tick work here: WRITE IT IN RUST.
 func air_net() -> RefCounted:
 	if _air_net == null:
 		_air_net = (load(FcPaths.rebase(NET_AIR)) as GDScript).new()

@@ -131,10 +131,12 @@ static func apply_pose(p: Node, a: PackedFloat32Array, b: PackedFloat32Array, al
 
 
 # [feet, yaw, pitch, alive, eye height]: where the body was drawn, not where the tick put it.
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 static func state_of(p: Node) -> Array:
 	return GSSimFcKillcamLog.body_state(p)
 
 
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 static func restore_body(p: Node, saved: Array) -> void:
 	GSSimFcKillcamLog.restore_body(p, saved, _placed)
 
@@ -154,6 +156,7 @@ static func prewarm_body(p: Node) -> void:
 		p.set_meta(PREWARM_META, true)
 
 
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 static func place_body(p: Node, feet: Vector3, yaw: float, shown: bool, pitch: float, speed: float, touched: Dictionary) -> void:
 	GSSimFcKillcamLog.place_body(p, feet, yaw, shown, pitch, speed, touched, _placed)
 

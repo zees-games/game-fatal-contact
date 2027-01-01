@@ -65,6 +65,7 @@ static var _props_held := false
 
 
 ## The mirror of [param game]'s map ([code]map.collision_root[/code]), or null as [method of].
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 static func of_game(game: Object) -> Object:
 	if not enabled or game == null:
 		return null
@@ -76,6 +77,7 @@ static func of_game(game: Object) -> Object:
 
 ## Where a map's baked mirror lives: beside its manifest, [code]<manifest>.gscm[/code]; empty for a map without
 ## one (the built-in boxes are walked, which is quick).
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 static func bake_path(manifest_path: String) -> String:
 	return "" if manifest_path.is_empty() or manifest_path == "<null>" else manifest_path.get_basename() + ".gscm"
 
@@ -113,6 +115,7 @@ static func reset() -> void:
 
 ## Whether a player's native motor can collide against a mirror: gs-sim's body has [code]set_trace_mirror[/code] and
 ## gs-player-controller has the public seam [code]GSFpsPhysicsBody.set_trace_world[/code] (level 64).
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 static func motor_available() -> bool:
 	if _motor_known < 0:
 		_motor_known = 1 if ClassDB.class_has_method(&"GSSimFpsBody", &"set_trace_mirror") \

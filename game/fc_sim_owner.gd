@@ -27,6 +27,7 @@ func setup(with_server: GSServer, with_module: FcModule) -> void:
 		var _adopted := FcMaps.adopt_delivered(catalogue, FcMaps.standalone_keys(catalogue))
 
 
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func _on_line(peer_id: int, seq: int, line: String) -> void:
 	if peer_id != owner_peer():
 		return
@@ -65,6 +66,7 @@ func _on_line(peer_id: int, seq: int, line: String) -> void:
 
 ## An empty reply line at once and every [constant KEEP_ALIVE_SEC] while a change runs: the owner's
 ## [code]FcHostConsole.ask[/code] counts silence, and a change waits for every download and the build.
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func _keep_alive(peer_id: int, seq: int) -> Timer:
 	var beat := Timer.new()
 	beat.wait_time = KEEP_ALIVE_SEC
@@ -77,6 +79,7 @@ func _keep_alive(peer_id: int, seq: int) -> Timer:
 
 
 ## The map first, then the mode on it: a mode the map cannot host is refused and the map stays changed.
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func _change(map_id: String, mode_id: String) -> GSResult:
 	var game: Object = module.game
 	if map_id != "-" and map_id != "":
@@ -110,6 +113,7 @@ func list_local(map_id: String) -> GSResult:
 
 
 ## Every command and cvar name, a full reply of them at a time: what the owner's Tab and launch lines know.
+# hot-script: rules for launch, debug traces and host tools. Per-tick work here: WRITE IT IN RUST.
 func _send_names(peer_id: int, seq: int) -> void:
 	var line := ""
 	var words: PackedStringArray = server.console.command_names() + server.console.cvar_names()

@@ -48,5 +48,6 @@ func _knows_guns() -> void:
 
 
 ## Whether [param surf] steers as fc_surf.gd does, not as a game's own pilot: gs-sim asks once per map.
+# hot-script: rules checked once per match or owner: what the script overrides. Per-tick work here: WRITE IT IN RUST.
 func stock_surf(surf: Object) -> bool:
 	return surf.get_script() == load(FcPaths.rebase("res://game/fc_surf.gd"))  # perf-lint: allow load once per map; needs gs-bot 4, so not preloaded

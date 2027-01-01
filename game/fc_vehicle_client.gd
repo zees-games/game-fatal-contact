@@ -71,7 +71,7 @@ func _on_destroyed(vehicle: Object, _by: StringName) -> void:
 		_boom(vehicle.node.global_position, _known.get(vehicle.instance_id, {}).get("boom"))
 
 
-# hot-script: runs once per destroyed vehicle, client effect only
+# hot-script: rules runs once per destroyed vehicle, client effect only. Per-tick work here: WRITE IT IN RUST.
 func _boom(at: Vector3, sound: AudioStream) -> void:
 	if _explosion != null:
 		if sound == null:
@@ -81,6 +81,7 @@ func _boom(at: Vector3, sound: AudioStream) -> void:
 
 
 ## A vehicle's audio node and texture tier, made as gs-sim first sees it.
+# hot-script: rules runs on a player, entity or button event. Per-tick work here: WRITE IT IN RUST.
 func _adopt(vehicle: Object) -> Dictionary:
 	return Readout.adopt(client, vehicle, _audio_script, _textures)
 
