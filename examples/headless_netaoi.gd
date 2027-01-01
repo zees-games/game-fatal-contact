@@ -100,7 +100,7 @@ func _unsent() -> void:
 	server_bridge.player_announced.connect(func(payload: PackedByteArray) -> void: joins.append(payload))
 	server_net.send_fn = func(peer_id: int, payload: PackedByteArray, _d: int) -> void:
 		if link["up"] and (peer_id == 0 or peer_id == 2):
-			var _res: GSResult = client_bridge.receive_snapshot(payload)
+			var _res: GSResult = client_bridge.call(&"receive_snapshot", payload)
 	_check(server_bridge.add_player(2, ME, "Me").ok and server_bridge.add_player(3, OTHER, "Other").ok, "two players join")
 	for payload in joins:
 		var _joined: GSResult = client_bridge.apply_join(payload)

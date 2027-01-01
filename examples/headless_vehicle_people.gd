@@ -275,7 +275,7 @@ func _parity_mounts(car: Object) -> void:
 	var sent: GSNetBehaviour = load("res://game/fc_vehicle_net.gd").new()
 	sent.vehicle = car
 	sent.mounts = held
-	sent._register_net_vars()
+	sent.call(&"_register_net_vars")
 	var rows: PackedFloat64Array = held._rows.duplicate()
 	var rounds: PackedInt32Array = held._ammo.duplicate()
 	held._rows[0] = -1.3
@@ -408,7 +408,7 @@ func _parity_wire(car: Object, wire: Object) -> void:
 	sent.owner_node = veh
 	sent.pads = veh.pads
 	sent.pad_id = "one"
-	sent._register_net_vars()
+	sent.call(&"_register_net_vars")
 	var native: Dictionary = sent.values.duplicate()
 	car.body().linear_velocity = -car.node.global_basis.z * 12.0
 	car.meta["horn"] = 3

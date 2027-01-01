@@ -579,7 +579,7 @@ func _test_ready_gate() -> void:
 	_start(watcher_net)
 	for s: Array in sent:
 		if s[0] == &"event" and int(s[1]) == 77:
-			var _got: GSResult = watcher.receive_event(s[3])
+			var _got: GSResult = watcher.call(&"receive_event", s[3])
 	var hello: Dictionary = watcher.get("_hello")
 	_check(early.ok and int(hello.get("session_id", 0)) == 577 and watcher_game.player_for(577) != null,
 		"and the seat answers it: the HELLO names the player seated, and the signon describes them",

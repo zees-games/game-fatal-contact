@@ -65,7 +65,7 @@ func _test_client_death_camera() -> void:
 		FcEvent.new(FcEvents.Kind.KILL, FcEvents.write_kill(killer, victim, "rifle", false)),
 		writer
 	)
-	var _got: GSResult = (client["bridge"] as FcNetBridge).receive_event(writer.to_bytes())
+	var _got: GSResult = (client["bridge"] as FcNetBridge).call(&"receive_event", writer.to_bytes())
 
 	_check(
 		client_game.spectate != null and client_game.spectate.is_spectating(str(victim)),

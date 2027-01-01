@@ -183,7 +183,7 @@ func _edited_while_driven(veh: Node, humvee: Object) -> void:
 	wire.pads = veh.pads
 	wire.pad_id = str(rows[0]["id"])
 	wire.owner_node = veh
-	wire._register_net_vars()
+	wire.call(&"_register_net_vars")
 	wire.pull()
 	_check(wire.values[&"net_present"] and wire.values[&"net_position"] == humvee.node.global_position, "and its entity finds it")
 	wire.free()
@@ -228,7 +228,7 @@ func _wreck_or_taken_back(game: FcGame, veh: Node) -> void:
 		wire.pads = veh.pads
 		wire.pad_id = str(pad["id"])
 		wire.owner_node = veh
-		wire._register_net_vars()
+		wire.call(&"_register_net_vars")
 		wire.pull()
 		half._draw(wire)
 		_check(mirror.alive and not mirror.meta.has("wrecked"), "the mirror is there")
@@ -268,7 +268,7 @@ func _layout(def: Object) -> Array:
 	wire.vehicle = instance
 	wire.mounts = load("res://addons/gs_vehicle/runtime/gs_vehicle_mounts.gd").new()
 	wire.mounts.setup(instance)
-	wire._register_net_vars()
+	wire.call(&"_register_net_vars")
 	var out: Array = []
 	for one: GSNetVar in wire.net_vars:
 		out.append([one.property, one.type, one.bit_width, one.interpolate])
@@ -335,7 +335,7 @@ func _test_wire(game: FcGame, veh: Node, jet: Object) -> void:
 	wire.pads = veh.pads
 	wire.pad_id = "jet"
 	wire.owner_node = veh
-	wire._register_net_vars()
+	wire.call(&"_register_net_vars")
 	wire.pull()
 	var at: Vector3 = jet.node.global_position
 	_check(wire.values[&"net_position"] == at and wire.get(&"net_y") == at.y and not wire.values.has(&"net_x"), "the position is one value on the wire")

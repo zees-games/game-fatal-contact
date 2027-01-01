@@ -34,7 +34,7 @@ func _test_event_budget() -> void:
 	var order: Array[int] = []
 	watcher_game.player_added.connect(func(added: FcPlayer) -> void: order.append(added.player_id))
 	for payload in sent:
-		var _got: GSResult = watcher.receive_event(payload)
+		var _got: GSResult = watcher.call(&"receive_event", payload)
 	_check(sent.size() >= 6 and watcher.events_waiting() > 0 and order.size() < expected.size(),
 		"a backlog past the frame budget waits for later frames",
 		"%d sent, %d waiting, %d joined" % [sent.size(), watcher.events_waiting(), order.size()])

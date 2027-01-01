@@ -398,7 +398,7 @@ func _test_the_map_menu() -> void:
 	menu.scoreboard.close()
 	# The summary board comes up with nobody holding Tab, so the next match closes it.
 	client._on_match({"state": GSMatch.State.MATCH_END, "round": 1, "remaining_ticks": 0})
-	var revealed: bool = client.winner_reveal != null and client.winner_reveal.is_active()
+	var revealed: bool = client.winner_reveal != null and client.winner_reveal.call(&"is_active")
 	_check_late_kill_on_podium(client)
 	if client.killcam != null:
 		client.killcam.skip()
