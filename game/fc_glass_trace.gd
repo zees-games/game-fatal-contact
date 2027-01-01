@@ -1,5 +1,7 @@
 extends GSTracePhysics
 ## The physics shot trace with the jail glass rule: a ray fired from inside the cell is stopped by the glass layer, one from outside passes it.
+## gs-sim's bullet flight reads [member glass], [member drops] and [member drops_observer] itself; a class that extends this may
+## still declare `batch_mask() -> int` and `watched_bounds() -> Array` ([GSWeaponBulletWorld]) to answer instead.
 
 ## The rule and the cell; null or an empty cell leaves the trace as GSTracePhysics.
 var glass: GSMapGlassSight = null
@@ -30,11 +32,6 @@ func _world_ray(from: Vector3, direction: Vector3, max_distance: float) -> GSHit
 	var hit := super(from, direction, max_distance)
 	collision_mask = _base_mask
 	return hit
-
-
-## Every layer [method _world_ray] ever tests: native bullet flight hands a bullet that meets one back to the script ray.
-func batch_mask() -> int:
-	return collision_mask if glass == null else collision_mask | glass.glass_mask
 
 
 ## gs-sim's spawn sight bound to this trace for [param tick], eyes [param eye] up: the answers [method ray] gives, a pair asked
@@ -89,14 +86,6 @@ func tell_sight_rays() -> void:
 	if not _pushes():
 		return
 	_sight.tell_sight_rays(ray_observer, drops_observer, drops)
-
-
-## What the observer acts on, for native bullet flight (gs-weapon 96, the only caller). Empty for an observer not ours: then
-## every bullet flies in script.
-func watched_bounds() -> Array:
-	if not is_instance_valid(drops) or ray_observer != drops_observer:
-		return []
-	return drops.call(&"bounds")  # perf-lint: allow dynamic_call gs-weapon 96 API, once a tick for all bullets
 
 
 # hot-script: hook a game may override it: stock answer native in gs_combat/resolve.rs and fc_tick/flags.rs. Per-tick work here: WRITE IT IN RUST.
