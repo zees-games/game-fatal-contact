@@ -665,7 +665,7 @@ func _build_voice() -> GSResult:
 	voice.config = GSVoiceConfig.new()
 	voice.default_channel = GSVoiceRouter.Channel.PROXIMITY
 	voice.proximity_range = voice_range
-	voice.max_bytes_per_second = 6144
+	voice.max_bytes_per_second = 16384
 
 	# One peer at a time, and the loop is inside the router where it can be seen.
 	voice.send_fn = func(peer: int, bytes: PackedByteArray) -> void:
